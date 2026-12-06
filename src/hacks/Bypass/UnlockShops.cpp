@@ -5,10 +5,10 @@
 
 #include <Geode/modify/GameManager.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(UnlockShops) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.bypass");
             tab->addToggle("bypass.unlockshops")->handleKeybinds()->setDescription();
         }
 

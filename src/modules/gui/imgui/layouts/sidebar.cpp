@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "sidebar.hpp"
 #include <algorithm>
 #include <modules/gui/gui.hpp>
@@ -6,7 +7,7 @@
 #include <modules/gui/theming/manager.hpp>
 #include <modules/i18n/translations.hpp>
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
 
     void SidebarLayout::init() {
         m_tabs.clear();
@@ -67,7 +68,7 @@ namespace eclipse::gui::imgui {
             ImGui::SameLine();
 
             ImGui::SetCursorPosY(11 * scale);
-            ImGui::TextUnformatted("RawTrampis Pro");
+            ImGui::TextUnformatted("Reverb");
 
             ImGui::EndChild();
 

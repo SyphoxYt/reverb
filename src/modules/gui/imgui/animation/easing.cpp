@@ -1,9 +1,10 @@
+#include <modules/gui/namespace.hpp>
 #include "easing.hpp"
 
 #include <cmath>
 #include <numbers>
 
-namespace eclipse::gui::animation {
+namespace reverb::ui::animation {
     EasingFunction getEasingFunction(Easing easing, EasingMode mode) {
         auto easingIndex = static_cast<size_t>(easing);
         auto modeIndex = static_cast<size_t>(mode);
@@ -205,28 +206,28 @@ namespace eclipse::gui::animation {
     }
 }
 
-geode::Result<eclipse::gui::animation::Easing> matjson::Serialize<eclipse::gui::animation::Easing>::fromJson(
+geode::Result<reverb::ui::animation::Easing> matjson::Serialize<reverb::ui::animation::Easing>::fromJson(
     Value const& value
 ) {
     GEODE_UNWRAP_INTO(auto n, value.asUInt());
-    return geode::Ok(static_cast<eclipse::gui::animation::Easing>(n));
+    return geode::Ok(static_cast<reverb::ui::animation::Easing>(n));
 }
 
-matjson::Value matjson::Serialize<eclipse::gui::animation::Easing>::toJson(
-    eclipse::gui::animation::Easing const& easing
+matjson::Value matjson::Serialize<reverb::ui::animation::Easing>::toJson(
+    reverb::ui::animation::Easing const& easing
 ) {
     return static_cast<unsigned int>(easing);
 }
 
-geode::Result<eclipse::gui::animation::EasingMode> matjson::Serialize<eclipse::gui::animation::EasingMode>::fromJson(
+geode::Result<reverb::ui::animation::EasingMode> matjson::Serialize<reverb::ui::animation::EasingMode>::fromJson(
     Value const& value
 ) {
     GEODE_UNWRAP_INTO(auto n, value.asUInt());
-    return geode::Ok(static_cast<eclipse::gui::animation::EasingMode>(n));
+    return geode::Ok(static_cast<reverb::ui::animation::EasingMode>(n));
 }
 
-matjson::Value matjson::Serialize<eclipse::gui::animation::EasingMode>::toJson(
-    eclipse::gui::animation::EasingMode const& mode
+matjson::Value matjson::Serialize<reverb::ui::animation::EasingMode>::toJson(
+    reverb::ui::animation::EasingMode const& mode
 ) {
     return static_cast<unsigned int>(mode);
 }

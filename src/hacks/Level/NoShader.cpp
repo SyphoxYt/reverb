@@ -5,10 +5,10 @@
 
 #include <Geode/modify/ShaderLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(NoShader) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("level.noshader")->handleKeybinds()->setDescription();
         }
 

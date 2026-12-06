@@ -27,7 +27,7 @@
     #include <cstring>
 #endif
 
-namespace eclipse::utils {
+namespace reverb::utils {
 #if 0
     std::mt19937_64& getRng() {
         static std::mt19937_64 rng{std::random_device{}()};
@@ -122,10 +122,10 @@ namespace eclipse::utils {
     template time_t getTimestamp<std::chrono::milliseconds>();
     template time_t getTimestamp<std::chrono::seconds>();
 
-    gui::Color getRainbowColor(float speed, float saturation, float value, float offset) {
+    reverb::ui::Color getRainbowColor(float speed, float saturation, float value, float offset) {
         time_t ms = getTimestamp();
         float h = std::fmod(ms * speed + offset, 360.0f);
-        return gui::Color::fromHSV(h, saturation, value);
+        return reverb::ui::Color::fromHSV(h, saturation, value);
     }
 
     PlayerMode getGameMode(PlayerObject* player) {
@@ -188,15 +188,15 @@ namespace eclipse::utils {
             ? config::get<"global.tpsbypass", double>(240.f) : 240.f;
     }
 
-    cocos2d::CCMenu* getEclipseUILayer() {
+    cocos2d::CCMenu* getReverbUILayer() {
         auto uiLayer = utils::get<UILayer>();
         if (!uiLayer) return nullptr;
 
-        if (auto menu = uiLayer->getChildByID("eclipse-ui"_spr))
+        if (auto menu = uiLayer->getChildByID("reverb-ui"_spr))
             return static_cast<cocos2d::CCMenu*>(menu);
 
         auto menu = cocos2d::CCMenu::create();
-        menu->setID("eclipse-ui"_spr);
+        menu->setID("reverb-ui"_spr);
         uiLayer->addChild(menu, 1000);
         menu->setPosition({0, 0});
         return menu;

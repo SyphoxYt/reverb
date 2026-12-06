@@ -6,11 +6,11 @@
 #include <Geode/modify/EditLevelLayer.hpp>
 #include <Geode/modify/LevelInfoLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
 
     class $hack(AutoLDM) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             tab->addToggle("level.autoldm")->handleKeybinds()->setDescription();
         }
 

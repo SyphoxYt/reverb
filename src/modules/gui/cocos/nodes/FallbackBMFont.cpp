@@ -1,7 +1,8 @@
+#include <modules/gui/namespace.hpp>
 #include "FallbackBMFont.hpp"
 #include <modules/i18n/translations.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     template <size_t N>
     struct EmojiToHexConverter {
         static constexpr size_t length = N - 1;
@@ -98,7 +99,7 @@ namespace eclipse::gui::cocos {
         U"🔹"_emoji, // Orbs
 
         // Custom emojis
-        U"🌗"_emoji, // Eclipse Logo
+        U"🌗"_emoji, // Reverb icon
         U"🪩"_emoji, // Geode Logo
     };
 

@@ -10,10 +10,10 @@
 #include <Geode/modify/LevelTools.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 
-namespace eclipse::hacks::Creator {
+namespace reverb::hacks::Creator {
     class $hack(LevelEdit) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.creator");
+            auto tab = reverb::ui::MenuTab::find("tab.creator");
             tab->addToggle("creator.leveledit")->handleKeybinds()->setDescription();
         }
 

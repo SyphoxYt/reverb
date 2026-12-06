@@ -6,10 +6,10 @@
 #include <Geode/modify/OptionsLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(AllowLowVolume) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
             tab->addToggle("bypass.allowlowvolume")->handleKeybinds()->setDescription();
         }
 

@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace eclipse::life {
+namespace reverb::life {
     struct LevelStats {
         std::string key;
         int64_t levelId = 0;

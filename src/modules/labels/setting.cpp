@@ -6,7 +6,7 @@
 
 #include "variables.hpp"
 
-namespace eclipse::labels {
+namespace reverb::labels {
     size_t LabelSettings::instanceCount = 0;
 
     // Handle the event based on the type and condition
@@ -70,7 +70,7 @@ namespace eclipse::labels {
 
     void LabelSettings::promptSave() const {
         geode::utils::file::FilePickOptions::Filter filter;
-        filter.description = "RawTrampis Label (*.ecl)";
+        filter.description = "Reverb Label (*.ecl)";
         filter.files.insert("*.ecl");
 
         geode::async::spawn(
@@ -95,8 +95,8 @@ namespace eclipse::labels {
     }
 }
 
-matjson::Value matjson::Serialize<eclipse::labels::LabelSettings>::toJson(
-    eclipse::labels::LabelSettings const& settings
+matjson::Value matjson::Serialize<reverb::labels::LabelSettings>::toJson(
+    reverb::labels::LabelSettings const& settings
 ) {
     return makeObject({
         {"name", settings.name},
@@ -114,28 +114,28 @@ matjson::Value matjson::Serialize<eclipse::labels::LabelSettings>::toJson(
     });
 }
 
-geode::Result<eclipse::labels::LabelSettings> matjson::Serialize<eclipse::labels::LabelSettings>::fromJson(
+geode::Result<reverb::labels::LabelSettings> matjson::Serialize<reverb::labels::LabelSettings>::fromJson(
     Value const& value
 ) {
-    eclipse::labels::LabelSettings settings;
+    reverb::labels::LabelSettings settings;
     GEODE_UNWRAP_INTO(settings.name, value["name"].as<std::string>());
     GEODE_UNWRAP_INTO(settings.text, value["text"].as<std::string>());
     GEODE_UNWRAP_INTO(settings.font, value["font"].as<std::string>());
     GEODE_UNWRAP_INTO(settings.scale, value["scale"].as<float>());
-    GEODE_UNWRAP_INTO(settings.color, value["color"].as<eclipse::gui::Color>());
+    GEODE_UNWRAP_INTO(settings.color, value["color"].as<reverb::ui::Color>());
     GEODE_UNWRAP_INTO(settings.visible, value["visible"].as<bool>());
     GEODE_UNWRAP_INTO(settings.absolutePosition, value["absolutePosition"].as<bool>());
     GEODE_UNWRAP_INTO(settings.offset.x, value["offset-x"].as<float>());
     GEODE_UNWRAP_INTO(settings.offset.y, value["offset-y"].as<float>());
     GEODE_UNWRAP_INTO(int alignment, value["alignment"].as<int>());
     GEODE_UNWRAP_INTO(int fontAlignment, value["fontAlignment"].as<int>());
-    GEODE_UNWRAP_INTO(settings.events, value["events"].as<std::vector<eclipse::labels::LabelEvent>>());
-    settings.alignment = static_cast<eclipse::labels::LabelsContainer::Alignment>(alignment);
+    GEODE_UNWRAP_INTO(settings.events, value["events"].as<std::vector<reverb::labels::LabelEvent>>());
+    settings.alignment = static_cast<reverb::labels::LabelsContainer::Alignment>(alignment);
     settings.fontAlignment = static_cast<BMFontAlignment>(fontAlignment);
     return geode::Ok(std::move(settings));
 }
 
-matjson::Value matjson::Serialize<eclipse::labels::LabelEvent>::toJson(eclipse::labels::LabelEvent const& event) {
+matjson::Value matjson::Serialize<reverb::labels::LabelEvent>::toJson(reverb::labels::LabelEvent const& event) {
     Value json = makeObject({
         {"enabled", event.enabled},
         {"type", static_cast<int>(event.type)},
@@ -154,17 +154,17 @@ matjson::Value matjson::Serialize<eclipse::labels::LabelEvent>::toJson(eclipse::
     return json;
 }
 
-geode::Result<eclipse::labels::LabelEvent> matjson::Serialize<eclipse::labels::LabelEvent>::fromJson(Value const& value) {
-    eclipse::labels::LabelEvent event;
+geode::Result<reverb::labels::LabelEvent> matjson::Serialize<reverb::labels::LabelEvent>::fromJson(Value const& value) {
+    reverb::labels::LabelEvent event;
     GEODE_UNWRAP_INTO(event.enabled, value["enabled"].as<bool>());
-    GEODE_UNWRAP_INTO(event.type, value["type"].as<eclipse::labels::LabelEvent::Type>());
+    GEODE_UNWRAP_INTO(event.type, value["type"].as<reverb::labels::LabelEvent::Type>());
     GEODE_UNWRAP_INTO(event.condition, value["condition"].as<std::string>());
     GEODE_UNWRAP_INTO(event.delay, value["delay"].as<float>());
     GEODE_UNWRAP_INTO(event.duration, value["duration"].as<float>());
     GEODE_UNWRAP_INTO(event.easing, value["easing"].as<float>());
     GEODE_UNWRAP_INTO(event.visible, value["visible"].as<std::optional<bool>>());
     GEODE_UNWRAP_INTO(event.scale, value["scale"].as<std::optional<float>>());
-    GEODE_UNWRAP_INTO(event.color, value["color"].as<std::optional<eclipse::gui::Color>>());
+    GEODE_UNWRAP_INTO(event.color, value["color"].as<std::optional<reverb::ui::Color>>());
     GEODE_UNWRAP_INTO(event.opacity, value["opacity"].as<std::optional<float>>());
     GEODE_UNWRAP_INTO(event.font, value["font"].as<std::optional<std::string>>());
     return geode::Ok(std::move(event));

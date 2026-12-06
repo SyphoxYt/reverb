@@ -1,4 +1,4 @@
-RawTrampis Life includes the following Qt 6.8.3 modules and runtime components:
+Reverb Life includes the following Qt 6.8.3 modules and runtime components:
 Qt Core, Gui, OpenGL, Quick, Quick Controls 2, Quick Layouts, Svg, and the platform/QML plugins deployed by windeployqt6.
 
 Qt is available under multiple licenses. The applicable license can vary by module and component. Review the official Qt 6.8 licensing page for the exact component license and obligations:

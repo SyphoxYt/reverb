@@ -5,7 +5,7 @@
 
 #ifdef GEODE_IS_DESKTOP
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
 
     class $hack(VerticalSync) {
         #ifdef GEODE_IS_MACOS
@@ -33,7 +33,7 @@ namespace eclipse::hacks::Global {
             if (!sdl || !sdl->shouldLoad()) return;
             #endif
 
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.display");
 
             tab->addToggle("global.vsync")
                ->handleKeybinds()
@@ -51,7 +51,7 @@ namespace eclipse::hacks::Global {
         }
 
         [[nodiscard]] const char* getId() const override { return "Vertical Sync"; }
-        [[nodiscard]] int32_t getPriority() const override { return -5; }
+        [[nodiscard]] int32_t getPriority() const override { return -11; }
     };
     REGISTER_HACK(VerticalSync)
 }

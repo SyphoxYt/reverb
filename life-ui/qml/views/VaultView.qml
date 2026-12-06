@@ -1,6 +1,6 @@
-import QtQuick
+﻿import QtQuick
 import QtQuick.Layouts
-import RawTrampis.Life
+import Reverb.Life
 
 Item {
     id: vaultView
@@ -48,7 +48,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 2
                         Text {
-                            text: "RAWTRAMPIS VAULT"
+                            text: "REVERB VAULT"
                             color: LiquidTheme.accentCyan
                             font.family: LiquidTheme.bodyFont
                             font.pixelSize: 10

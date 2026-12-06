@@ -21,7 +21,7 @@
 #include <cctype>
 #include <ranges>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     enum class SafeModeState {
         Normal,   // no cheats detected
         Cheating, // cheats detected
@@ -42,8 +42,8 @@ namespace eclipse::hacks::Global {
 
         // The default keeps the existing behavior. Pointercrate Reference is
         // deliberately conservative: known gameplay-changing toggles are red;
-        // any other active RawTrampis cheat remains amber because the list's
-        // published spreadsheet does not certify RawTrampis as a whole.
+        // any other active Reverb cheat remains amber because the list's
+        // published spreadsheet does not certify Reverb as a whole.
         if (config::get<int>("labels.cheat-indicator.ruleset", 0) == 0) return 2;
 
         static constexpr std::array<std::string_view, 23> knownDisallowed = {
@@ -139,7 +139,7 @@ namespace eclipse::hacks::Global {
         }
 
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.safety");
 
             config::setIfEmpty("global.autosafemode", true);
             config::setIfEmpty("global.autosafemode.warn-popup", true);
@@ -162,7 +162,7 @@ namespace eclipse::hacks::Global {
 
     class $hack(SafeMode) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.safety");
 
             config::setIfEmpty("global.safemode", false);
             config::setIfEmpty("global.safemode.freeze_attempts", true);
@@ -206,7 +206,7 @@ namespace eclipse::hacks::Global {
 
         void init() override {
             config::setIfEmpty("global.disablecheats", false);
-            gui::MenuTab::find("tab.global")->addToggle("global.disablecheats")
+            reverb::ui::MenuTab::find("tab.safety")->addToggle("global.disablecheats")
                 ->handleKeybinds()->setDescription()
                 ->callback([](bool enabled) {
                     if (enabled) turnOffActiveCheats();
@@ -309,9 +309,9 @@ namespace eclipse::hacks::Global {
         }
     };
 
-    #define NormalColor gui::Colors::GREEN
-    #define CheatingColor gui::Colors::RED
-    #define TrippedColor gui::Color { 0.72f, 0.37f, 0.f }
+    #define NormalColor reverb::ui::Colors::GREEN
+    #define CheatingColor reverb::ui::Colors::RED
+    #define TrippedColor reverb::ui::Color { 0.72f, 0.37f, 0.f }
 
     static CCMenuItemSpriteExtra* createCI() {
         auto ci = cocos2d::CCLabelBMFont::create(".", "bigFont.fnt");
@@ -319,7 +319,7 @@ namespace eclipse::hacks::Global {
         auto color = indicatorStatus == 2 ? CheatingColor : indicatorStatus == 1 ? TrippedColor : NormalColor;
         ci->setColor(color.toCCColor3B());
         auto msg = AutoSafeMode::constructMessage();
-        auto btn = gui::cocos::createSpriteExtra(ci, [msg = std::move(msg)](auto) {
+        auto btn = reverb::ui::cocos::createSpriteExtra(ci, [msg = std::move(msg)](auto) {
             AutoSafeMode::showPopup(msg);
         });
         btn->setAnchorPoint({0.45f, 0.2f});
@@ -397,7 +397,7 @@ namespace eclipse::hacks::Global {
         if (s_attemptCheats.empty() ) {
             popup = FLAlertLayer::create(
                 nullptr,
-                "Safe Mode (RawTrampis)",
+                "Safe Mode (Reverb)",
                 "<cr>Progress saving is disabled.</c>\n\n"
                 "<cy>Safe Mode is enabled. Progress will NOT be saved for any attempts until you disable Safe Mode.</c>",
                 "OK", nullptr, 400, true, 0, 1
@@ -405,7 +405,7 @@ namespace eclipse::hacks::Global {
         } else {
             popup = FLAlertLayer::create(
                 nullptr,
-                "Safe Mode (RawTrampis)",
+                "Safe Mode (Reverb)",
                 fmt::format(
                     "<cr>Progress saving is disabled.</c>\n\n"
                     "<cy>Safe Mode is enabled. Progress will NOT be saved for any attempts until you disable Safe Mode.</c>"
@@ -456,7 +456,7 @@ namespace eclipse::hacks::Global {
 
         auto popup = FLAlertLayer::create(
             nullptr,
-            "Auto-Safe Mode (RawTrampis)",
+            "Auto-Safe Mode (Reverb)",
             fmt::format(
                 "<cr>Progress saving is disabled.</c>\n\n"
                 "<cy>Auto-Safe Mode is active because cheats are enabled.</c>\n"

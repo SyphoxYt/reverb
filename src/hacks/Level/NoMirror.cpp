@@ -5,11 +5,11 @@
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
 
     class $hack(NoMirror) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("level.nomirror")->setDescription()->handleKeybinds();
         }
 

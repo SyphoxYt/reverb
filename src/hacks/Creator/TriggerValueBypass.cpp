@@ -7,10 +7,10 @@
 #include <Geode/modify/SetupTriggerPopup.hpp>
 #include <charconv>
 
-namespace eclipse::hacks::Creator {
+namespace reverb::hacks::Creator {
     class $hack(TriggerValueBypass) {
         void init() override {
-            gui::MenuTab::find("tab.creator")
+            reverb::ui::MenuTab::find("tab.creator")
                 ->addToggle("creator.triggervaluebypass")
                 ->handleKeybinds()
                 ->setDescription();

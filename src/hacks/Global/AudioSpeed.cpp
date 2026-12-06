@@ -6,7 +6,7 @@
 
 #include <Geode/modify/FMODAudioEngine.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     // void setSpeed(FMOD::Channel* channel) {
     //     float speed = 1.f;
     //
@@ -38,12 +38,12 @@ namespace eclipse::hacks::Global {
 
     class $hack(AudioSpeed) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.speedhack");
 
             config::setIfEmpty("global.audiospeed.toggle", false);
             config::setIfEmpty("global.audiospeed", 1.f);
 
-            tab->addFloatToggle("global.audiospeed", 0.0001f, 1000.f, "%.4f")->handleKeybinds();
+            tab->addFloatToggle("global.audiospeed", 0.0001f, 1000.f, "%.2f")->handleKeybinds();
             tab->addToggle("global.audiospeed.sync")->handleKeybinds()->setDescription();
         }
 

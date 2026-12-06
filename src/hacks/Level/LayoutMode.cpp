@@ -9,7 +9,7 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
 
     // thanks toby for permission!
     // https://github.com/TobyAdd/GDH/blob/main/src/layoutMode.cpp
@@ -47,12 +47,12 @@ namespace eclipse::hacks::Level {
 
     class $hack(LayoutMode) {
         void init() override {
-            config::setIfEmpty("level.layoutmode.background", gui::Color::fromCCColor3B({ 40, 125, 255 }));
-            config::setIfEmpty("level.layoutmode.ground1", gui::Color::fromCCColor3B({ 0, 102, 255 }));
-            config::setIfEmpty("level.layoutmode.ground2", gui::Color::fromCCColor3B({ 0, 102, 255 }));
-            config::setIfEmpty("level.layoutmode.line", gui::Color::fromCCColor3B({ 255, 255, 255 }));
-            config::setIfEmpty("level.layoutmode.middleground1", gui::Color::fromCCColor3B({ 40, 125, 255 }));
-            config::setIfEmpty("level.layoutmode.middleground2", gui::Color::fromCCColor3B({ 40, 125, 255 }));
+            config::setIfEmpty("level.layoutmode.background", reverb::ui::Color::fromCCColor3B({ 40, 125, 255 }));
+            config::setIfEmpty("level.layoutmode.ground1", reverb::ui::Color::fromCCColor3B({ 0, 102, 255 }));
+            config::setIfEmpty("level.layoutmode.ground2", reverb::ui::Color::fromCCColor3B({ 0, 102, 255 }));
+            config::setIfEmpty("level.layoutmode.line", reverb::ui::Color::fromCCColor3B({ 255, 255, 255 }));
+            config::setIfEmpty("level.layoutmode.middleground1", reverb::ui::Color::fromCCColor3B({ 40, 125, 255 }));
+            config::setIfEmpty("level.layoutmode.middleground2", reverb::ui::Color::fromCCColor3B({ 40, 125, 255 }));
             config::setIfEmpty("level.layoutmode.override-bg", true);
             config::setIfEmpty("level.layoutmode.override-ground1", true);
             config::setIfEmpty("level.layoutmode.override-ground2", true);
@@ -60,7 +60,7 @@ namespace eclipse::hacks::Level {
             config::setIfEmpty("level.layoutmode.override-mg1", true);
             config::setIfEmpty("level.layoutmode.override-mg2", true);
 
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             tab->addToggle("level.layoutmode")
                 ->handleKeybinds()
                 ->setDescription()
@@ -132,32 +132,32 @@ namespace eclipse::hacks::Level {
                 switch (colorID) {
                     case 1000: { // BG
                         if (!config::get<bool>("level.layoutmode.override-bg", false)) break;
-                        color = config::get<gui::Color>("level.layoutmode.background", gui::Colors::BLUE).toCCColor3B();
+                        color = config::get<reverb::ui::Color>("level.layoutmode.background", reverb::ui::Colors::BLUE).toCCColor3B();
                         break;
                     }
                     case 1001: { // G1
                         if (!config::get<bool>("level.layoutmode.override-ground1", false)) break;
-                        color = config::get<gui::Color>("level.layoutmode.ground1", gui::Colors::BLUE).toCCColor3B();
+                        color = config::get<reverb::ui::Color>("level.layoutmode.ground1", reverb::ui::Colors::BLUE).toCCColor3B();
                         break;
                     }
                     case 1002: { // Line
                         if (!config::get<bool>("level.layoutmode.override-line", false)) break;
-                        color = config::get<gui::Color>("level.layoutmode.line", gui::Colors::BLUE).toCCColor3B();
+                        color = config::get<reverb::ui::Color>("level.layoutmode.line", reverb::ui::Colors::BLUE).toCCColor3B();
                         break;
                     }
                     case 1009: { // G2
                         if (!config::get<bool>("level.layoutmode.override-ground2", false)) break;
-                        color = config::get<gui::Color>("level.layoutmode.ground2", gui::Colors::BLUE).toCCColor3B();
+                        color = config::get<reverb::ui::Color>("level.layoutmode.ground2", reverb::ui::Colors::BLUE).toCCColor3B();
                         break;
                     }
                     case 1013: { // MG1
                         if (!config::get<bool>("level.layoutmode.override-mg1", false)) break;
-                        color = config::get<gui::Color>("level.layoutmode.middleground1", gui::Colors::BLUE).toCCColor3B();
+                        color = config::get<reverb::ui::Color>("level.layoutmode.middleground1", reverb::ui::Colors::BLUE).toCCColor3B();
                         break;
                     }
                     case 1014: { // MG2
                         if (!config::get<bool>("level.layoutmode.override-mg2", false)) break;
-                        color = config::get<gui::Color>("level.layoutmode.middleground2", gui::Colors::BLUE).toCCColor3B();
+                        color = config::get<reverb::ui::Color>("level.layoutmode.middleground2", reverb::ui::Colors::BLUE).toCCColor3B();
                         break;
                     }
                     default: break;

@@ -1,6 +1,6 @@
-import QtQuick
+﻿import QtQuick
 import QtQuick.Layouts
-import RawTrampis.Life
+import Reverb.Life
 
 Item {
     id: root
@@ -45,7 +45,7 @@ Item {
         "Activity & Streaks",
         "Personal Insights",
         "Personal Records",
-        "RawTrampis Vault",
+        "Reverb Vault",
         "Session History",
         "Themes & Settings"
     ]
@@ -222,7 +222,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
-                text: "RAWTRAMPIS LIFE · Minimized"
+                text: "REVERB LIFE · Minimized"
                 color: LiquidTheme.textPrimary
                 font.family: LiquidTheme.displayFont
                 font.pixelSize: 12
@@ -392,7 +392,7 @@ Item {
                             ColumnLayout {
                                 spacing: 0
                                 Text {
-                                    text: root.sectionTitles[root.currentSection] || "RAWTRAMPIS LIFE"
+                                    text: root.sectionTitles[root.currentSection] || "REVERB LIFE"
                                     color: LiquidTheme.textPrimary
                                     font.family: LiquidTheme.displayFont
                                     font.pixelSize: 16

@@ -5,10 +5,10 @@
 
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(CheckpointLimit) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             tab->addToggle("bypass.checkpointlimit")->handleKeybinds()->setDescription();
         }
 

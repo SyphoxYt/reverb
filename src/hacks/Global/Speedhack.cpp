@@ -5,17 +5,17 @@
 
 #include <Geode/modify/CCScheduler.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(Speedhack) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.speedhack");
 
             // speedhack should always be disabled by default
             // to prevent freezing the game while loading
             config::set("global.speedhack.toggle", false);
             config::setIfEmpty("global.speedhack", 1.f);
 
-            tab->addFloatToggle("global.speedhack", 0.0001f, 1000.f, "%.4f")
+            tab->addFloatToggle("global.speedhack", 0.0001f, 1000.f, "%.2f")
                ->setDescription()
                ->handleKeybinds();
         }

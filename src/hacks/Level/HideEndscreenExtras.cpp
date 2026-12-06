@@ -5,10 +5,10 @@
 
 #include <Geode/modify/EndLevelLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(HideEndscreenExtras) {
         void init() override {
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.interface")
                 ->addToggle("level.hideendscreenextras")
                 ->handleKeybinds()
                 ->setDescription();

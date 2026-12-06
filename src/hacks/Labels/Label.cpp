@@ -5,7 +5,7 @@
 #include <hacks/Global/SafeMode.hpp>
 #include "LabelContainer.hpp"
 
-namespace eclipse::hacks::Labels {
+namespace reverb::hacks::Labels {
 
     bool SmartLabel::init(std::string_view text, std::string const& font) {
         if (!EmojiLabel::init("", font))
@@ -46,9 +46,9 @@ namespace eclipse::hacks::Labels {
         );
 
         // Cheating - Red, Tripped - Orange, Normal - Green
-        auto color = indicatorStatus == 2 ? gui::Colors::RED : (indicatorStatus == 1 || hasTripped)
-                                ? gui::Color{0.72f, 0.37f, 0.f}
-                                : gui::Colors::GREEN;
+        auto color = indicatorStatus == 2 ? reverb::ui::Colors::RED : (indicatorStatus == 1 || hasTripped)
+                                ? reverb::ui::Color{0.72f, 0.37f, 0.f}
+                                : reverb::ui::Colors::GREEN;
         label->setColor(color.toCCColor3B());
     }
 

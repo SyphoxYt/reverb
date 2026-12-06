@@ -23,7 +23,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     namespace {
         struct OriginalViewport {
             bool captured = false;
@@ -172,7 +172,7 @@ namespace eclipse::hacks::Global {
             s_stretchGameText = config::get<bool>("interface.stretch-game-text", true);
             s_stretchInMenus = config::get<bool>("interface.stretch-in-menus", false);
 
-            auto tab = gui::MenuTab::find("tab.interface");
+            auto tab = reverb::ui::MenuTab::find("tab.display");
             tab->addCombo("interface.stretched-resolution", {
                 i18n::get_("interface.stretch-mode.default"),
                 i18n::get_("interface.stretch-mode.1720"),
@@ -206,7 +206,7 @@ namespace eclipse::hacks::Global {
         }
 
         [[nodiscard]] const char* getId() const override { return "Stretched Resolution"; }
-        [[nodiscard]] int32_t getPriority() const override { return -100; }
+        [[nodiscard]] int32_t getPriority() const override { return -9; }
     };
 
     REGISTER_HACK(StretchResolution)

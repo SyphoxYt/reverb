@@ -19,7 +19,7 @@
 
 #include <dankmeme.globed2/include/globed/soft-link/Wrappers.hpp>
 
-namespace eclipse::labels {
+namespace reverb::labels {
     static std::vector<EffectGameObject*> s_coins;
 
     rift::Value getConfigValue(std::string const& key) {
@@ -91,7 +91,7 @@ namespace eclipse::labels {
         m_variables["dislikeEmoji"] = "👎";
         m_variables["personInSteamyRoomEmoji"] = "🧖";
         m_variables["sleepingAccommodationEmoji"] = "🛌";
-        m_variables["eclipseEmoji"] = "🌗";
+        m_variables["reverbEmoji"] = "🌗";
         m_variables["nerdEmoji"] = "🤓";
         m_variables["sobEmoji"] = "😭";
         m_variables["explodingHeadEmoji"] = "🤯";

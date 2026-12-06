@@ -1,8 +1,9 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional>
 #include "base-component.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Slider component to select a value from a range.
     class SliderComponent : public Component {
     public:

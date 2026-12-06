@@ -1,8 +1,9 @@
+#include <modules/gui/namespace.hpp>
 #include "color.hpp"
 #include <imgui.h>
 #include <fmt/format.h>
 
-namespace eclipse::gui {
+namespace reverb::ui {
     Color::operator ImU32() const {
         return ImGui::ColorConvertFloat4ToU32(ImVec4(r, g, b, a));
     }
@@ -175,11 +176,11 @@ namespace eclipse::gui {
     }
 }
 
-matjson::Value matjson::Serialize<eclipse::gui::Color>::toJson(eclipse::gui::Color const& color) {
+matjson::Value matjson::Serialize<reverb::ui::Color>::toJson(reverb::ui::Color const& color) {
     return color.toString();
 }
 
-geode::Result<eclipse::gui::Color> matjson::Serialize<eclipse::gui::Color>::fromJson(Value const& value) {
+geode::Result<reverb::ui::Color> matjson::Serialize<reverb::ui::Color>::fromJson(Value const& value) {
     GEODE_UNWRAP_INTO(auto str, value.as<std::string>());
-    return geode::Ok(eclipse::gui::Color::fromString(str));
+    return geode::Ok(reverb::ui::Color::fromString(str));
 }

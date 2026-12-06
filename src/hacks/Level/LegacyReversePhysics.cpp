@@ -6,7 +6,7 @@
 #include <Geode/modify/LevelSettingsObject.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $modify(LegacyPhysicsPlayLayer, PlayLayer) {
         struct Fields {
             bool originalFixGravityVal = false;
@@ -27,7 +27,7 @@ namespace eclipse::hacks::Level {
 
     class $hack(LegacyReversePhysics) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             tab->addToggle("level.legacyreversephysics")->handleKeybinds()->setDescription()
                ->callback([](bool newState) {

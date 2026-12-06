@@ -1,9 +1,10 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 
 #include <string>
 #include <array>
 
-namespace eclipse::gui::animation {
+namespace reverb::ui::animation {
     /// @brief Function pointer for an easing function.
     /// @param t The time.
     /// @return The value at time `t`.
@@ -278,13 +279,13 @@ namespace eclipse::gui::animation {
 }
 
 template <>
-struct matjson::Serialize<eclipse::gui::animation::Easing> {
-    static geode::Result<eclipse::gui::animation::Easing> fromJson(Value const& value);
-    static Value toJson(eclipse::gui::animation::Easing const& easing);
+struct matjson::Serialize<reverb::ui::animation::Easing> {
+    static geode::Result<reverb::ui::animation::Easing> fromJson(Value const& value);
+    static Value toJson(reverb::ui::animation::Easing const& easing);
 };
 
 template <>
-struct matjson::Serialize<eclipse::gui::animation::EasingMode> {
-    static geode::Result<eclipse::gui::animation::EasingMode> fromJson(Value const& value);
-    static Value toJson(eclipse::gui::animation::EasingMode const& mode);
+struct matjson::Serialize<reverb::ui::animation::EasingMode> {
+    static geode::Result<reverb::ui::animation::EasingMode> fromJson(Value const& value);
+    static Value toJson(reverb::ui::animation::EasingMode const& mode);
 };

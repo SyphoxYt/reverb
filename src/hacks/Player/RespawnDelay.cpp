@@ -6,10 +6,10 @@
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/CCDelayTime.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class $hack(RespawnDelay) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             config::setIfEmpty("player.respawndelay.toggle", false);
             config::setIfEmpty("player.respawndelay", 1.f);

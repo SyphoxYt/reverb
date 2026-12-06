@@ -1,10 +1,11 @@
+#include <modules/gui/namespace.hpp>
 #include "oneof-picker.hpp"
 
 #include <modules/gui/theming/manager.hpp>
 
 #include "FallbackBMFont.hpp"
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     OneOfPicker* OneOfPicker::create(std::vector<std::string>&& options, Function<void(int)>&& callback, size_t index) {
         auto ret = new OneOfPicker();
         if (ret->init(std::move(options), std::move(callback), index)) {

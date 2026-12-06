@@ -1,10 +1,11 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <filesystem>
 #include <functional>
 #include <vector>
 #include "base-component.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Combo component for selecting entries from a path.
     class FilesystemComboComponent : public Component {
     public:

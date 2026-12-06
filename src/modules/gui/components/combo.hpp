@@ -1,9 +1,10 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional>
 #include <vector>
 #include "base-component.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Combo component for selecting one of the options.
     class ComboComponent : public Component {
     public:

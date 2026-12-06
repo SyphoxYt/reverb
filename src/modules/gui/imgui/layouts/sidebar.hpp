@@ -1,8 +1,9 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include "layout.hpp"
 #include "../core/tab.hpp"
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
 
     class SidebarLayout : public Layout {
     public:

@@ -3,6 +3,7 @@
 #include <random>
 #include <utility>
 #include <modules/utils/SingletonCache.hpp>
+#include <modules/gui/namespace.hpp>
 
 enum class PlayerMode {
     Cube, Ship, Ball,
@@ -10,11 +11,11 @@ enum class PlayerMode {
     Spider, Swing
 };
 
-namespace eclipse::gui {
+namespace reverb::ui {
     class Color;
 }
 
-namespace eclipse::utils {
+namespace reverb::utils {
 #if 0 // deprecated since Geode v5
     /// @brief Returns a random device.
     /// @return Random device.
@@ -113,7 +114,7 @@ namespace eclipse::utils {
     /// @param saturation The S (saturation) component of the HSV color
     /// @param value The V (value) component of the HSV color
     /// @param offset The offset in milliseconds for the rainbow effect
-    gui::Color getRainbowColor(float speed, float saturation, float value, float offset = 0.f);
+    reverb::ui::Color getRainbowColor(float speed, float saturation, float value, float offset = 0.f);
 
     /// @brief Get the current player game mode. If player is nullptr, returns selected profile icon.
     PlayerMode getGameMode(class PlayerObject* player);
@@ -128,7 +129,7 @@ namespace eclipse::utils {
     double getTPS();
 
     /// @brief Get custom CCMenu created in UILayer.
-    class cocos2d::CCMenu* getEclipseUILayer();
+    class cocos2d::CCMenu* getReverbUILayer();
 
     /// @brief Checks if a string matches another one (case-insensitive)
     bool matchesStringFuzzy(std::string_view haystack, std::string_view needle);

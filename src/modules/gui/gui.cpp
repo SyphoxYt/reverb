@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "gui.hpp"
 
 #include <algorithm>
@@ -25,7 +26,7 @@
 #include "components/slider.hpp"
 #include "components/toggle.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     MenuTab::MenuTab(std::string title, bool isSearchedFor)
         : m_title(std::move(title)), m_isSearchedFor(isSearchedFor) {}
 
@@ -36,6 +37,18 @@ namespace eclipse::gui {
     void MenuTab::removeComponent(Component* component) {
         std::erase_if(m_components, [component](auto& ptr) {
             return ptr.get() == component;
+        });
+    }
+
+    void MenuTab::sortComponents(std::initializer_list<std::string_view> order) {
+        std::ranges::stable_sort(m_components, [order](auto const& left, auto const& right) {
+            auto rank = [order](Component const& component) {
+                auto const it = std::ranges::find(order, component.getId());
+                return it == order.end()
+                    ? order.size()
+                    : static_cast<size_t>(std::distance(order.begin(), it));
+            };
+            return rank(*left) < rank(*right);
         });
     }
 
@@ -215,6 +228,8 @@ namespace eclipse::gui {
         if (type != RendererType::ImGui && type != RendererType::Cocos2d)
             return;
 
+        sortComponentsToDefaultOrder();
+
         auto tm = ThemeManager::get();
         if (m_renderer && type == m_renderer->getType()) return;
         if (m_renderer) {
@@ -228,7 +243,7 @@ namespace eclipse::gui {
         switch (type) {
             default:
             case RendererType::ImGui:
-                m_renderer = std::make_unique<imgui::ImGuiRenderer>();
+                m_renderer = std::make_unique<reverb::ui::imgui::ImGuiRenderer>();
                 break;
             case RendererType::Cocos2d:
                 m_renderer = std::make_unique<cocos::CocosRenderer>();
@@ -240,6 +255,95 @@ namespace eclipse::gui {
         // The theme manager owns the persistent blur preference. Reading the
         // transient UI config here reset blur to off during renderer changes.
         blur::toggle(tm->getBlurEnabled() && type != RendererType::Cocos2d);
+    }
+
+    void Engine::sortComponentsToDefaultOrder() {
+        for (auto& tab : m_tabs) {
+            auto const& title = tab.getTitle();
+            if (title == "tab.bypass") tab.sortComponents({
+                "bypass.charfilter", "bypass.challengelevel", "bypass.keymaster", "bypass.unlockmainlevels",
+                "bypass.musiccustomizer", "creator.sliderlimit", "bypass.treasureroom", "bypass.unlockicons",
+                "bypass.unlockshops", "bypass.unlockvaults", "bypass.unlockpaths", "bypass.charlimit",
+                "bypass.levelkick", "bypass.instantcomplete", "bypass.showspamcomments", "bypass.swiftclick"
+            });
+            else if (title == "tab.creator") tab.sortComponents({
+                "creator.accuratesave", "bypass.copybypass", "creator.customobjectbypass", "creator.defaultsongbypass",
+                "creator.editorextension", "creator.freescroll", "creator.hideui", "creator.leveledit",
+                "creator.multipletrails", "creator.nocopymark", "creator.placeover", "creator.smoothtrail",
+                "creator.toolboxbypass", "creator.triggervaluebypass", "bypass.verifyhack", "creator.editorwave",
+                "creator.noplaytestzoom", "creator.nodeathx", "creator.hidetriggers", "creator.resetpercentonsave"
+            });
+            else if (title == "tab.player") tab.sortComponents({
+                "level.accuratepercentage", "player.ballrotation", "player.classicparticles", "level.legacypulse",
+                "level.legacytrail", "player.legacywavetrail", "player.customwavetrail", "level.coinshower",
+                "level.frozenanimations", "level.hidepausebtn", "level.hidepause", "player.hideplayer",
+                "player.iconrandomiser", "level.nocamera", "level.nocircleeffect", "player.nodashfire",
+                "player.nodeatheffect", "level.nodonotflip", "player.noghosttrail", "level.noglow", "level.nomirror",
+                "level.noparticles", "level.noorbring", "level.noportallightning", "level.nopulse",
+                "player.norespawnflash", "player.norobotfire", "level.noshader", "level.noshake",
+                "player.nospiderdash", "player.noswingfire", "player.notrail", "player.alwaystrail",
+                "player.nowavetrailbehind", "player.notrailbehindwave", "player.nowavetrail", "player.ontop",
+                "player.solidwavetrail", "player.trailcutting", "player.wavetrailondeath", "player.forceghosttrail",
+                "player.nohidetrigger", "player.noplatformersquish", "player.novehicleparticles",
+                "player.nowavepulse", "player.pause-icon-changer", "player.mutelevelaudioondeath", "player.muterewardssfx"
+            });
+            else if (title == "tab.level") tab.sortComponents({
+                "level.zeropercentpractice", "bypass.pausebuffering", "level.platgamemodes", "player.autoclick",
+                "level.autodeafen", "player.autokill", "level.automusicsync", "level.autopickupcoins",
+                "level.autosongdownload", "syzzi.click_between_frames.toggle", "global.clickonsteps", "bypass.checkpointlimit",
+                "level.practicecoins", "level.confirmexit", "level.confirmfullreset", "level.confirmrestart",
+                "level.confirmpractice", "level.forceice", "level.forceplatformer", "player.framestepper",
+                "level.hitbox_multiplier", "level.instantmirror", "player.jumphack", "player.noclip",
+                "level.allpassable", "level.pauseduringcomplete", "level.practicefix", "bypass.practicemusic",
+                "level.randomseed", "level.replaylastcheckpoint", "player.respawndelay", "player.shipcopter",
+                "level.showhitboxes", "level.showtriggers", "level.smartstartpos", "level.startposresetcam",
+                "level.startpos_switcher", "level.stoptrigondeath", "level.autoldm", "level.autopracticemode",
+                "level.checkpointdelay", "level.alwaysshowcoins", "level.hidelevelcomplete", "level.layoutmode",
+                "level.legacyreversephysics", "level.mutelevelsfx", "level.pausecount", "player.showtrajectory",
+                "level.shadowmode", "player.clicktp"
+            });
+            else if (title == "tab.labels") tab.sortComponents({
+                "labels.visible", "labels.show-in-editor", "labels.cheat-indicator.visible", "level.showtotalattempts",
+                "level.matchlabelfonts", "global.show-taps", "labels.add-new", "labels.presets", "labels.import", "labels.export"
+            });
+            else if (title == "tab.global") tab.sortComponents({
+                "bypass.allowlowvolume", "global.compacteditorlevels", "global.compactprofilecomments",
+                "global.custombackground", "bypass.fastchests", "global.loadaudiotomemory", "global.lockcursor",
+                "bypass.menugameplay", "level.nomusicfadeout", "global.notransition", "global.pitchshift",
+                "global.threadpriority", "global.transitionspeed", "global.transparentlists", "global.noshortnumbers",
+                "global.discordrpc", "global.hidetextalerts", "life.open-dashboard", "life.prevent-during-gameplay"
+            });
+            else if (title == "tab.safety") tab.sortComponents({
+                "global.autosafemode", "global.safemode", "global.disablecheats"
+            });
+            else if (title == "tab.display") tab.sortComponents({
+                "global.fpsbypass", "global.tpsbypass", "global.frame-extrapolation", "square3ang.cbfextrapolate.toggle",
+                "global.vsync", "global.lockdelta", "interface.stretched-resolution"
+            });
+            else if (title == "tab.speedhack") tab.sortComponents({
+                "global.speedhack", "global.audiospeed", "global.audiospeed.sync"
+            });
+            else if (title == "tab.interface") tab.sortComponents({
+                "level.hideendscreenextras", "global.hidemenusnow", "uiScale", "interface.dpi-scaling",
+                "fontIndex", "fontSize", "interface.reload-fonts", "layout", "style", "blurEnabled",
+                "menu.animateWindows", "menu.horizontallyCenter", "interface.accent-color", "accent",
+                "interface.background-color", "background", "interface.language", "language.index"
+            });
+            else if (title == "tab.recorder") tab.sortComponents({
+                "common.new", "common.save", "common.load", "common.delete", "bot.ignore-inputs", "bot.autosave",
+                "bot.import-convert", "bot.open-replays-folder", "recorder.start", "recorder.stop", "recorder.fps",
+                "recorder.endscreen", "recorder.bitrate", "recorder.resolution.x", "recorder.resolution.y",
+                "recorder.hide-preview", "recorder.codecIdx", "recorder.colorspace", "recorder.presets"
+            });
+            else if (title == "tab.screenshot") tab.sortComponents({ "ui.screenshot.mode", "ui.screenshot.capture" });
+            else if (title == "tab.shortcuts") tab.sortComponents({
+                "shortcuts.p1jump", "shortcuts.p2jump", "shortcuts.options", "shortcuts.uncomplete-level",
+                "shortcuts.restart-level", "shortcuts.toggle-practice", "shortcuts.place-checkpoint",
+                "shortcuts.remove-checkpoint", "shortcuts.save-folder", "shortcuts.reset-bg-volume",
+                "shortcuts.reset-sfx-volume", "shortcuts.recount-secret-coins", "shortcuts.show-level-password",
+                "shortcuts.show-graphic-settings", "shortcuts.devtools", "shortcuts.crashgame"
+            });
+        }
     }
 
     RendererType Engine::getRendererType() {
@@ -275,10 +379,10 @@ namespace eclipse::gui {
         m_tabs.emplace_back(std::string(name), false);
 
         // Make sure built-in tabs are sorted in a specific way and come first
-        static constexpr std::array<std::string_view, 12> builtInTabs = {
-            "tab.rawtrampis",
-            "tab.global", "tab.level", "tab.bypass", "tab.player", "tab.bot", "tab.creator",
-            "tab.labels", "tab.shortcuts", "tab.keybinds", "tab.interface", "tab.recorder"
+        static constexpr std::array<std::string_view, 15> builtInTabs = {
+            "tab.reverb", "tab.keybinds", "tab.bypass", "tab.screenshot", "tab.creator",
+            "tab.interface", "tab.player", "tab.level", "tab.labels", "tab.global",
+            "tab.recorder", "tab.safety", "tab.shortcuts", "tab.display", "tab.speedhack"
         };
 
         std::ranges::sort(m_tabs, [](auto const& a, auto const& b) {

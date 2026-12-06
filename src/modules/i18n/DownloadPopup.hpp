@@ -1,11 +1,11 @@
 #pragma once
 #include <Geode/utils/web.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class TranslatedLabel;
 }
 
-namespace eclipse::i18n {
+namespace reverb::i18n {
     class DownloadPopup : public geode::Popup {
     protected:
         bool init(std::string charset);
@@ -20,7 +20,7 @@ namespace eclipse::i18n {
         std::string m_charset;
         int m_filesDownloaded = 0, m_totalFiles = 6;
 
-        gui::cocos::TranslatedLabel* m_progressLabel = nullptr;
+        reverb::ui::cocos::TranslatedLabel* m_progressLabel = nullptr;
         cocos2d::CCSprite* m_progressBar = nullptr;
         cocos2d::CCSprite* m_progressBarBG = nullptr;
 

@@ -1,6 +1,7 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
 
     enum class LayoutMode {
         Tabbed,

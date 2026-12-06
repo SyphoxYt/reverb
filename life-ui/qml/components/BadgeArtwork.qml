@@ -1,5 +1,5 @@
-import QtQuick
-import RawTrampis.Life
+﻿import QtQuick
+import Reverb.Life
 
 Item {
     id: art
@@ -271,7 +271,7 @@ Item {
                 ctx.beginPath()
                 ctx.moveTo(32, 21); ctx.lineTo(36, 32); ctx.lineTo(32, 43); ctx.lineTo(28, 32); ctx.closePath()
                 ctx.fill()
-            } else if (t === "void_eclipse") {
+            } else if (t === "void_reverb") {
                 ctx.beginPath()
                 ctx.arc(32, 32, 13.5, 0, Math.PI * 2)
                 ctx.stroke()

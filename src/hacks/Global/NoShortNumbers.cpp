@@ -5,10 +5,10 @@
 
 #include <Geode/modify/GameToolbox.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(NoShortNumbers) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
             tab->addToggle("global.noshortnumbers")->setDescription()->handleKeybinds()
                ->addOptions([](auto options) {
                    options->addToggle("global.noshortnumbers.thousands");

@@ -1,6 +1,7 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     // taken from Object Workshop (a hybrid of robtops cocos and geode)
     class ScrollLayer : public CCScrollLayerExt, public CCScrollLayerExtDelegate {
     protected:

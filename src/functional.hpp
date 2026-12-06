@@ -4,7 +4,7 @@
 
 #include <Geode/utils/function.hpp>
 
-namespace eclipse {
+namespace reverb {
     using geode::Function, geode::FunctionRef;
 
     template <class Signature>
@@ -24,7 +24,7 @@ namespace eclipse {
 #include <std23/function_ref.h>
 #endif
 
-namespace eclipse {
+namespace reverb {
 #ifdef __cpp_lib_move_only_function
     template <typename... Args>
     using Function = std::move_only_function<Args...>;

@@ -15,10 +15,11 @@
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     static std::chrono::time_point<std::chrono::steady_clock> s_lastDiscordUpdate;
     static geode::utils::StringMap<std::unique_ptr<rift::Script>> s_discordScripts;
     static time_t s_startTimestamp, s_levelTimestamp;
+    static bool s_discordInitialized = false;
 
     class $hack(DiscordRPC) {
         constexpr static auto DEFAULT_CLIENT_ID = "1212016614325624852";
@@ -100,10 +101,9 @@ namespace eclipse::hacks::Global {
         }
 
         static void initializeDiscord() {
-            static bool initialized = false;
-            if (initialized) {
+            if (s_discordInitialized) {
                 discord::RPCManager::get().shutdown();
-                initialized = false;
+                s_discordInitialized = false;
             }
 
             geode::log::info("Initializing Discord RPC");
@@ -117,7 +117,7 @@ namespace eclipse::hacks::Global {
                 })
                 .initialize();
 
-            initialized = true;
+            s_discordInitialized = true;
         }
 
         static void compileScript(const std::string& name) {
@@ -172,10 +172,11 @@ namespace eclipse::hacks::Global {
         }
 
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
 
             config::setIfEmpty<std::string>("global.discordrpc.clientid", DEFAULT_CLIENT_ID);
             config::setIfEmpty("global.discordrpc.interval", 250.0f);
+            config::setIfEmpty("global.discordrpc.preset-index", 0);
             config::setIfEmpty("global.discordrpc.timemode", 1);
 
             s_startTimestamp = std::time(nullptr);
@@ -232,9 +233,58 @@ namespace eclipse::hacks::Global {
                ->callback([this](bool enabled) { toggleRPC(enabled); })
                ->setDescription()
                ->addOptions([this](auto opt) {
-                   opt->addInputText("global.discordrpc.client-id", "global.discordrpc.clientid");
-                   opt->addInputFloat("global.discordrpc.update-rate", "global.discordrpc.interval", 100, FLT_MAX, "%.0f")
-                      ->setDescription();
+                   auto presetCombo = opt->addCombo("global.discordrpc.preset", "global.discordrpc.preset-index", {
+                       i18n::get_("global.discordrpc.preset.0"),
+                       i18n::get_("global.discordrpc.preset.1"),
+                       i18n::get_("global.discordrpc.preset.2"),
+                       i18n::get_("global.discordrpc.preset.3")
+                   }, config::get<int>("global.discordrpc.preset-index", 0));
+                   presetCombo->setDescription(i18n::get("global.discordrpc.preset.desc"));
+                   presetCombo->disableSaving();
+                   presetCombo->callback([this](int preset) {
+                          struct PresenceText { std::string_view menuDetails, editorDetails, editorState, levelDetails, levelState, platformerDetails, platformerState; };
+                          static constexpr std::array<PresenceText, 4> presets = {{
+                              {"Browsing menus", "Working on \"{levelName}\"", "{objects} objects", "{levelName} by {author}", "Progress: {progress}% (Best {best}%)", "{levelName} by {author}", "Current time: {levelTime} s."},
+                              {"Playing Geometry Dash", "Creating in Geometry Dash", "", "Playing Geometry Dash", "", "Playing Geometry Dash", ""},
+                              {"Browsing levels", "Editing {levelName}", "{objects} objects", "{levelName} by {author}", "{progress}% complete | best {best}%", "{levelName} by {author}", "{levelTime} s elapsed"},
+                              {"Reverb", "Building {levelName}", "{objects} objects in editor", "Playing a test of {levelName}", "{progress}% complete", "Testing {levelName}", "{levelTime} s elapsed"}
+                          }};
+                          if (preset < 0 || preset >= static_cast<int>(presets.size())) return;
+                          auto const& text = presets[static_cast<size_t>(preset)];
+                          auto setText = [](std::string const& key, std::string_view value) {
+                              config::set("global.discordrpc." + key, std::string(value));
+                          };
+                          setText("menu.details", text.menuDetails);
+                          setText("editor.details", text.editorDetails);
+                          setText("editor.state", text.editorState);
+                          setText("level.details", text.levelDetails);
+                          setText("level.state", text.levelState);
+                          setText("plat.details", text.platformerDetails);
+                          setText("plat.state", text.platformerState);
+                          recompileScripts();
+                          if (config::get<bool>("global.discordrpc", false)) refreshPresence();
+                   });
+
+                   auto clientId = opt->addInputText("global.discordrpc.client-id", "global.discordrpc.clientid");
+                   clientId->setDescription(i18n::get("global.discordrpc.client-id.desc"))
+                      ->callback([this, clientId](std::string value) {
+                          bool const valid = value.size() >= 15 && value.size() <= 22 &&
+                              std::ranges::all_of(value, [](unsigned char ch) { return std::isdigit(ch) != 0; });
+                          if (!valid) {
+                              clientId->setValue(DEFAULT_CLIENT_ID);
+                              config::set("global.discordrpc.clientid", std::string(DEFAULT_CLIENT_ID));
+                              geode::Notification::create(i18n::get("global.discordrpc.client-id.invalid"), geode::NotificationIcon::Warning)->show();
+                              return;
+                          }
+                          initializeDiscord();
+                          if (config::get<bool>("global.discordrpc", false)) toggleRPC(true);
+                      });
+
+                   opt->addInputFloat("global.discordrpc.update-rate", "global.discordrpc.interval", 100, 60000, "%.0f ms")
+                      ->setDescription()
+                      ->callback([](float value) {
+                          config::set("global.discordrpc.interval", std::clamp(value, 100.f, 60000.f));
+                      });
                    opt->addCombo(
                        "global.discordrpc.time-mode", "global.discordrpc.timemode",
                        {

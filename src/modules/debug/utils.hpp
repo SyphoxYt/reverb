@@ -3,7 +3,7 @@
 #include <string_view>
 
 // shared utils for debugging
-namespace eclipse::debug::util {
+namespace reverb::debug::util {
     template <size_t N>
     struct StaticString {
         char data[N];
@@ -105,6 +105,6 @@ namespace eclipse::debug::util {
 
 #define GET_FUNC_NAME(targetName)\
 constexpr auto info_##targetName = std::source_location::current();\
-constexpr auto size_##targetName = eclipse::debug::util::getFunctionNameSize(info_##targetName.file_name(), info_##targetName.line(), info_##targetName.function_name());\
-constexpr auto func_##targetName = eclipse::debug::util::getFunctionName<size_##targetName + 1>(info_##targetName);\
-constexpr auto targetName = eclipse::debug::util::removeFromString(func_##targetName.data, "__cdecl ")\
+constexpr auto size_##targetName = reverb::debug::util::getFunctionNameSize(info_##targetName.file_name(), info_##targetName.line(), info_##targetName.function_name());\
+constexpr auto func_##targetName = reverb::debug::util::getFunctionName<size_##targetName + 1>(info_##targetName);\
+constexpr auto targetName = reverb::debug::util::removeFromString(func_##targetName.data, "__cdecl ")\

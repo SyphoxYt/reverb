@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "content-view.hpp"
 
 #include <modules/gui/gui.hpp>
@@ -19,7 +20,7 @@
 #include <modules/gui/cocos/nodes/FallbackBMFont.hpp>
 #include "scroll-layer.hpp"
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     ContentView* ContentView::create(cocos2d::CCSize const& size, MenuTab const& tab) {
         auto ret = new ContentView();
         if (ret->init(size, tab)) {

@@ -1,10 +1,11 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <modules/gui/popup.hpp>
 #include <modules/gui/cocos/nodes/FallbackBMFont.hpp>
 #include <modules/gui/theming/manager.hpp>
 #include <modules/i18n/translations.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
 
     /// @brief Base class for all component nodes.
     /// @tparam S The subclass type.
@@ -28,7 +29,7 @@ namespace eclipse::gui::cocos {
         }
 
         void openDescriptionPopup(cocos2d::CCObject*) {
-            eclipse::Popup::create(
+            reverb::Popup::create(
                 i18n::get_(m_component->getTitle()),
                 i18n::get_(m_component->getDescription())
             );

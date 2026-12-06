@@ -9,7 +9,7 @@
 #include <Geode/modify/GameObject.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     void onChangeShowCoins(bool state) {
         static cocos2d::CCObject* uncollectedSecretCoin = nullptr;
         static cocos2d::CCObject* uncollectedUserCoin = nullptr;
@@ -42,7 +42,7 @@ namespace eclipse::hacks::Level {
 
     class $hack(AlwaysShowCoins) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             tab->addToggle("level.alwaysshowcoins")->handleKeybinds()->setDescription()
                ->callback(onChangeShowCoins);
         }

@@ -13,7 +13,7 @@
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class TrajectorySimulation {
     private:
         PlayerObject* m_player1{};
@@ -54,7 +54,7 @@ namespace eclipse::hacks::Player {
         }
 
     private:
-        void drawRectangleHitbox(const cocos2d::CCRect& rect, const gui::Color& color, const gui::Color& borderColor) const {
+        void drawRectangleHitbox(const cocos2d::CCRect& rect, const reverb::ui::Color& color, const reverb::ui::Color& borderColor) const {
             std::array vertices = {
                 cocos2d::CCPoint{rect.getMinX(), rect.getMinY()},
                 cocos2d::CCPoint{rect.getMinX(), rect.getMaxY()},
@@ -73,8 +73,8 @@ namespace eclipse::hacks::Player {
             cocos2d::CCRect rect1 = player->getObjectRect();
             cocos2d::CCRect rect2 = player->getObjectRect(0.25f, 0.25f);
 
-            auto color = config::get<gui::Color>("level.showhitboxes.player_color", {1.f, 0, 0, 1.f});
-            auto colorInner = config::get<gui::Color>("level.showhitboxes.player_color_inner", {0, 1.f, 0, 1.f});
+            auto color = config::get<reverb::ui::Color>("level.showhitboxes.player_color", {1.f, 0, 0, 1.f});
+            auto colorInner = config::get<reverb::ui::Color>("level.showhitboxes.player_color_inner", {0, 1.f, 0, 1.f});
 
             drawRectangleHitbox(rect1, color, color);
             drawRectangleHitbox(rect2, colorInner, colorInner);
@@ -227,7 +227,7 @@ namespace eclipse::hacks::Player {
 
     class $hack(ShowTrajectory) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             auto toggle = tab->addToggle("player.showtrajectory")->setDescription()->handleKeybinds();
 
             config::setIfEmpty("player.showtrajectory.iterations", 300);

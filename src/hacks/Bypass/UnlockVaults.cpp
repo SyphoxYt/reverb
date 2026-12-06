@@ -10,10 +10,10 @@
 #include <Geode/modify/OptionsLayer.hpp>
 #include <Geode/modify/SecretLayer2.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(UnlockVaults) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.bypass");
             tab->addToggle("bypass.unlockvaults")->handleKeybinds()->setDescription();
         }
 

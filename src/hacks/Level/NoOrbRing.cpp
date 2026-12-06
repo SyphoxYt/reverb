@@ -5,10 +5,10 @@
 
 #include <Geode/modify/RingObject.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(NoOrbRing) {
         void init() override {
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("level.noorbring")
                 ->setDescription()
                 ->handleKeybinds();

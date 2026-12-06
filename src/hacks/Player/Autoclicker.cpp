@@ -5,10 +5,10 @@
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class $hack(AutoClicker) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             config::setIfEmpty<bool>("player.autoclick.p1", true);
             config::setIfEmpty<bool>("player.autoclick.p2", true);

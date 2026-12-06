@@ -1,4 +1,5 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 
 #include <string>
 #include <Geode/cocos/include/ccTypes.h>
@@ -6,7 +7,7 @@
 struct ImVec4;
 using ImU32 = unsigned int;
 
-namespace eclipse::gui {
+namespace reverb::ui {
     struct Color {
         float r, g, b, a;
 
@@ -145,7 +146,7 @@ namespace eclipse::gui {
 }
 
 template <>
-struct matjson::Serialize<eclipse::gui::Color> {
-    static Value toJson(eclipse::gui::Color const& color);
-    static geode::Result<eclipse::gui::Color> fromJson(Value const& value);
+struct matjson::Serialize<reverb::ui::Color> {
+    static Value toJson(reverb::ui::Color const& color);
+    static geode::Result<reverb::ui::Color> fromJson(Value const& value);
 };

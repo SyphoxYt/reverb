@@ -5,10 +5,10 @@
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(LevelKick) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.bypass");
             tab->addToggle("bypass.levelkick")->handleKeybinds()->setDescription();
         }
 

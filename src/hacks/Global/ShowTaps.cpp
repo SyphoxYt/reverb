@@ -10,7 +10,7 @@
 #include <Geode/modify/CCEGLView.hpp>
 #include <Geode/modify/CCTouchDispatcher.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     static std::vector<geode::WeakRef<cocos2d::CCTouch>> touchNodes;
 
     void renderTaps() {
@@ -19,7 +19,7 @@ namespace eclipse::hacks::Global {
         bool fill = config::get<bool>("global.show-taps.fill", true);
         int radius = (config::get<double>("global.show-taps.scale", 0.5F) * 16.F);
         int segments = (config::get<double>("global.show-taps.scale", 0.5F) * 32.F);
-        auto color = config::get<gui::Color>("global.show-taps.color", gui::Colors::WHITE).toCCColor3B();
+        auto color = config::get<reverb::ui::Color>("global.show-taps.color", reverb::ui::Colors::WHITE).toCCColor3B();
 
         int stroke = config::get<int>("global.show-taps.stroke", 0);
 
@@ -51,12 +51,12 @@ namespace eclipse::hacks::Global {
 
     class $hack(ShowTaps) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.labels");
             config::setIfEmpty("global.show-taps.fill", true);
             config::setIfEmpty("global.show-taps.scale", 0.5F);
             config::setIfEmpty("global.show-taps.opacity", 50);
             config::setIfEmpty("global.show-taps.stroke", 0);
-            config::setIfEmpty("global.show-taps.color", gui::Colors::WHITE);
+            config::setIfEmpty("global.show-taps.color", reverb::ui::Colors::WHITE);
 
             tab->addToggle("global.show-taps")->setDescription()->handleKeybinds()->addOptions([](auto options) {
                 options->addToggle("global.show-taps.fill")->setDescription();

@@ -5,10 +5,10 @@
 
 #include <Geode/modify/UILayer.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(PauseBuffering) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             tab->addToggle("bypass.pausebuffering")->handleKeybinds()->setDescription();
         }
 

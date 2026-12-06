@@ -5,12 +5,12 @@
 #include <rift.hpp>
 #include <modules/labels/setting.hpp>
 
-namespace eclipse::hacks::Labels {
+namespace reverb::hacks::Labels {
 
     class LabelsContainer;
 
     /// @brief Label with RIFT scripting support.
-    class SmartLabel : public gui::cocos::EmojiLabel {
+    class SmartLabel : public reverb::ui::cocos::EmojiLabel {
     public:
         static SmartLabel* create(std::string_view text, std::string const& font) {
             auto ret = new SmartLabel();

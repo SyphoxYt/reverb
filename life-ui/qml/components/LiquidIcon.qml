@@ -1,5 +1,5 @@
-import QtQuick
-import RawTrampis.Life
+﻿import QtQuick
+import Reverb.Life
 
 Item {
     id: iconRoot

@@ -8,7 +8,7 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/UILayer.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     // for on-screen UI
     static bool s_frameStepperPressed = false;
     static bool s_frameStepperDown = false;
@@ -31,7 +31,7 @@ namespace eclipse::hacks::Player {
             config::setIfEmpty("player.framestepper.hold_delay", 0.25f);
             config::setIfEmpty("player.framestepper.hold_speed", 5);
 
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             tab->addToggle("player.framestepper")
                ->setDescription()

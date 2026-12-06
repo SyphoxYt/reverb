@@ -9,14 +9,14 @@
 #include <algorithm>
 #include <cmath>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     namespace { double s_lockDeltaAccumulator = 0.0; }
 
     class $hack(LockDelta) {
         void init() override {
             config::setIfEmpty("global.lockdelta.rate", 240);
             config::setIfEmpty("global.lockdelta.realtime", false);
-            gui::MenuTab::find("tab.global")->addToggle("global.lockdelta")
+            reverb::ui::MenuTab::find("tab.display")->addToggle("global.lockdelta")
                 ->setDescription()->handleKeybinds()
                 ->addOptions([](auto options) {
                     options->addInputInt("global.lockdelta.rate", 30, 1000);
@@ -26,6 +26,7 @@ namespace eclipse::hacks::Global {
 
         [[nodiscard]] bool isCheating() const override { return config::get<bool>("global.lockdelta", false); }
         [[nodiscard]] const char* getId() const override { return "Lock Delta"; }
+        [[nodiscard]] int32_t getPriority() const override { return -10; }
     };
 
     REGISTER_HACK(LockDelta)

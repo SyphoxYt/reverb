@@ -21,7 +21,7 @@
 #define STR(x) x
 #endif
 
-namespace eclipse::hacks::Recorder {
+namespace reverb::hacks::Recorder {
     static recorder::Recorder s_recorder;
 
     bool levelDone = false;
@@ -179,18 +179,18 @@ namespace eclipse::hacks::Recorder {
         void init() override {}
 
         void lateInit() override {
-            auto ffmpeg = geode::Loader::get()->getLoadedMod("eclipse.ffmpeg-api");
+            auto ffmpeg = geode::Loader::get()->getLoadedMod("reverb.ffmpeg-api");
             if (!ffmpeg) return;
 
             // check if ffmpeg-api is 1.2.0 or higher
             if (ffmpeg->getVersion() < geode::VersionInfo(1, 2, 0)) {
-                geode::log::warn("Internal Recorder requires ffmpeg-api 1.2.0 or higher. (Current: {})", ffmpeg->getVersion());
+                geode::log::warn("Reverb Recorder requires reverb.ffmpeg-api 1.2.0 or higher. (Current: {})", ffmpeg->getVersion());
                 return;
             }
 
             s_recorder.setCallback(callback);
 
-            auto tab = gui::MenuTab::find("tab.recorder");
+            auto tab = reverb::ui::MenuTab::find("tab.recorder");
 
             tab->addButton("recorder.start")->callback(start);
             tab->addButton("recorder.stop")->callback([] {
@@ -316,7 +316,7 @@ namespace eclipse::hacks::Recorder {
             if (!s_recorder.isRecording() || m_gameState.m_currentProgress <= 0) return GJBaseGameLayer::update(dt);
 
             float endscreen = config::get<"recorder.endscreen", double>(5.f);
-            eclipse::config::set<bool>("global.tpsbypass.toggle", true);
+            reverb::config::set<bool>("global.tpsbypass.toggle", true);
 
             if (levelDone) {
                 if (afterEndTimer > endscreen && s_recorder.isRecording() && !popupShown) {

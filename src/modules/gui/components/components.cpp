@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "button.hpp"
 #include "color.hpp"
 #include "combo.hpp"
@@ -18,7 +19,7 @@
 #include <modules/gui/gui.hpp>
 #include <modules/labels/setting.hpp>
 
-namespace eclipse::gui {
+namespace reverb::ui {
     template <typename T>
     T get_value(std::string_view key, T defaultValue, bool useTemp) {
         return useTemp

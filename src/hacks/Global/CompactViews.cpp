@@ -6,10 +6,10 @@
 #include <Geode/modify/CustomListView.hpp>
 #include <Geode/modify/LevelCell.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(CompactEditorLevels) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
             tab->addToggle("global.compacteditorlevels")->handleKeybinds()->setDescription();
         }
 
@@ -18,7 +18,7 @@ namespace eclipse::hacks::Global {
 
     class $hack(CompactProfileComments) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
             tab->addToggle("global.compactprofilecomments")->handleKeybinds()->setDescription();
         }
 
@@ -33,7 +33,7 @@ namespace eclipse::hacks::Global {
         original code by cvolton, re-used for "my levels" list
         and now reused for profile comments yayy
         proof of consent of code reuse: https://discord.com/channels/911701438269386882/911702535373475870/1220117410988953762
-        and now it finds a new home in eclipsemenu
+        and now it is integrated into Reverb's compact views.
         -- raydeeux
         */
         static CustomListView* create(

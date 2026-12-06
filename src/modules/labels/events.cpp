@@ -3,7 +3,7 @@
 
 #include "setting.hpp"
 
-namespace eclipse::labels {
+namespace reverb::labels {
     LabelEvent::~LabelEvent() {
         EventManager::get().removeEvent(this);
     }
@@ -36,7 +36,7 @@ namespace eclipse::labels {
 
             // otherwise, calculate the easing
             auto progress = 1 - std::clamp((timePassedExit - duration) / easing, 0.f, 1.f);
-            return std::clamp(gui::animation::easing::easeOutQuad(progress), 0.0, 1.0);
+            return std::clamp(reverb::ui::animation::easing::easeOutQuad(progress), 0.0, 1.0);
         }
 
         // calculate progress for starting the event
@@ -45,7 +45,7 @@ namespace eclipse::labels {
         //       (0%)      (0%)   (50%)   (100%)
 
         auto progress = std::clamp((timePassed - delay) / easing, 0.f, 1.f);
-        return std::clamp(gui::animation::easing::easeInQuad(progress), 0.0, 1.0);
+        return std::clamp(reverb::ui::animation::easing::easeInQuad(progress), 0.0, 1.0);
     }
 
     bool Event::hasEnded() const {
@@ -73,7 +73,7 @@ namespace eclipse::labels {
         }
 
         if (event->color.has_value()) {
-            color = gui::Color{
+            color = reverb::ui::Color{
                 ease(state.color.r, event->color->r, progress),
                 ease(state.color.g, event->color->g, progress),
                 ease(state.color.b, event->color->b, progress),

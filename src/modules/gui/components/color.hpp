@@ -1,9 +1,10 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional>
 #include <modules/gui/color.hpp>
 #include "base-component.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Input text component to get user input as a string.
     class ColorComponent : public Component {
     public:

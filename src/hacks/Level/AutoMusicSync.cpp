@@ -10,11 +10,11 @@
 #include <cmath>
 #include <limits>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(AutoMusicSync) {
         void init() override {
             config::setIfEmpty("level.automusicsync.threshold", 200);
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.level")
                 ->addToggle("level.automusicsync")
                 ->setDescription()
                 ->handleKeybinds()

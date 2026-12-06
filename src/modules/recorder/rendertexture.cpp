@@ -4,7 +4,7 @@
 #include <Geode/cocos/platform/win32/CCGL.h>
 #include <modules/utils/SingletonCache.hpp>
 
-namespace eclipse::recorder {
+namespace reverb::recorder {
     void RenderTexture::begin() {
         // Save the old FBO
         glGetIntegerv(GL_FRAMEBUFFER_BINDING, &m_oldFBO);

@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "imgui.hpp"
 #include <imgui-cocos.hpp>
 #include <utils.hpp>
@@ -12,25 +13,25 @@
 
 #include "components/gruvbox/gruvbox.hpp"
 #include "components/megahack/megahack.hpp"
-#include "components/megaoverlay/megaoverlay.hpp"
 #include "components/openhack/openhack.hpp"
+#include "components/reverb/reverb.hpp"
 #include "layouts/panel.hpp"
 #include "layouts/sidebar.hpp"
 #include "layouts/tabbed.hpp"
 
-#ifdef ECLIPSE_DEBUG_BUILD
+#ifdef REVERB_DEBUG_BUILD
 #include <modules/debug/benchmark.hpp>
 #include <modules/keybinds/manager.hpp>
 
 static bool isTracingPopupOpen = false;
 
 void showTracingPopup() {
-    using namespace eclipse;
+    using namespace reverb;
     static auto _ = [] {
         auto& keybind = keybinds::Manager::get()->addListener("debug.tracing", [](auto evt) {
             if (evt.down) {
                 isTracingPopupOpen = !isTracingPopupOpen;
-                if (auto imgui = gui::imgui::ImGuiRenderer::get())
+                if (auto imgui = reverb::ui::imgui::ImGuiRenderer::get())
                     imgui->refreshDisplayState();
             }
         });
@@ -87,7 +88,7 @@ void showTracingPopup() {
 }
 #endif
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
     bool ImGuiRenderer::s_initialized = false;
 
     std::string_view FontManager::FontMetadata::getName() const {
@@ -172,6 +173,12 @@ namespace eclipse::gui::imgui {
             for (auto& entry : std::filesystem::directory_iterator(path, ec)) {
                 if (entry.path().extension() != ".ttf") continue;
                 auto filename = geode::utils::string::pathToString(entry.path().stem());
+                // A theme font can be bundled with Reverb or dropped into the
+                // user's config/fonts folder. Ignore duplicate names so the
+                // combo always maps to one stable font choice.
+                if (std::ranges::any_of(result, [&](FontMetadata const& font) {
+                    return font.getName() == filename;
+                })) continue;
                 FontMetadata font{filename, entry.path()};
                 result.push_back(font);
             }
@@ -180,8 +187,12 @@ namespace eclipse::gui::imgui {
             }
         };
 
-        globFonts(geode::Mod::get()->getResourcesDir());
+        auto const resources = geode::Mod::get()->getResourcesDir();
+        globFonts(resources);
+        globFonts(resources / "Fonts");
         globFonts(geode::Mod::get()->getConfigDir() / "fonts");
+
+        std::ranges::sort(result, {}, &FontMetadata::getName);
 
         return result;
     }
@@ -282,7 +293,7 @@ namespace eclipse::gui::imgui {
             ImGuiCocos::get().setInputMode(ImGuiCocos::InputMode::Blocking);
             life::renderOverlayFrame();
         }
-        #ifdef ECLIPSE_DEBUG_BUILD
+        #ifdef REVERB_DEBUG_BUILD
         showTracingPopup();
         #endif
         m_insideDraw = false;
@@ -374,13 +385,18 @@ namespace eclipse::gui::imgui {
                 m_theme = &themes::MEGAHACK_THEME;
                 break;
             case ComponentTheme::MegaOverlay:
-                m_theme = &themes::MEGAOVERLAY_THEME;
+                // Older saved themes may still refer to enum value 2. Render
+                // them through the native style instead of reviving old UI.
+                m_theme = &themes::REVERB_THEME;
                 break;
             case ComponentTheme::Gruvbox:
                 m_theme = &themes::GRUVBOX_THEME;
                 break;
             case ComponentTheme::OpenHack:
                 m_theme = &themes::OPENHACK_THEME;
+                break;
+            case ComponentTheme::Reverb:
+                m_theme = &themes::REVERB_THEME;
                 break;
         }
         if (s_initialized) m_theme->init();
@@ -539,7 +555,7 @@ namespace eclipse::gui::imgui {
         if (m_layout) wantVisible |= m_layout->wantStayVisible();
         wantVisible |= !m_popups.empty();
         wantVisible |= life::isOverlayVisible();
-        #ifdef ECLIPSE_DEBUG_BUILD
+        #ifdef REVERB_DEBUG_BUILD
         wantVisible |= isTracingPopupOpen;
         #endif
 

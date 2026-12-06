@@ -7,10 +7,10 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(ShowTriggers) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             tab->addToggle("level.showtriggers")->handleKeybinds()->setDescription();
         }
 

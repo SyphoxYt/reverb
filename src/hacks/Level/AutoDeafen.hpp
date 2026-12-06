@@ -1,5 +1,5 @@
 #pragma once
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     void countAutoDeafenNoclipDeath();
 }

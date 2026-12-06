@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "megahack.hpp"
 
 #include <imgui.h>
@@ -5,7 +6,7 @@
 #include <modules/gui/gui.hpp>
 #include <modules/gui/theming/manager.hpp>
 
-namespace eclipse::gui::imgui::themes {
+namespace reverb::ui::imgui::themes {
     bool Megahack::checkbox(
         std::string const& label, bool& value, bool isSearchedFor, FunctionRef<void()> postDraw
     ) const {

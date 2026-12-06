@@ -13,7 +13,7 @@
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/ui/BasedButtonSprite.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     namespace {
         PlayerObject* getTargetPlayer(PlayLayer* pl) {
             if (!pl) return nullptr;

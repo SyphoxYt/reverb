@@ -1,4 +1,5 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 
 #include <functional.hpp>
 #include <string>
@@ -7,14 +8,15 @@
 #include "../animation/easing.hpp"
 #include "../animation/move-action.hpp"
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
 
     /// @brief A window that can contain components, has its own title and position.
     /// Supports drag and drop, can be minimized, supports animations.
     class Window {
     public:
-        static constexpr ImVec2 MIN_SIZE{220, 1}; // Minimum window size
-        static constexpr ImVec2 MAX_SIZE{220, 1000}; // Maximum window size
+        static constexpr ImVec2 MIN_SIZE{200, 1}; // Compact width keeps the nine reference columns usable.
+        static constexpr ImVec2 MAX_SIZE{200, 1000};
+        static float getResponsiveWidth(float scale, float screenWidth, float margin);
 
     public:
         /// @brief Create new instance of `Window` with default title and draw callback
@@ -82,7 +84,7 @@ namespace eclipse::gui::imgui {
 }
 
 template <>
-struct matjson::Serialize<eclipse::gui::imgui::Window> {
-    static Value toJson(eclipse::gui::imgui::Window const& window);
-    static geode::Result<eclipse::gui::imgui::Window> fromJson(Value const& value);
+struct matjson::Serialize<reverb::ui::imgui::Window> {
+    static Value toJson(reverb::ui::imgui::Window const& window);
+    static geode::Result<reverb::ui::imgui::Window> fromJson(Value const& value);
 };

@@ -9,9 +9,9 @@
 
 using namespace geode::prelude;
 
-namespace eclipse::updater {
+namespace reverb::updater {
     namespace {
-        constexpr std::string_view LATEST_RELEASE_URL = "https://api.github.com/repos/SyphoxYt/raw-trampis/releases/latest";
+        constexpr std::string_view LATEST_RELEASE_URL = "https://api.github.com/repos/SyphoxYt/reverb/releases/latest";
         bool s_checkedThisSession = false;
         bool s_menuReady = false;
         geode::async::TaskHolder<web::WebResponse> s_checkTask;
@@ -41,7 +41,7 @@ namespace eclipse::updater {
 
                 m_versionTag = std::move(versionTag);
                 this->setID("updater-popup"_spr);
-                this->setTitle("Updating RawTrampis");
+                this->setTitle("Updating Reverb");
                 if (m_closeBtn) m_closeBtn->setVisible(false);
 
                 m_statusLabel = CCLabelBMFont::create("Downloading update... 0%", "bigFont.fnt");
@@ -50,7 +50,7 @@ namespace eclipse::updater {
 
                 m_downloadTask.spawn(
                     web::WebRequest()
-                        .userAgent("RawTrampis-Updater")
+                        .userAgent("Reverb-Updater")
                         .onProgress([this](web::WebProgress const& progress) {
                             auto pct = progress.downloadProgress().value_or(0.f);
                             if (m_statusLabel) {
@@ -73,7 +73,7 @@ namespace eclipse::updater {
                         std::error_code ec;
                         auto updateDir = geode::dirs::getGeodeDir() / "update";
                         std::filesystem::create_directories(updateDir, ec);
-                        auto updatePath = updateDir / "rawtrampis.mod.geode";
+                        auto updatePath = updateDir / "reverb.mod.geode";
 
                         auto writeRes = response.into(updatePath);
                         if (writeRes.isErr()) {
@@ -97,7 +97,7 @@ namespace eclipse::updater {
                         geode::createQuickPopup(
                             "Update Installed",
                             fmt::format(
-                                "RawTrampis <cg>{}</c> has been installed!\n\n"
+                                "Reverb <cg>{}</c> has been installed!\n\n"
                                 "Please <cy>restart Geometry Dash</c> to apply the update.",
                                 m_versionTag
                             ),
@@ -142,7 +142,7 @@ namespace eclipse::updater {
 
         s_checkTask.spawn(
             web::WebRequest()
-                .userAgent("RawTrampis-Updater")
+                .userAgent("Reverb-Updater")
                 .get(std::string(LATEST_RELEASE_URL)),
             [](web::WebResponse response) {
                 if (!response.ok()) return;
@@ -174,7 +174,7 @@ namespace eclipse::updater {
                     for (auto const& asset : assetsRes.unwrap()) {
                         auto name = asset["name"].asString().unwrapOrDefault();
                         auto url = asset["browser_download_url"].asString().unwrapOrDefault();
-                        if (name == "rawtrampis.mod.geode" && !url.empty()) {
+                        if (name == "reverb.mod.geode" && !url.empty()) {
                             downloadUrl = url;
                             break;
                         }
@@ -210,14 +210,15 @@ namespace eclipse::updater {
 
             auto message = info.productionMigration
                 ? fmt::format(
-                    "The <cl>RawTrampis {} production release</c> is available.\n\n"
-                    "It replaces the earlier development build <cy>{}</c>.\n\n"
+                    "The <cl>Reverb {} production release</c> is available.\n\n"
+                    "Reverb is the rebranded continuation of RawTrampis. This replaces the earlier build <cy>{}</c>.\n\n"
+                    "After installing, future updates will come from <cg>github.com/SyphoxYt/reverb</c>.\n\n"
                     "Download and install now?",
                     info.latestVer,
                     info.currentVer
                 )
                 : fmt::format(
-                    "A new version of <cl>RawTrampis</c> is available!\n\n"
+                    "A new version of <cl>Reverb</c> is available!\n\n"
                     "Installed: <cy>{}</c>\n"
                     "Latest: <cg>{}</c>\n\n"
                     "Download and install now?",

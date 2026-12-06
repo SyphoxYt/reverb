@@ -1,14 +1,15 @@
+#include <modules/gui/namespace.hpp>
 #include "ModalPopup.hpp"
 
 #include <modules/gui/cocos/cocos.hpp>
 
 #include "FallbackBMFont.hpp"
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
 
-    ModalPopup* ModalPopup::create(eclipse::Popup&& settings) {
+    ModalPopup* ModalPopup::create(reverb::Popup&& settings) {
         auto ret = new ModalPopup();
-        if (ret->init(std::forward<eclipse::Popup>(settings))) {
+        if (ret->init(std::forward<reverb::Popup>(settings))) {
             ret->autorelease();
             return ret;
         }
@@ -16,7 +17,7 @@ namespace eclipse::gui::cocos {
         return nullptr;
     }
 
-    bool ModalPopup::init(eclipse::Popup settings) {
+    bool ModalPopup::init(reverb::Popup settings) {
         if (!Popup::init(260.f, 160.f, "GJ_square04.png"))
             return false;
 

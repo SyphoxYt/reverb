@@ -67,7 +67,7 @@ protected:
             {"reset-theme", +[] {
                 createQuickPopup("Reset Theme", "Are you sure you want to reset the theme to default?",
                     "No", "Yes", [](auto, bool btn2) {
-                        if (btn2) eclipse::gui::ThemeManager::get()->reloadTheme();
+                        if (btn2) reverb::ui::ThemeManager::get()->reloadTheme();
                     });
             }},
         };
@@ -136,10 +136,10 @@ protected:
         if (!SettingNodeV3::init(setting, width))
             return false;
 
-        using namespace eclipse;
-        using namespace eclipse::gui;
+        using namespace reverb;
+        using namespace reverb::ui;
         auto keybindComponent = Component::find(keybinds::Manager::get()->getMenuKeybindUID());
-        auto node = gui::cocos::KeybindComponentNode::create(keybindComponent, 240);
+        auto node = reverb::ui::cocos::KeybindComponentNode::create(keybindComponent, 240);
         node->getChildByID("label"_spr)->setVisible(false);
 
         this->getButtonMenu()->addChildAtPosition(node, Anchor::Center);

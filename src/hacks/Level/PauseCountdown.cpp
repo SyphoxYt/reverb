@@ -8,10 +8,10 @@
 
 using namespace geode::prelude;
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(PauseCount) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             config::setIfEmpty("level.pausecount.time", 3.f);
 

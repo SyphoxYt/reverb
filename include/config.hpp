@@ -1,13 +1,13 @@
 #pragma once
-#ifndef ECLIPSE_CONFIG_HPP
-#define ECLIPSE_CONFIG_HPP
+#ifndef REVERB_CONFIG_HPP
+#define REVERB_CONFIG_HPP
 
 #include <concepts>
 #include <string>
 #include <utility>
 #include "events.hpp"
 
-namespace eclipse::config {
+namespace reverb::config {
     /// @brief Concept for supported types in the config system (bool, int, double, std::string)
     template <typename T>
     concept SupportedType = requires(T a) {
@@ -15,9 +15,9 @@ namespace eclipse::config {
     };
 }
 
-#ifndef ECLIPSE_DONT_DEFINE_IMPLS
+#ifndef REVERB_DONT_DEFINE_IMPLS
 
-namespace eclipse::config {
+namespace reverb::config {
     /// @brief Get a config value by key from the session storage.
     /// @param key The key of the value.
     /// @param defaultValue The default value to return if the key doesn't exist.
@@ -139,6 +139,6 @@ namespace eclipse::config {
     }
 }
 
-#endif // ECLIPSE_DONT_DEFINE_IMPLS
+#endif // REVERB_DONT_DEFINE_IMPLS
 
-#endif // ECLIPSE_CONFIG_HPP
+#endif // REVERB_CONFIG_HPP

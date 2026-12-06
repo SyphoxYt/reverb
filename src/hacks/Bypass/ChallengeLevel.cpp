@@ -6,10 +6,10 @@
 #include <Geode/modify/GameStatsManager.hpp>
 #include <Geode/modify/SecretLayer2.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(ChallengeLevel) {
         void init() override {
-            gui::MenuTab::find("tab.bypass")
+            reverb::ui::MenuTab::find("tab.bypass")
                 ->addToggle("bypass.challengelevel")
                 ->handleKeybinds()
                 ->setDescription();

@@ -6,10 +6,10 @@
 #include <Geode/binding/CCMenuItemSpriteExtra.hpp>
 #include <Geode/modify/UILayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(HidePauseButton) {
         void init() override {
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("level.hidepausebtn")
                 ->handleKeybinds()
                 ->setDescription();

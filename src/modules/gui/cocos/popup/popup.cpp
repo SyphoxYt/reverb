@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "popup.hpp"
 #include <modules/config/config.hpp>
 #include <modules/gui/cocos/cocos.hpp>
@@ -9,7 +10,7 @@
 #include "content-view.hpp"
 #include "tab-menu.hpp"
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     bool Popup::init(Tabs const& tabs) {
         if (!geode::Popup::init(480.f, 280.f)) {
             return false;

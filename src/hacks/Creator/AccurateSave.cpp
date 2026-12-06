@@ -5,10 +5,10 @@
 
 #include <Geode/modify/EditorPauseLayer.hpp>
 
-namespace eclipse::hacks::Creator {
+namespace reverb::hacks::Creator {
     class $hack(AccurateSave) {
         void init() override {
-            gui::MenuTab::find("tab.creator")
+            reverb::ui::MenuTab::find("tab.creator")
                 ->addToggle("creator.accuratesave")
                 ->handleKeybinds()
                 ->setDescription();

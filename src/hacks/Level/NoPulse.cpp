@@ -6,10 +6,10 @@
 #include <Geode/binding/FMODAudioEngine.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(NoPulse) {
         void init() override {
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("level.nopulse")
                 ->setDescription()
                 ->handleKeybinds();

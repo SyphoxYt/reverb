@@ -1,7 +1,8 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <modules/gui/gui.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class TabMenu;
     class ContentView;
 

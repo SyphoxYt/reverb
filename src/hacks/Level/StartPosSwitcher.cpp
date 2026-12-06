@@ -12,7 +12,7 @@
 #include <Geode/utils/cocos.hpp>
 #include <modules/labels/variables.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     static std::vector<StartPosObject*> startPosObjects;
     static bool levelFinishedLoading = false;
     static int32_t currentStartPosIndex = 0;
@@ -29,10 +29,10 @@ namespace eclipse::hacks::Level {
             config::setIfEmpty("level.startpos_switcher.label", true);
             config::setIfEmpty("label.startpos_switcher.scale", 0.7f);
             config::setIfEmpty("label.startpos_switcher.buttons", true);
-            config::setIfEmpty("label.startpos_switcher.color", gui::Color(1.f, 1.f, 1.f, 0.6f));
+            config::setIfEmpty("label.startpos_switcher.color", reverb::ui::Color(1.f, 1.f, 1.f, 0.6f));
             config::setIfEmpty("label.startpos_switcher.alpha_mod", 0.4f);
 
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             tab->addToggle("level.startpos_switcher")
                ->handleKeybinds()->setDescription()
@@ -163,7 +163,7 @@ namespace eclipse::hacks::Level {
             this->addChild(m_next);
             this->addChild(m_label);
 
-            auto color = config::get<gui::Color>("label.startpos_switcher.color", gui::Color(1.f, 1.f, 1.f, 0.6f));
+            auto color = config::get<reverb::ui::Color>("label.startpos_switcher.color", reverb::ui::Color(1.f, 1.f, 1.f, 0.6f));
             auto buttons = config::get<bool>("label.startpos_switcher.buttons", true);
 
             this->setScale(scale);
@@ -205,7 +205,7 @@ namespace eclipse::hacks::Level {
 
             // Update scale and color
             auto scale = config::get<"label.startpos_switcher.scale", double>(0.7f);
-            auto color = config::get<"label.startpos_switcher.color", gui::Color>(gui::Color(1.f, 1.f, 1.f, 0.6f));
+            auto color = config::get<"label.startpos_switcher.color", reverb::ui::Color>(reverb::ui::Color(1.f, 1.f, 1.f, 0.6f));
             this->setScale(scale);
             m_label->setColor(color.toCCColor3B());
 
@@ -291,7 +291,7 @@ namespace eclipse::hacks::Level {
             auto* switcher = StartposSwitcherNode::create(this);
             if (!switcher) return;
             switcher->setID("startpos-switcher"_spr);
-            if (auto uiMenu = utils::getEclipseUILayer()) {
+            if (auto uiMenu = utils::getReverbUILayer()) {
                 uiMenu->addChild(switcher, 1000);
             } else { // fallback
                 m_uiLayer->addChild(switcher, 1000);

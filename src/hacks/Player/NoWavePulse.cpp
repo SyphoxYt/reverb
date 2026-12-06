@@ -5,10 +5,10 @@
 
 #include <Geode/modify/HardStreak.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class $hack(NoWavePulse) {
         void init() override {
-            gui::MenuTab::find("tab.player")
+            reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("player.nowavepulse")
                 ->handleKeybinds()
                 ->setDescription();
@@ -22,7 +22,7 @@ namespace eclipse::hacks::Player {
     class $hack(NoWaveTrail) {
         void init() override {
             config::setIfEmpty("player.nowavetrail", false);
-            gui::MenuTab::find("tab.player")->addToggle("player.nowavetrail")
+            reverb::ui::MenuTab::find("tab.player")->addToggle("player.nowavetrail")
                 ->handleKeybinds()->setDescription();
         }
         [[nodiscard]] const char* getId() const override { return "No Wave Trail"; }
@@ -34,7 +34,7 @@ namespace eclipse::hacks::Player {
             config::setIfEmpty("player.legacywavetrail", false);
             // Keep the legacy trail options together in the Level tab; the
             // rendering hook still targets the player's HardStreak.
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("player.legacywavetrail")
                 ->handleKeybinds()
                 ->setDescription();
@@ -47,7 +47,7 @@ namespace eclipse::hacks::Player {
     class $hack(TrailCutting) {
         void init() override {
             config::setIfEmpty("player.trailcutting", false);
-            gui::MenuTab::find("tab.player")->addToggle("player.trailcutting")
+            reverb::ui::MenuTab::find("tab.player")->addToggle("player.trailcutting")
                 ->handleKeybinds()->setDescription();
         }
         [[nodiscard]] const char* getId() const override { return "Trail Cutting"; }

@@ -5,7 +5,7 @@
 
 #include <Geode/modify/PlayerObject.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class $modify(PlayerObjectTVHook, PlayerObject){
         struct Fields {
             bool m_isPlayerInvis = false;
@@ -19,7 +19,7 @@ namespace eclipse::hacks::Player {
 
     class $hack(HidePlayer) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("player.hideplayer")->setDescription()->handleKeybinds()
             ->callback([](bool v) {
                 config::set("player.nohidetrigger", false);
@@ -38,7 +38,7 @@ namespace eclipse::hacks::Player {
 
     class $hack(NoHideTrigger) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("player.nohidetrigger")->setDescription()->handleKeybinds()
             ->callback([](bool v) {
                 config::set("player.hideplayer", false);

@@ -1,4 +1,5 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include "BaseComponentNode.hpp"
 #include <modules/gui/cocos/nodes/CCMenuItemExt.hpp>
 #include <modules/gui/cocos/popup/options-popup.hpp>
@@ -6,7 +7,7 @@
 #include <modules/gui/components/float-toggle.hpp>
 #include <modules/gui/theming/manager.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class FloatToggleComponentNode : public BaseComponentNode<FloatToggleComponentNode, cocos2d::CCMenu, FloatToggleComponent, float>, public TextInputDelegate {
     protected:
         CCMenuItemToggler* m_toggler = nullptr;

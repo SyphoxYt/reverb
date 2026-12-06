@@ -6,10 +6,10 @@
 #include <Geode/modify/FMODAudioEngine.hpp>
 
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(LegacyPulse) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
 
             config::setIfEmpty("level.legacypulse", false);
             config::setIfEmpty("level.legacypulse.force_fps", false);

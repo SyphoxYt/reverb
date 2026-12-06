@@ -5,10 +5,10 @@
 
 #include <Geode/modify/PauseLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(HidePause) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("level.hidepause")->handleKeybinds()->setDescription();
         }
 
@@ -32,7 +32,7 @@ namespace eclipse::hacks::Level {
             static bool const hasZoomMod = geode::Loader::get()->isModLoaded("bobby_shmurner.zoom");
 
             auto hidePause = config::get<"level.hidepause", bool>(false);
-            if (hidePause == this->isVisible() && (hasZoomMod ? gui::Engine::get().isToggled() : true)) {
+            if (hidePause == this->isVisible() && (hasZoomMod ? reverb::ui::Engine::get().isToggled() : true)) {
                 this->setVisible(!hidePause);
             }
         }

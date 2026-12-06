@@ -5,10 +5,10 @@
 
 #include <Geode/modify/PlayerObject.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(NoCircleEffect) {
         void init() override {
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("level.nocircleeffect")
                 ->handleKeybinds()
                 ->setDescription();

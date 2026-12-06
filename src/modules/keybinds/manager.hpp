@@ -11,7 +11,7 @@
 #include <vector>
 #include <Geode/utils/Keyboard.hpp>
 
-namespace eclipse::keybinds {
+namespace reverb::keybinds {
     enum class Keys : uint8_t {
         None,
 
@@ -253,15 +253,15 @@ namespace eclipse::keybinds {
 }
 
 template <>
-struct matjson::Serialize<eclipse::keybinds::KeybindProps> {
-    static Value toJson(eclipse::keybinds::KeybindProps const& key) {
+struct matjson::Serialize<reverb::keybinds::KeybindProps> {
+    static Value toJson(reverb::keybinds::KeybindProps const& key) {
         return static_cast<int>(key.key) | (static_cast<int>(key.mods) << 8);
     }
 
-    static geode::Result<eclipse::keybinds::KeybindProps> fromJson(Value const& value) {
+    static geode::Result<reverb::keybinds::KeybindProps> fromJson(Value const& value) {
         GEODE_UNWRAP_INTO(int keyInt, value.as<int>());
-        eclipse::keybinds::KeybindProps props;
-        props.key = static_cast<eclipse::keybinds::Keys>(keyInt & 0xFF);
+        reverb::keybinds::KeybindProps props;
+        props.key = static_cast<reverb::keybinds::Keys>(keyInt & 0xFF);
         props.mods = (keyInt >> 8) & 0xFF;
         return geode::Ok(props);
     }

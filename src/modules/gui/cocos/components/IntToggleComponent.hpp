@@ -1,4 +1,5 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <modules/gui/cocos/nodes/CCMenuItemExt.hpp>
 
 #include "BaseComponentNode.hpp"
@@ -6,7 +7,7 @@
 #include <modules/gui/components/int-toggle.hpp>
 #include <modules/gui/theming/manager.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class IntToggleComponentNode : public BaseComponentNode<IntToggleComponentNode, cocos2d::CCMenu, IntToggleComponent, float>, public TextInputDelegate {
     protected:
         CCMenuItemToggler* m_toggler = nullptr;

@@ -1,10 +1,11 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 
 #include "easing.hpp"
 #include <imgui.h>
 #include <memory>
 
-namespace eclipse::gui::animation {
+namespace reverb::ui::animation {
     /// @brief Class which controls the animation process
     class MoveAction {
     public:

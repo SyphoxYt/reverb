@@ -1,4 +1,4 @@
-#include "../../include/life_core_api.hpp"
+﻿#include "../../include/life_core_api.hpp"
 #include "LifeBackend.hpp"
 
 #include <QCoreApplication>
@@ -130,10 +130,10 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
 
     QFileInfo dataInfo(dataPath);
     QDir().mkpath(dataInfo.absolutePath());
-    g_logFilePath = dataInfo.absolutePath() + "/rawtrampis_life_ui.log";
+    g_logFilePath = dataInfo.absolutePath() + "/reverb_life_ui.log";
     qInstallMessageHandler(lifeCoreMessageHandler);
 
-    // Ensure Windows finds Qt6*.dll next to RawTrampisLifeCore.dll when loading QML/platform plugins
+    // Ensure Windows finds Qt6*.dll next to ReverbLifeCore.dll when loading QML/platform plugins
     {
         std::wstring lifeDirW(lifeDir);
         DWORD curLen = GetEnvironmentVariableW(L"PATH", nullptr, 0);
@@ -158,12 +158,12 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
     QQuickStyle::setStyle("Basic");
 
     if (!QCoreApplication::instance()) {
-        static char arg0[] = "RawTrampisLife";
+        static char arg0[] = "ReverbLife";
         static char* argv[] = { arg0, nullptr };
         static int argc = 1;
         st->app = std::make_unique<QGuiApplication>(argc, argv);
-        st->app->setOrganizationName("RawTrampis");
-        st->app->setApplicationName("RawTrampisLife");
+        st->app->setOrganizationName("Reverb");
+        st->app->setApplicationName("ReverbLife");
         st->app->setQuitOnLastWindowClosed(false);
     }
 
@@ -180,7 +180,7 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
     st->glContext = std::make_unique<QOpenGLContext>();
     st->glContext->setFormat(fmt);
     if (!st->glContext->create()) {
-        qWarning("RawTrampisLifeCore: Failed to create QOpenGLContext");
+        qWarning("ReverbLifeCore: Failed to create QOpenGLContext");
         return false;
     }
 
@@ -188,12 +188,12 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
     st->offscreen->setFormat(st->glContext->format());
     st->offscreen->create();
     if (!st->offscreen->isValid()) {
-        qWarning("RawTrampisLifeCore: QOffscreenSurface invalid");
+        qWarning("ReverbLifeCore: QOffscreenSurface invalid");
         return false;
     }
 
     if (!st->glContext->makeCurrent(st->offscreen.get())) {
-        qWarning("RawTrampisLifeCore: Failed to make offscreen OpenGL context current");
+        qWarning("ReverbLifeCore: Failed to make offscreen OpenGL context current");
         return false;
     }
 
@@ -205,7 +205,7 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
     st->quickWindow->setGraphicsDevice(QQuickGraphicsDevice::fromOpenGLContext(st->glContext.get()));
 
     if (!st->renderControl->initialize()) {
-        qWarning("RawTrampisLifeCore: QQuickRenderControl::initialize() failed");
+        qWarning("ReverbLifeCore: QQuickRenderControl::initialize() failed");
         st->glContext->doneCurrent();
         return false;
     }
@@ -216,7 +216,7 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
 
     st->qmlComponent = std::make_unique<QQmlComponent>(
         st->qmlEngine.get(),
-        QUrl(QStringLiteral("qrc:/qt/qml/RawTrampis/Life/qml/main.qml"))
+        QUrl(QStringLiteral("qrc:/qt/qml/Reverb/Life/qml/main.qml"))
     );
     if (st->qmlComponent->isError()) {
         for (auto const& err : st->qmlComponent->errors()) {
@@ -229,7 +229,7 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
     QObject* created = st->qmlComponent->create();
     st->rootItem = qobject_cast<QQuickItem*>(created);
     if (!st->rootItem) {
-        qWarning("RawTrampisLifeCore: main.qml root must be a QQuickItem");
+        qWarning("ReverbLifeCore: main.qml root must be a QQuickItem");
         delete created;
         st->glContext->doneCurrent();
         return false;

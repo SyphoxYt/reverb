@@ -18,7 +18,7 @@
 
 #include "Label.hpp"
 
-namespace eclipse::hacks::Labels {
+namespace reverb::hacks::Labels {
     static std::vector<labels::LabelSettings> s_labels;
 
     time_t getTimestamp() {
@@ -349,7 +349,7 @@ namespace eclipse::hacks::Labels {
         }
 
         static void refreshCocosUI() {
-            if (auto cocos = gui::cocos::CocosRenderer::get()) {
+            if (auto cocos = reverb::ui::cocos::CocosRenderer::get()) {
                 cocos->refreshPage();
             }
         }
@@ -357,7 +357,7 @@ namespace eclipse::hacks::Labels {
         static std::vector<labels::LabelSettings> const DEFAULT_LABELS;
 
         void init() override {
-            auto tab = gui::MenuTab::find("tab.labels");
+            auto tab = reverb::ui::MenuTab::find("tab.labels");
             config::setIfEmpty("labels.visible", true);
             config::setIfEmpty("labels.cheat-indicator.endscreen", true);
             constexpr std::string_view indicatorScaleKey = "labels.cheat-indicator.scale";
@@ -418,7 +418,7 @@ namespace eclipse::hacks::Labels {
                });
             tab->addButton("labels.import")->callback([this] {
                 geode::utils::file::FilePickOptions::Filter filter;
-                filter.description = "RawTrampis Label (*.ecl)";
+                filter.description = "Reverb Label (*.ecl)";
                 filter.files.insert("*.ecl");
 
                 geode::async::spawn(
@@ -435,7 +435,7 @@ namespace eclipse::hacks::Labels {
                         std::error_code ec;
                         if (!std::filesystem::exists(path, ec)) return;
 
-                        gui::Engine::queueAfterDrawing([this, path = std::move(path)] {
+                        reverb::ui::Engine::queueAfterDrawing([this, path = std::move(path)] {
                             auto res = geode::utils::file::readFromJson<labels::LabelSettings>(path);
                             if (!res) {
                                 return Popup::create(
@@ -453,7 +453,7 @@ namespace eclipse::hacks::Labels {
                 );
             });
             tab->addButton("labels.add-new")->callback([this] {
-                gui::Engine::queueAfterDrawing([this] {
+                reverb::ui::Engine::queueAfterDrawing([this] {
                     labels::LabelSettings newSetting;
                     if (!s_labels.empty()) {
                         // Copy some settings from existing labels
@@ -478,7 +478,7 @@ namespace eclipse::hacks::Labels {
             tab->addCombo("labels.presets", presets, 0)
                ->callback([this](int value) {
                    if (value < 0 || value >= DEFAULT_LABELS.size()) return;
-                   gui::Engine::queueAfterDrawing([this, value] {
+                   reverb::ui::Engine::queueAfterDrawing([this, value] {
                        auto preset = DEFAULT_LABELS[value];
                        preset.id = labels::LabelSettings::instanceCount++;
                        preset.visible = true;
@@ -553,7 +553,7 @@ namespace eclipse::hacks::Labels {
         [[nodiscard]] char const* getId() const override { return "Labels"; }
 
         void createLabelComponent() {
-            auto tab = gui::MenuTab::find("tab.labels");
+            auto tab = reverb::ui::MenuTab::find("tab.labels");
             for (auto toggle : m_labelToggles) {
                 tab->removeComponent(toggle);
             }
@@ -569,7 +569,7 @@ namespace eclipse::hacks::Labels {
                               i18n::get_("common.no"),
                               [this, &setting](bool yes) {
                                   if (!yes) return;
-                                  gui::Engine::queueAfterDrawing(
+                                  reverb::ui::Engine::queueAfterDrawing(
                                       [&] {
                                           auto it = std::ranges::find_if(
                                               s_labels, [&setting](labels::LabelSettings const& s) {
@@ -617,7 +617,7 @@ namespace eclipse::hacks::Labels {
                           updateLabels(true);
 
                           // refresh ui
-                          gui::Engine::queueAfterDrawing([this] {
+                          reverb::ui::Engine::queueAfterDrawing([this] {
                               createLabelComponent();
                           });
                       })
@@ -629,7 +629,7 @@ namespace eclipse::hacks::Labels {
             refreshCocosUI();
         }
 
-        std::vector<gui::LabelSettingsComponent*> m_labelToggles;
+        std::vector<reverb::ui::LabelSettingsComponent*> m_labelToggles;
     };
 
     std::vector<labels::LabelSettings> const Labels::DEFAULT_LABELS = {
@@ -646,34 +646,34 @@ namespace eclipse::hacks::Labels {
         {"Clock", "{clock}", false},
         {
             "CPS", "{cps}/{clicks}/{maxCps} CPS", false,
-            false, 0.35f, gui::Color(1.f, 1.f, 1.f, 0.3f),
+            false, 0.35f, reverb::ui::Color(1.f, 1.f, 1.f, 0.3f),
             "bigFont.fnt", LabelsContainer::Alignment::TopLeft,
             BMFontAlignment::Left, {0, 0}, {{
                 true, labels::LabelEvent::Type::OnButtonHold,
                 "", std::nullopt, std::nullopt,
-                gui::Color(0, 1, 0), 0.6f, std::nullopt,
+                reverb::ui::Color(0, 1, 0), 0.6f, std::nullopt,
                 0.f, 0.f, 0.1f
             }}
         },
         {
             "Noclip Accuracy", "{ noclip ?? $'Accuracy: {noclipAccuracy}%'}", false,
-            false, 0.35f, gui::Color(1.f, 1.f, 1.f, 0.3f),
+            false, 0.35f, reverb::ui::Color(1.f, 1.f, 1.f, 0.3f),
             "bigFont.fnt", LabelsContainer::Alignment::TopLeft,
             BMFontAlignment::Left, {0, 0}, {{
                 true, labels::LabelEvent::Type::OnNoclipDeath,
                 "", std::nullopt, std::nullopt,
-                gui::Color(1, 0, 0), 0.6f, std::nullopt,
+                reverb::ui::Color(1, 0, 0), 0.6f, std::nullopt,
                 0.f, 0.f, 0.1f
             }}
         },
         {
             "Noclip Deaths", "{ noclip ?? 'Deaths: ' + noclipDeaths}", false,
-            false, 0.35f, gui::Color(1.f, 1.f, 1.f, 0.3f),
+            false, 0.35f, reverb::ui::Color(1.f, 1.f, 1.f, 0.3f),
             "bigFont.fnt", LabelsContainer::Alignment::TopLeft,
             BMFontAlignment::Left, {0, 0}, {{
                 true, labels::LabelEvent::Type::OnNoclipDeath,
                 "", std::nullopt, std::nullopt,
-                gui::Color(1, 0, 0), 0.6f, std::nullopt,
+                reverb::ui::Color(1, 0, 0), 0.6f, std::nullopt,
                 0.f, 0.f, 0.1f
             }}
         },

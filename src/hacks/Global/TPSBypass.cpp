@@ -19,7 +19,7 @@ constexpr double MAX_TPS = 1000000.f;
 #include <dlfcn.h>
 #endif
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     using TicksType =
         GEODE_WINDOWS(uint32_t)
         GEODE_ANDROID64(uint32_t)
@@ -191,7 +191,7 @@ namespace eclipse::hacks::Global {
             } // closes the `if (geode::Loader::get()->isPatchless()) { ... } else {` block
             #endif
 
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.display");
             tab->addFloatToggle("global.tpsbypass", MIN_TPS, MAX_TPS, "%.0f TPS")
                ->setDescription()
                ->handleKeybinds()

@@ -6,10 +6,10 @@
 #include <Geode/modify/GameManager.hpp>
 #include <Geode/modify/LevelPage.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(Keymaster) {
         void init() override {
-            gui::MenuTab::find("tab.bypass")
+            reverb::ui::MenuTab::find("tab.bypass")
                 ->addToggle("bypass.keymaster")
                 ->handleKeybinds()
                 ->setDescription();

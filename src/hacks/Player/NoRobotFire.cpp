@@ -5,10 +5,10 @@
 
 #include <Geode/modify/PlayerObject.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class $hack(NoRobotFire) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("player.norobotfire")->setDescription()->handleKeybinds();
         }
 

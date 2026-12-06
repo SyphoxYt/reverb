@@ -9,14 +9,14 @@
 #include <algorithm>
 #include <random>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class $hack(IconRandomiser) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("player.iconrandomiser")
                ->handleKeybinds()
                ->setDescription()
-               ->addOptions([](gui::MenuTab* options) {
+               ->addOptions([](reverb::ui::MenuTab* options) {
                    options->addToggle("player.iconrandomiser.colors");
                });
         }

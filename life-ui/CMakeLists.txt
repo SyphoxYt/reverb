@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(RawTrampisLife VERSION 1.0.0 LANGUAGES CXX)
+project(ReverbLife VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,7 +19,7 @@ find_package(Qt6 REQUIRED COMPONENTS
 qt_standard_project_setup(REQUIRES 6.5)
 qt_policy(SET QTP0004 NEW)
 
-qt_add_library(RawTrampisLifeCore SHARED
+qt_add_library(ReverbLifeCore SHARED
     src/LifeRuntime.cpp
     src/LifeBackend.hpp
     src/LifeBackend.cpp
@@ -28,9 +28,9 @@ qt_add_library(RawTrampisLifeCore SHARED
     ../include/life_core_api.hpp
 )
 
-set_target_properties(RawTrampisLifeCore PROPERTIES
+set_target_properties(ReverbLifeCore PROPERTIES
     PREFIX ""
-    OUTPUT_NAME "RawTrampisLifeCore"
+    OUTPUT_NAME "ReverbLifeCore"
 )
 
 set_source_files_properties(
@@ -39,10 +39,10 @@ set_source_files_properties(
     PROPERTIES QT_QML_SINGLETON_TYPE TRUE
 )
 
-qt_add_qml_module(RawTrampisLifeCore
-    URI RawTrampis.Life
+qt_add_qml_module(ReverbLifeCore
+    URI Reverb.Life
     VERSION 1.0
-    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/RawTrampis/Life"
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Reverb/Life"
     QML_FILES
         qml/main.qml
         qml/theme/LiquidTheme.qml
@@ -71,9 +71,9 @@ qt_add_qml_module(RawTrampisLifeCore
         qml/views/SettingsView.qml
 )
 
-target_compile_definitions(RawTrampisLifeCore PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_definitions(ReverbLifeCore PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 
-target_link_libraries(RawTrampisLifeCore PRIVATE
+target_link_libraries(ReverbLifeCore PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::OpenGL

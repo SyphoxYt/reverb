@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "float-button.hpp"
 #include <modules/config/config.hpp>
 #include <modules/utils/SingletonCache.hpp>
@@ -6,7 +7,7 @@
 #include <Geode/modify/CCScene.hpp>
 using namespace cocos2d;
 
-namespace eclipse::gui {
+namespace reverb::ui {
     FloatingButton* FloatingButton::get() {
         static FloatingButton* instance = create();
         return instance;
@@ -38,7 +39,7 @@ namespace eclipse::gui {
     }
 
     cocos2d::CCSprite* FloatingButton::createSprite() const {
-        auto spr = CCSprite::create("rawtrampis-icon.png"_spr);
+        auto spr = CCSprite::create("reverb-icon.png"_spr);
         spr->setScale(config::get<float>("float-btn.scale", 0.25f));
         spr->setOpacity(m_minOpacity * 255);
         spr->setPosition({
@@ -237,7 +238,7 @@ namespace eclipse::gui {
 
     FloatingButton::~FloatingButton() = default;
 
-// #ifdef ECLIPSE_USE_FLOATING_BUTTON
+// #ifdef REVERB_USE_FLOATING_BUTTON
 //     class $modify(CCScene) {
 //         /// Allows our button to stay top-most, passing z-order of the node below the button.
 //         /// Shout-out to QOLMod for the idea.

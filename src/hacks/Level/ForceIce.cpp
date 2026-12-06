@@ -6,10 +6,10 @@
 #include <Geode/binding/PlayerObject.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(ForceIce) {
         void init() override {
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.level")
                 ->addToggle("level.forceice")
                 ->handleKeybinds()
                 ->setDescription();

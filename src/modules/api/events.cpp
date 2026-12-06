@@ -1,5 +1,5 @@
-#define ECLIPSE_DONT_DEFINE_IMPLS
-#include <eclipse.hpp>
+#define REVERB_DONT_DEFINE_IMPLS
+#include <reverb.hpp>
 #include <modules/config/config.hpp>
 #include <modules/gui/gui.hpp>
 #include <modules/labels/variables.hpp>
@@ -15,12 +15,12 @@
 
 #include "mods.hpp"
 
-namespace eclipse::hacks {
+namespace reverb::hacks {
     namespace Bot { bot::Bot& getBot(); }
     namespace Global { std::map<std::string_view, bool> const& getAttemptCheats(); }
 }
 
-namespace eclipse::api {
+namespace reverb::api {
 using namespace geode::prelude;
 
 StringMap<Function<bool()>> g_cheats;
@@ -129,15 +129,15 @@ $execute {
         };
 
         // components
-        vtable.CreateMenuTab = +[](std::string_view name) { gui::MenuTab::find(name); };
+        vtable.CreateMenuTab = +[](std::string_view name) { reverb::ui::MenuTab::find(name); };
         vtable.CreateLabel = +[](std::string_view tabName, std::string title) -> size_t {
-            auto tab = gui::MenuTab::find(tabName);
+            auto tab = reverb::ui::MenuTab::find(tabName);
             if (!tab) return 0;
             auto label = tab->addLabel(std::move(title));
             return label->getUID();
         };
         vtable.CreateToggle = +[](std::string_view tabName, std::string id, std::string title, Function<void(bool)> callback) -> size_t {
-            auto tab = gui::MenuTab::find(tabName);
+            auto tab = reverb::ui::MenuTab::find(tabName);
             if (!tab) return 0;
             return tab->addToggle(std::move(title), std::move(id))
                       ->callback(std::move(callback))
@@ -146,7 +146,7 @@ $execute {
                       ->getUID();
         };
         vtable.CreateInputFloat = +[](std::string_view tabName, std::string title, std::string id, Function<void(float)> callback) -> size_t {
-            auto tab = gui::MenuTab::find(tabName);
+            auto tab = reverb::ui::MenuTab::find(tabName);
             if (!tab) return 0;
             return tab->addInputFloat(std::move(title), std::move(id))
                       ->callback(std::move(callback))
@@ -154,26 +154,26 @@ $execute {
                       ->getUID();
         };
         vtable.CreateButton = +[](std::string_view tabName, std::string title, Function<void()> callback) -> size_t {
-            auto tab = gui::MenuTab::find(tabName);
+            auto tab = reverb::ui::MenuTab::find(tabName);
             if (!tab) return 0;
             return tab->addButton(std::move(title))
                       ->callback(std::move(callback))
                       ->getUID();
         };
         vtable.SetComponentDescription = +[](size_t id, std::string description) {
-            auto component = gui::Component::find(id);
+            auto component = reverb::ui::Component::find(id);
             if (!component) return;
             component->setDescription(std::move(description));
         };
         vtable.SetLabelText = +[](size_t id, std::string text) {
-            auto component = gui::Component::find(id);
-            if (!component || component->getType() != gui::ComponentType::Label) return;
-            static_cast<gui::LabelComponent*>(component)->setText(std::move(text));
+            auto component = reverb::ui::Component::find(id);
+            if (!component || component->getType() != reverb::ui::ComponentType::Label) return;
+            static_cast<reverb::ui::LabelComponent*>(component)->setText(std::move(text));
         };
         vtable.SetInputFloatParams = +[](size_t id, std::optional<float> min, std::optional<float> max, std::optional<std::string> format) {
-            auto component = gui::Component::find(id);
-            if (!component || component->getType() != gui::ComponentType::InputFloat) return;
-            auto inputFloat = static_cast<gui::InputFloatComponent*>(component);
+            auto component = reverb::ui::Component::find(id);
+            if (!component || component->getType() != reverb::ui::ComponentType::InputFloat) return;
+            auto inputFloat = static_cast<reverb::ui::InputFloatComponent*>(component);
             if (min) inputFloat->setMin(min.value());
             if (max) inputFloat->setMax(max.value());
             if (format) inputFloat->setFormat(std::move(format).value());

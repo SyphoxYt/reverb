@@ -7,11 +7,11 @@
     "ios": "2.2081"
   },
   "version": "v1.0.0",
-  "id": "rawtrampis.mod",
-  "name": "RawTrampis",
+  "id": "reverb.mod",
+  "name": "Reverb",
   "links": {
-    "source": "https://github.com/SyphoxYt/raw-trampis",
-    "homepage": "https://rawtrampis.pages.dev"
+    "source": "https://github.com/SyphoxYt/reverb",
+    "homepage": "https://reverbb.pages.dev"
   },
   "api": {
     "include": [
@@ -27,24 +27,28 @@
   "developers": [
     "Trampis"
   ],
-  "description": "v1.0.0; AI used only for productivity",
+  "description": "Reverb v1.0.0; AI used for productivity",
   "issues": {
     "info": "For bug reports, message @tramp1s on Discord.",
-    "url": "https://github.com/SyphoxYt/raw-trampis/issues"
+    "url": "https://github.com/SyphoxYt/reverb/issues"
   },
   "early-load": true,
   "resources": {
     "files": [
       "resources/Blur/*.glsl",
       "resources/Fonts/*.ttf",
-      "resources/Licenses/*.txt",
+      "resources/Licenses/LGPL-3.0.txt",
+      "resources/Licenses/MIT-SimplePatchLoader.txt",
+      "resources/Licenses/OFL-*.txt",
+      "resources/Licenses/Qt-6.8.3-NOTICE.txt",
+      "resources/Licenses/Reverb-Project.txt",
       "resources/Themes/*.json",
       "resources/translations/*.json",
       "resources/BitmapFonts/font_default*",
-      "resources/RawTrampisLife.zip"
+      "resources/ReverbLife.zip"
     ],
     "sprites": [
-      "resources/rawtrampis-icon.png"
+      "resources/reverb-icon.png"
     ],
     "spritesheets": {
       "emojis": [
@@ -56,7 +60,7 @@
     }
   },
   "dependencies": {
-    "eclipse.ffmpeg-api": {
+    "reverb.ffmpeg-api": {
       "version": ">=1.2.0",
       "required": false
     },
@@ -84,8 +88,8 @@
     },
     "menu-keybind": {
       "type": "custom:keybind",
-      "name": "RawTrampis Menu Keybind",
-      "description": "The keybind to open the RawTrampis menu. Default: Tab.",
+      "name": "Reverb Menu Keybind",
+      "description": "The keybind to open the Reverb menu. Default: Tab.",
       "platforms": [
         "win",
         "mac"
@@ -93,7 +97,7 @@
     },
     "menu-style": {
       "name": "Menu Style",
-      "description": "Choose the RawTrampis menu renderer/layout style.",
+      "description": "Choose the Reverb menu renderer and layout style.",
       "type": "string",
       "one-of": [
         "ImGui",

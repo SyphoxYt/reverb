@@ -5,7 +5,7 @@
 #include <unistd.h>
 #endif
 
-namespace eclipse::utils {
+namespace reverb::utils {
     namespace traits
     {
         template <typename T>

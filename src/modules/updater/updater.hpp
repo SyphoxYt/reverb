@@ -1,6 +1,6 @@
-#pragma once
+﻿#pragma once
 
-namespace eclipse::updater {
-    /// @brief Checks GitHub Releases once per session for a newer RawTrampis version.
+namespace reverb::updater {
+    /// @brief Checks the configured release feed once per session for a newer Reverb version.
     void checkForUpdates();
 }

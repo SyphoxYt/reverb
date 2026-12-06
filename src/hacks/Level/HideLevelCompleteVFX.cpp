@@ -8,10 +8,10 @@
 #include <Geode/modify/CCParticleSystem.hpp>
 #include <Geode/modify/CCParticleSystemQuad.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(HideLevelCompleteVFX) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("level.hidelevelcomplete")->setDescription()->handleKeybinds();
         }
 

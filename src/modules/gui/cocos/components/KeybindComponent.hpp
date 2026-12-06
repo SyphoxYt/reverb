@@ -1,11 +1,12 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include "BaseComponentNode.hpp"
 
 #include <modules/config/config.hpp>
 #include <modules/gui/cocos/nodes/CCMenuItemExt.hpp>
 #include <modules/gui/components/keybind.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class KeybindComponentNode : public BaseComponentNode<KeybindComponentNode, cocos2d::CCMenu, KeybindComponent, float> {
     protected:
         TranslatedLabel* m_keyName{};

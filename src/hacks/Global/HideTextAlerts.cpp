@@ -5,11 +5,11 @@
 
 #include <Geode/modify/TextAlertPopup.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(HideTextAlerts) {
         void init() override {
             config::setIfEmpty("global.hidetextalerts", false);
-            gui::MenuTab::find("tab.global")->addToggle("global.hidetextalerts")
+            reverb::ui::MenuTab::find("tab.global")->addToggle("global.hidetextalerts")
                 ->handleKeybinds()->setDescription();
         }
 

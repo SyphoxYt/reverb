@@ -1,9 +1,10 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional.hpp>
 #include <functional>
 #include "base-component.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Button component to execute an action when pressed.
     class ButtonComponent : public Component {
     public:

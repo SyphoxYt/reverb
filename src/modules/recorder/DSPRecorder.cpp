@@ -42,7 +42,7 @@ std::vector<float> DSPRecorder::getData() {
 }
 
 void DSPRecorder::init() {
-    auto system = eclipse::utils::get<FMODAudioEngine>()->m_system;
+    auto system = reverb::utils::get<FMODAudioEngine>()->m_system;
 
     FMOD_DSP_DESCRIPTION desc = {};
     strcpy(desc.name, "DSP Recorder");
@@ -62,7 +62,7 @@ void DSPRecorder::init() {
         std::memcpy(outbuffer, inbuffer, length * channels * sizeof(float));
 
         FMOD::ChannelGroup* master;
-        eclipse::utils::get<FMODAudioEngine>()->m_system->getMasterChannelGroup(&master);
+        reverb::utils::get<FMODAudioEngine>()->m_system->getMasterChannelGroup(&master);
         master->setPaused(true);
 
         return FMOD_OK;
@@ -73,7 +73,7 @@ void DSPRecorder::init() {
 }
 
 void DSPRecorder::tryUnpause(float time) const {
-    auto system = eclipse::utils::get<FMODAudioEngine>()->m_system;
+    auto system = reverb::utils::get<FMODAudioEngine>()->m_system;
     int sampleRate;
     int channels;
     system->getSoftwareFormat(&sampleRate, nullptr, &channels);

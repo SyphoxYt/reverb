@@ -1,9 +1,10 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional.hpp>
 #include "base-component.hpp"
 #include "../gui.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     class MenuTab;
 
     /// @brief Simple toggle component, that displays a title and a checkbox.

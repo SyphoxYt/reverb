@@ -6,14 +6,14 @@
 
 #include <Geode/modify/GameManager.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class $hack(CBFToggle) {
         geode::Mod* m_cbf = nullptr;
-        gui::ToggleComponent* m_toggle = nullptr;
+        reverb::ui::ToggleComponent* m_toggle = nullptr;
 
         void init() override {
             config::setTemp("syzzi.click_between_frames.toggle", false);
-            gui::MenuTab::find("tab.global")->addToggle("global.clickonsteps")
+            reverb::ui::MenuTab::find("tab.level")->addToggle("global.clickonsteps")
                 ->handleKeybinds()
                 ->setDescription()
                 ->callback([](bool enabled) {
@@ -22,7 +22,7 @@ namespace eclipse::hacks::Player {
                         layer->m_clickOnSteps = enabled;
                 })
                 ->disableSaving();
-            m_toggle = gui::MenuTab::find("tab.player")
+            m_toggle = reverb::ui::MenuTab::find("tab.level")
                 ->addToggle("player.click-between-frames", "syzzi.click_between_frames.toggle");
             m_toggle->handleKeybinds()->setDescription("Requires the Click Between Frames mod.")
                 ->callback([this](bool enabled) {
@@ -35,7 +35,7 @@ namespace eclipse::hacks::Player {
                     }
                 })
                 ->disableSaving();
-            m_toggle->addOptions([](gui::MenuTab* options) {
+            m_toggle->addOptions([](reverb::ui::MenuTab* options) {
                 options->addToggle("global.clickbetweensteps")
                     ->handleKeybinds()
                     ->setDescription()
@@ -71,13 +71,13 @@ namespace eclipse::hacks::Player {
     REGISTER_HACK(CBFToggle)
 }
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(CBFExtrapolateToggle) {
         geode::Mod* m_cbfExtrapolate = nullptr;
 
         void init() override {
             config::setTemp("square3ang.cbfextrapolate.toggle", false);
-            gui::MenuTab::find("tab.global")
+            reverb::ui::MenuTab::find("tab.display")
                 ->addToggle("global.cbf-extrapolate", "square3ang.cbfextrapolate.toggle")
                 ->handleKeybinds()
                 ->setDescription()

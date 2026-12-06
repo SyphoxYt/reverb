@@ -5,10 +5,10 @@
 
 #include <Geode/modify/EditLevelLayer.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(VerifyHack) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.creator");
+            auto tab = reverb::ui::MenuTab::find("tab.creator");
             tab->addToggle("bypass.verifyhack")->handleKeybinds()->setDescription();
         }
 

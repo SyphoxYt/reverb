@@ -5,10 +5,10 @@
 
 #include <Geode/modify/AnimatedGameObject.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(FrozenAnimations) {
         void init() override {
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("level.frozenanimations")
                 ->handleKeybinds()
                 ->setDescription();

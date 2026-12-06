@@ -1,6 +1,6 @@
 #pragma once
-#ifndef ECLIPSE_COMPONENTS_HPP
-#define ECLIPSE_COMPONENTS_HPP
+#ifndef REVERB_COMPONENTS_HPP
+#define REVERB_COMPONENTS_HPP
 
 #include "events.hpp"
 
@@ -13,7 +13,7 @@
 
 #include "config.hpp"
 
-namespace eclipse::components {
+namespace reverb::components {
     enum class ComponentType {
         Label, Toggle, Button, InputFloat
     };
@@ -72,7 +72,7 @@ namespace eclipse::components {
     };
 }
 
-namespace eclipse {
+namespace reverb {
     class MenuTab final {
     public:
         static MenuTab find(std::string name);
@@ -91,9 +91,9 @@ namespace eclipse {
     };
 }
 
-#ifndef ECLIPSE_DONT_DEFINE_IMPLS
+#ifndef REVERB_DONT_DEFINE_IMPLS
 
-namespace eclipse {
+namespace reverb {
     /// @brief Get a menu tab handle by name. Creates the tab if it doesn't exist.
     /// @param name The name of the tab.
     inline MenuTab MenuTab::find(std::string name) {
@@ -251,6 +251,6 @@ namespace eclipse {
     }
 }
 
-#endif // ECLIPSE_DONT_DEFINE_IMPLS
+#endif // REVERB_DONT_DEFINE_IMPLS
 
-#endif // ECLIPSE_COMPONENTS_HPP
+#endif // REVERB_COMPONENTS_HPP

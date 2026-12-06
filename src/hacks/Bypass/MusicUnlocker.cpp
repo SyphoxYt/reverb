@@ -5,10 +5,10 @@
 
 #include <Geode/modify/GameStatsManager.hpp>
 
-namespace eclipse::hacks::Cosmetic {
+namespace reverb::hacks::Cosmetic {
     class $hack(PracticeMusic) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             tab->addToggle("bypass.practicemusic")
                 ->handleKeybinds()
@@ -23,7 +23,7 @@ namespace eclipse::hacks::Cosmetic {
 
     class $hack(MusicCustomizer) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.bypass");
 
             tab->addToggle("bypass.musiccustomizer")
                 ->handleKeybinds()

@@ -5,10 +5,10 @@
 
 #include <Geode/modify/UILayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(CheckpointDelay) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             tab->addToggle("level.checkpointdelay")
                ->handleKeybinds()
                ->setDescription()

@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "cocos.hpp"
 #include <utils.hpp>
 
@@ -8,7 +9,7 @@
 #include "popup/options-popup.hpp"
 #include "popup/popup.hpp"
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     void CocosRenderer::init() {
         // check if bitmap font exists
         if (!i18n::hasBitmapFont(i18n::getRequiredGlyphRangesString())) {
@@ -59,7 +60,7 @@ namespace eclipse::gui::cocos {
         func();
     }
 
-    void CocosRenderer::showPopup(eclipse::Popup&& popup) {
+    void CocosRenderer::showPopup(reverb::Popup&& popup) {
         auto modal = ModalPopup::create(std::move(popup));
         modal->show();
         m_extraPopups.push_back(modal);

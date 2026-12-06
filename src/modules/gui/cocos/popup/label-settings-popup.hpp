@@ -1,20 +1,21 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional.hpp>
 
-namespace eclipse::gui {
+namespace reverb::ui {
     class LabelSettingsComponent;
 }
 
-namespace eclipse::labels {
+namespace reverb::labels {
     struct LabelEvent;
     struct LabelSettings;
 }
 
-namespace eclipse::hacks::Labels {
+namespace reverb::hacks::Labels {
     class SmartLabel;
 }
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class LabelSettingsPopup : public geode::Popup {
     protected:
         bool init(LabelSettingsComponent* component);

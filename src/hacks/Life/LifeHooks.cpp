@@ -82,8 +82,8 @@ namespace {
         std::error_code ec;
         auto mod = geode::Mod::get();
         auto saveLifeDir = mod->getSaveDir() / "life";
-        auto saveDll = saveLifeDir / "RawTrampisLifeCore.dll";
-        auto resZip = mod->getResourcesDir() / "RawTrampisLife.zip";
+        auto saveDll = saveLifeDir / "ReverbLifeCore.dll";
+        auto resZip = mod->getResourcesDir() / "ReverbLife.zip";
 
         if (std::filesystem::exists(resZip, ec)) {
             auto zipSize = std::filesystem::file_size(resZip, ec);
@@ -105,14 +105,14 @@ namespace {
                     std::ofstream out(stampFile, std::ios::trunc);
                     out << expectedStamp;
                 } else {
-                    geode::log::warn("Failed to extract RawTrampisLife.zip: {}", res.unwrapErr());
+                    geode::log::warn("Failed to extract ReverbLife.zip: {}", res.unwrapErr());
                 }
             }
         }
 
         if (std::filesystem::exists(saveDll, ec)) return saveLifeDir;
         auto resLifeDir = mod->getResourcesDir() / "life";
-        if (std::filesystem::exists(resLifeDir / "RawTrampisLifeCore.dll", ec)) return resLifeDir;
+        if (std::filesystem::exists(resLifeDir / "ReverbLifeCore.dll", ec)) return resLifeDir;
         return {};
     }
 
@@ -122,18 +122,18 @@ namespace {
 
         auto lifeDir = ensureLifeCoreExtracted();
         if (lifeDir.empty()) {
-            geode::Notification::create("RawTrampisLifeCore.dll not found", geode::NotificationIcon::Error)->show();
+                geode::Notification::create("ReverbLifeCore.dll not found", geode::NotificationIcon::Error)->show();
             return false;
         }
 
         if (!g_core.loaded) {
             SetDllDirectoryW(lifeDir.wstring().c_str());
-            auto dllPath = lifeDir / "RawTrampisLifeCore.dll";
+            auto dllPath = lifeDir / "ReverbLifeCore.dll";
             g_core.module = LoadLibraryW(dllPath.wstring().c_str());
             SetDllDirectoryW(nullptr);
             if (!g_core.module) {
-                geode::log::error("LoadLibraryW failed for RawTrampisLifeCore.dll ({})", GetLastError());
-                geode::Notification::create("Failed to load RawTrampis Life runtime", geode::NotificationIcon::Error)->show();
+                geode::log::error("LoadLibraryW failed for ReverbLifeCore.dll ({})", GetLastError());
+                geode::Notification::create("Failed to load Reverb Life runtime", geode::NotificationIcon::Error)->show();
                 return false;
             }
 
@@ -152,7 +152,7 @@ namespace {
             g_core.isTextFocused = reinterpret_cast<FnLifeCoreIsTextFocused>(GetProcAddress(g_core.module, "life_core_is_text_input_focused"));
 
             if (!g_core.init || !g_core.tickAndRender || !g_core.toggle || !g_core.isVisible) {
-                geode::log::error("RawTrampisLifeCore.dll missing required exports");
+                geode::log::error("ReverbLifeCore.dll missing required exports");
                 FreeLibrary(g_core.module);
                 g_core.module = nullptr;
                 return false;
@@ -160,13 +160,13 @@ namespace {
             g_core.loaded = true;
         }
 
-        auto dataPath = eclipse::life::LifeTracker::get().getDataPath();
+        auto dataPath = reverb::life::LifeTracker::get().getDataPath();
         if (!g_core.init(dataPath.wstring().c_str(), lifeDir.wstring().c_str())) {
             geode::log::error("life_core_init() returned false (lifeDir={})", geode::utils::string::pathToString(lifeDir));
-            geode::Notification::create("RawTrampis Life failed to initialize (check logs)", geode::NotificationIcon::Error)->show();
+            geode::Notification::create("Reverb Life failed to initialize (check logs)", geode::NotificationIcon::Error)->show();
             return false;
         }
-        geode::log::info("RawTrampisLifeCore initialized from {}", geode::utils::string::pathToString(lifeDir));
+        geode::log::info("ReverbLifeCore initialized from {}", geode::utils::string::pathToString(lifeDir));
         g_core.initialized = true;
         return true;
         #else
@@ -184,25 +184,25 @@ namespace {
 
     void syncLifeVisibilityEffects(bool nowVisible) {
         if (nowVisible && !g_core.wasVisible) {
-            eclipse::utils::updateCursorState(true);
+            reverb::utils::updateCursorState(true);
             ImGuiCocos::get().setVisible(true);
             float blurMult = g_core.getBlur ? g_core.getBlur() : 1.0f;
-            eclipse::gui::blur::setExternalBlur(true, blurMult);
+            reverb::ui::blur::setExternalBlur(true, blurMult);
         } else if (!nowVisible) {
-            eclipse::gui::blur::setExternalBlur(false);
-            bool menuVisible = eclipse::gui::Engine::get().isToggled();
+            reverb::ui::blur::setExternalBlur(false);
+            bool menuVisible = reverb::ui::Engine::get().isToggled();
             ImGuiCocos::get().setVisible(menuVisible);
             if (!menuVisible) {
-                eclipse::utils::updateCursorState(false);
+                reverb::utils::updateCursorState(false);
             }
         } else if (nowVisible && g_core.getBlur) {
-            eclipse::gui::blur::setExternalBlur(true, g_core.getBlur());
+            reverb::ui::blur::setExternalBlur(true, g_core.getBlur());
         }
         g_core.wasVisible = nowVisible;
     }
 }
 
-namespace eclipse::life {
+namespace reverb::life {
     bool isTextInputFocused() {
         return g_core.initialized && g_core.isTextFocused && g_core.isTextFocused();
     }
@@ -338,7 +338,7 @@ namespace eclipse::life {
     }
 }
 
-namespace eclipse::hacks::Life {
+namespace reverb::hacks::Life {
     namespace {
         std::pair<std::string, int> resolveDifficulty(GJGameLevel* level) {
             if (!level) return {"N/A", 0};
@@ -380,33 +380,33 @@ namespace eclipse::hacks::Life {
             if (opening && config::get<bool>("life.prevent-during-gameplay", true)) {
                 if (auto* pl = PlayLayer::get()) {
                     if (!pl->m_isPaused && !pl->m_hasCompletedLevel && !(pl->m_player1 && pl->m_player1->m_isDead)) {
-                        geode::Notification::create("Pause to open RawTrampis Life", geode::NotificationIcon::Info)->show();
+                        geode::Notification::create("Pause to open Reverb Life", geode::NotificationIcon::Info)->show();
                         return;
                     }
                 }
             }
 
-            eclipse::life::LifeTracker::get().saveNow(false);
+            reverb::life::LifeTracker::get().saveNow(false);
 
             if (!ensureCoreLoadedAndInitialized()) {
-                eclipse::gui::blur::setExternalBlur(false);
+                reverb::ui::blur::setExternalBlur(false);
                 g_core.wasVisible = false;
                 return;
             }
 
             g_core.toggle();
-            bool nowVis = eclipse::life::isOverlayVisible();
+            bool nowVis = reverb::life::isOverlayVisible();
             geode::log::info("toggleLifeDashboard() after g_core.toggle(): visible={}", nowVis);
             syncLifeVisibilityEffects(nowVis);
-            if (auto* renderer = eclipse::gui::imgui::ImGuiRenderer::get()) {
+            if (auto* renderer = reverb::ui::imgui::ImGuiRenderer::get()) {
                 renderer->refreshDisplayState();
             }
         }
     }
 
-    class $hack(RawTrampisLife) {
+    class $hack(ReverbLife) {
         void init() override {
-            eclipse::life::LifeTracker::get().init(geode::Mod::get()->getSaveDir());
+            reverb::life::LifeTracker::get().init(geode::Mod::get()->getSaveDir());
 
             // Pre-extract Qt 6 runtime asynchronously so Ctrl+N opens instantly
             if (!g_unpackInFlight.exchange(true)) {
@@ -422,17 +422,17 @@ namespace eclipse::hacks::Life {
                 keybinds::KeybindProps{keybinds::Keys::N, geode::KeyboardModifier::Control}
             );
 
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
             tab->addButton("life.open-dashboard")
                ->setDescription()
                ->callback([]() { toggleLifeDashboard(); });
             tab->addToggle("life.prevent-during-gameplay")
                ->setDescription();
 
-            auto kbTab = gui::MenuTab::find("tab.keybinds");
+            auto kbTab = reverb::ui::MenuTab::find("tab.keybinds");
             auto& toggleKeybind = keybinds::Manager::get()->registerKeybind(
                 "life.toggle",
-                "Open RawTrampis Life",
+                "Open Reverb Life",
                 [](keybinds::KeyEvent evt) {
                     if (!evt.down) return;
                     toggleLifeDashboard();
@@ -469,7 +469,7 @@ namespace eclipse::hacks::Life {
                 keybinds::KeybindProps{keybinds::Keys::Tab}
             );
             if (initial == menuKey) {
-                geode::log::warn("RawTrampis Life toggle keybind conflicts with menu.toggleKey");
+                geode::log::warn("Reverb Life toggle keybind conflicts with menu.toggleKey");
             }
             if (auto kb = keybinds::Manager::get()->getKeybind("life.toggle"); kb.has_value()) {
                 kb->get().setKey(initial);
@@ -477,17 +477,17 @@ namespace eclipse::hacks::Life {
             }
         }
 
-        [[nodiscard]] const char* getId() const override { return "RawTrampis Life"; }
+        [[nodiscard]] const char* getId() const override { return "Reverb Life"; }
     };
 
-    REGISTER_HACK(RawTrampisLife)
+    REGISTER_HACK(ReverbLife)
 
     // Intercept Escape when LIFE is open so ESC closes LIFE without pausing/quitting GD
     $execute {
         geode::KeyboardInputEvent().listen([](geode::KeyboardInputData& event) {
-            if (!eclipse::life::isOverlayVisible()) return geode::ListenerResult::Propagate;
+            if (!reverb::life::isOverlayVisible()) return geode::ListenerResult::Propagate;
             bool const closeKey = event.key == cocos2d::KEY_Escape || event.key == cocos2d::KEY_X;
-            if (closeKey && !(event.key == cocos2d::KEY_X && eclipse::life::isTextInputFocused())) {
+            if (closeKey && !(event.key == cocos2d::KEY_X && reverb::life::isTextInputFocused())) {
                 if (event.action == geode::KeyboardInputData::Action::Press && g_core.sendKey) {
                     int const qtKey = event.key == cocos2d::KEY_Escape ? 0x01000000 : 'X';
                     g_core.sendKey(qtKey, true, 0, L"");
@@ -509,7 +509,7 @@ namespace eclipse::hacks::Life {
             if (level) {
                 auto [diffName, diffRank] = resolveDifficulty(level);
                 bool isDemon = level->m_demon.value() > 0;
-                eclipse::life::LifeTracker::get().onLevelEnter(
+                reverb::life::LifeTracker::get().onLevelEnter(
                     level->m_levelID.value(),
                     level->m_levelName,
                     level->m_creatorName,
@@ -518,7 +518,7 @@ namespace eclipse::hacks::Life {
                     isDemon,
                     level->isPlatformer()
                 );
-                eclipse::life::LifeTracker::get().onAttemptStart(m_isPracticeMode);
+                reverb::life::LifeTracker::get().onAttemptStart(m_isPracticeMode);
             }
             return true;
         }
@@ -526,7 +526,7 @@ namespace eclipse::hacks::Life {
         void postUpdate(float dt) override {
             PlayLayer::postUpdate(dt);
             if (!m_isPaused && !m_hasCompletedLevel && m_player1 && !m_player1->m_isDead) {
-                eclipse::life::LifeTracker::get().onActiveGameplayTick(
+                reverb::life::LifeTracker::get().onActiveGameplayTick(
                     static_cast<double>(dt),
                     static_cast<double>(this->getCurrentPercent()),
                     m_isPracticeMode
@@ -539,7 +539,7 @@ namespace eclipse::hacks::Life {
             PlayLayer::destroyPlayer(player, object);
             bool isDeadNow = m_player1 && m_player1->m_isDead;
             if (!wasDead && isDeadNow) {
-                eclipse::life::LifeTracker::get().onPlayerDeath(
+                reverb::life::LifeTracker::get().onPlayerDeath(
                     static_cast<double>(this->getCurrentPercent()),
                     m_isPracticeMode
                 );
@@ -548,19 +548,19 @@ namespace eclipse::hacks::Life {
 
         void resetLevel() override {
             PlayLayer::resetLevel();
-            eclipse::life::LifeTracker::get().onAttemptStart(m_isPracticeMode);
+            reverb::life::LifeTracker::get().onAttemptStart(m_isPracticeMode);
         }
 
         void levelComplete() {
             PlayLayer::levelComplete();
-            eclipse::life::LifeTracker::get().onLevelComplete(m_isPracticeMode);
+            reverb::life::LifeTracker::get().onLevelComplete(m_isPracticeMode);
             if (g_core.initialized && g_core.notifyReload) {
                 g_core.notifyReload();
             }
         }
 
         void onQuit() {
-            eclipse::life::LifeTracker::get().onLevelExit();
+            reverb::life::LifeTracker::get().onLevelExit();
             if (g_core.initialized && g_core.notifyReload) {
                 g_core.notifyReload();
             }
@@ -570,8 +570,8 @@ namespace eclipse::hacks::Life {
 }
 
 $on_game(Exiting) {
-    eclipse::gui::blur::setExternalBlur(false);
-    if (!eclipse::gui::Engine::get().isToggled()) eclipse::utils::updateCursorState(false);
+    reverb::ui::blur::setExternalBlur(false);
+    if (!reverb::ui::Engine::get().isToggled()) reverb::utils::updateCursorState(false);
     g_core.wasVisible = false;
     if (g_core.glTex) {
         glDeleteTextures(1, &g_core.glTex);
@@ -588,5 +588,5 @@ $on_game(Exiting) {
         g_core.loaded = false;
     }
     #endif
-    eclipse::life::LifeTracker::get().shutdown();
+    reverb::life::LifeTracker::get().shutdown();
 }

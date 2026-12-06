@@ -5,10 +5,10 @@
 
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(AccuratePercentage) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
 
             config::setIfEmpty("level.accuratepercentage.amount", 4);
             config::setIfEmpty("level.accuratepercentage.normal_mode", true);

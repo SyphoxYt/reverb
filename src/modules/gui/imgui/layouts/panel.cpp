@@ -1,4 +1,6 @@
+#include <modules/gui/namespace.hpp>
 #include "panel.hpp"
+
 #include <algorithm>
 #include <modules/gui/gui.hpp>
 #include <modules/gui/components/base-component.hpp>
@@ -6,7 +8,7 @@
 #include <modules/gui/theming/manager.hpp>
 #include <modules/i18n/translations.hpp>
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
 
     void PanelLayout::init() {
         m_tabs.clear();
@@ -21,6 +23,8 @@ namespace eclipse::gui::imgui {
                 }
             });
         }
+        m_selectedTab = std::min<unsigned int>(m_selectedTab,
+            m_tabs.empty() ? 0u : static_cast<unsigned int>(m_tabs.size() - 1));
     }
 
     void PanelLayout::recalculateSize() {
@@ -28,108 +32,100 @@ namespace eclipse::gui::imgui {
         if (screenSize.x <= 0.f || screenSize.y <= 0.f) return;
 
         auto const scale = ThemeManager::get()->getGlobalScale();
-        // Keep the 1280x720 layout dimensions in sync with the global scale's
-        // 1920x1080 reference and the user-selected interface scale.
         auto const layoutScale = scale * 1.5f;
         auto const scaledSize = ImVec2(
-            std::min(800.f * layoutScale, screenSize.x * 0.94f),
-            std::min(600.f * layoutScale, screenSize.y * 0.94f)
+            std::min(900.f * layoutScale, screenSize.x * 0.94f),
+            std::min(650.f * layoutScale, screenSize.y * 0.94f)
         );
         ImGui::SetWindowSize(scaledSize);
-        ImGui::SetWindowPos(ImVec2(screenSize.x / 2 - scaledSize.x / 2, screenSize.y / 2 - scaledSize.y / 2));
+        ImGui::SetWindowPos(ImVec2((screenSize.x - scaledSize.x) * 0.5f,
+                                   (screenSize.y - scaledSize.y) * 0.5f));
     }
 
     void PanelLayout::draw() {
-        if (!Engine::get().isToggled()) return;
+        if (!Engine::get().isToggled() || m_tabs.empty()) return;
 
-        auto tm = ThemeManager::get();
-        auto scale = tm->getGlobalScale();
-        ImGuiStyle* style = &ImGui::GetStyle();
-        style->WindowRounding = 15.f * scale;
+        auto* theme = ThemeManager::get();
+        auto const scale = theme->getGlobalScale();
+        auto& style = ImGui::GetStyle();
+        style.WindowRounding = 12.f * scale;
+        style.ChildRounding = 8.f * scale;
 
-        // window beginning
-
-        ImGui::Begin(" ", nullptr,
-                     ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoResize |
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove);
+        ImGui::SetNextWindowBgAlpha(0.97f);
+        ImGui::Begin("##reverb-main-panel", nullptr,
+            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
+            ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove);
         recalculateSize();
 
-        ImGui::Columns(2);
-        ImGui::SetColumnOffset(1, 183 * scale);
+        auto const available = ImGui::GetContentRegionAvail();
+        auto const navWidth = std::clamp(196.f * scale, 138.f * scale, available.x * 0.32f);
+        auto const accent = static_cast<ImVec4>(theme->getButtonBackgroundColor());
+        auto const muted = static_cast<ImVec4>(theme->getDisabledColor());
 
-        style->Colors[ImGuiCol_WindowShadow] = ImVec4(0.f, 0.f, 0.f, 1.f);
-        style->WindowShadowSize = 50.f;
-
-        // Logo (not really)
-
-        ImGui::BeginGroup(); {
-            ImGui::BeginChild("Logo", ImVec2(188 * scale, 50 * scale));
-            ImGui::SameLine();
-
-            ImGui::SetCursorPosY(11 * scale);
-            ImGui::TextUnformatted("RawTrampis Pro");
-
-            ImGui::EndChild();
-
-            if (ImGui::IsItemClicked(true)) {}
-
-            ImGui::EndGroup();
-        }
-
+        // Navigation and module content are separate scroll regions. This
+        // avoids stealing wheel input from the level's scrollable module list.
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, static_cast<ImVec4>(theme->getFrameBackground()));
+        ImGui::BeginChild("##reverb-navigation", ImVec2(navWidth, available.y), true,
+                          ImGuiWindowFlags_AlwaysVerticalScrollbar);
+        ImGui::PushStyleColor(ImGuiCol_Text, static_cast<ImVec4>(theme->getTitleForegroundColor()));
+        ImGui::TextUnformatted("REVERB");
+        ImGui::PopStyleColor();
+        ImGui::SameLine();
+        ImGui::TextDisabled("v1");
+        ImGui::Spacing();
+        ImGui::Separator();
         ImGui::Spacing();
 
-        // tab buttons
-
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, {0,0,0,0});
-        ImGui::BeginChild("tabs");
-        ImGui::PopStyleColor();
-
-        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 10 * scale);
-
         auto& currentTabs = Engine::get().getTabs();
+        for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i) {
+            auto const label = i < static_cast<int>(currentTabs.size())
+                ? i18n::get_(currentTabs[i].getTitle()) : m_tabs[i].getTitle();
+            bool const selected = m_selectedTab == static_cast<unsigned int>(i);
+            bool const searched = i < static_cast<int>(currentTabs.size()) && currentTabs[i].isSearchedFor();
 
-        for (int i = 0; i < currentTabs.size(); i++) {
-            std::string it = i18n::get_(currentTabs[i].getTitle());
-            ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.5, 0.5));
-            ImGui::PushStyleColor(ImGuiCol_Button, m_selectedTab == i ? style->Colors[ImGuiCol_Button] : ImVec4(0, 0, 0, 0));
-            ImGui::PushStyleColor(ImGuiCol_Text, currentTabs[i].isSearchedFor() ? static_cast<ImVec4>(tm->getSearchedColor()) : style->Colors[ImGuiCol_Text]);
-            if (ImGui::Button(it.c_str(), ImVec2(160 * scale, 40 * scale))) {
-                m_selectedTab = i;
-            }
+            ImGui::PushID(i);
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.f * scale);
+            ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.f, 0.5f));
+            ImGui::PushStyleColor(ImGuiCol_Button, selected
+                ? ImVec4(accent.x, accent.y, accent.z, 0.36f)
+                : ImVec4(0.f, 0.f, 0.f, 0.f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(accent.x, accent.y, accent.z, 0.20f));
+            if (searched) ImGui::PushStyleColor(ImGuiCol_Text, static_cast<ImVec4>(theme->getSearchedColor()));
+            else if (!selected) ImGui::PushStyleColor(ImGuiCol_Text, muted);
+
+            if (ImGui::Button(label.c_str(), ImVec2(-1.f, 31.f * scale)))
+                m_selectedTab = static_cast<unsigned int>(i);
+
+            if (searched || !selected) ImGui::PopStyleColor();
             ImGui::PopStyleColor(2);
-            ImGui::PopStyleVar();
+            ImGui::PopStyleVar(2);
+
+            if (selected) {
+                auto min = ImGui::GetItemRectMin();
+                auto max = ImGui::GetItemRectMax();
+                ImGui::GetWindowDrawList()->AddRectFilled(
+                    ImVec2(min.x + 2.f * scale, min.y + 5.f * scale),
+                    ImVec2(min.x + 4.f * scale, max.y - 5.f * scale),
+                    ImGui::GetColorU32(accent), 2.f * scale);
+            }
+            ImGui::PopID();
         }
-
-        ImGui::PopStyleVar();
-
         ImGui::EndChild();
-
-        // user thing
-
-        ImGui::Dummy(ImVec2(0.0f, ImGui::GetContentRegionAvail().y - 80 * scale - style->ItemSpacing.y));
-        ImGui::BeginChild("User", ImVec2(188 * scale, 80 * scale));
-
-        ImGui::EndChild();
-
-        // right column
-
-        ImGui::NextColumn();
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));
-        ImGui::BeginChild("modules-wrapper", ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y), false);
         ImGui::PopStyleColor();
 
-        if (!m_tabs.empty()) {
-            if (m_selectedTab >= static_cast<int>(m_tabs.size())) m_selectedTab = 0;
-            m_tabs[m_selectedTab].draw();
-        }
-
+        ImGui::SameLine(0.f, 10.f * scale);
+        auto const contentWidth = std::max(80.f, ImGui::GetContentRegionAvail().x);
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.f, 0.f, 0.f, 0.f));
+        ImGui::BeginChild("##reverb-module-content", ImVec2(contentWidth, available.y), false,
+                          ImGuiWindowFlags_AlwaysVerticalScrollbar);
+        if (m_selectedTab >= m_tabs.size()) m_selectedTab = 0;
+        m_tabs[m_selectedTab].draw();
         ImGui::EndChild();
+        ImGui::PopStyleColor();
 
         ImGui::End();
     }
 
-    void PanelLayout::toggle(bool state) {
-
-    }
+    void PanelLayout::toggle(bool) {}
 }
-

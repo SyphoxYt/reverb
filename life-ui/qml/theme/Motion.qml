@@ -1,6 +1,6 @@
-pragma Singleton
+﻿pragma Singleton
 import QtQuick
-import RawTrampis.Life
+import Reverb.Life
 
 QtObject {
     id: motion

@@ -13,7 +13,7 @@
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     static bool s_isDead = false;
     static GameObject* s_collisionObject = nullptr;
 
@@ -109,28 +109,28 @@ namespace eclipse::hacks::Level {
             if (!shouldShowHitboxes() || (m_isEditor && !config::get<"level.showhitboxes.editor", bool>(true)))
                 return;
 
-            auto solidColor = config::get<"level.showhitboxes.solid_color", gui::Color>(gui::Color(0, 0.247, 1));
-            auto dangerColor = config::get<"level.showhitboxes.danger_color", gui::Color>(gui::Color(1, 0, 0));
-            auto passableColor = config::get<"level.showhitboxes.passable_color", gui::Color>(gui::Color(0, 1, 1));
-            auto otherColor = config::get<"level.showhitboxes.other_color", gui::Color>(gui::Color(0, 1, 0));
-            auto triggersColor = config::get<"level.showhitboxes.triggers_color", gui::Color>(gui::Color(1, 0, 0.9f));
-            auto playerColor = config::get<"level.showhitboxes.player_color", gui::Color>(gui::Color(1, 1, 0));
-            auto playerColorInner = config::get<"level.showhitboxes.player_color_inner", gui::Color>(gui::Color(0, 1, 0.2f));
-            auto playerColorRotated = config::get<"level.showhitboxes.player_color_rotated", gui::Color>(gui::Color(1, 1, 0));
+            auto solidColor = config::get<"level.showhitboxes.solid_color", reverb::ui::Color>(reverb::ui::Color(0, 0.247, 1));
+            auto dangerColor = config::get<"level.showhitboxes.danger_color", reverb::ui::Color>(reverb::ui::Color(1, 0, 0));
+            auto passableColor = config::get<"level.showhitboxes.passable_color", reverb::ui::Color>(reverb::ui::Color(0, 1, 1));
+            auto otherColor = config::get<"level.showhitboxes.other_color", reverb::ui::Color>(reverb::ui::Color(0, 1, 0));
+            auto triggersColor = config::get<"level.showhitboxes.triggers_color", reverb::ui::Color>(reverb::ui::Color(1, 0, 0.9f));
+            auto playerColor = config::get<"level.showhitboxes.player_color", reverb::ui::Color>(reverb::ui::Color(1, 1, 0));
+            auto playerColorInner = config::get<"level.showhitboxes.player_color_inner", reverb::ui::Color>(reverb::ui::Color(0, 1, 0.2f));
+            auto playerColorRotated = config::get<"level.showhitboxes.player_color_rotated", reverb::ui::Color>(reverb::ui::Color(1, 1, 0));
 
             auto fillAlpha = config::get<"level.showhitboxes.fillalpha", double>(0.25f);
             auto fillAlphaToggle = config::get<"level.showhitboxes.fillalpha.toggle", bool>(true);
             auto borderSize = config::get<"level.showhitboxes.bordersize", double>(0.25f);
             auto renderTriggers = config::get<"level.showhitboxes.showtriggers", bool>(false);
 
-            auto solidColorFill = gui::Color(solidColor, fillAlphaToggle ? fillAlpha : 0.f);
-            auto dangerColorFill = gui::Color(dangerColor, fillAlphaToggle ? fillAlpha : 0.f);
-            auto passableColorFill = gui::Color(passableColor, fillAlphaToggle ? fillAlpha : 0.f);
-            auto otherColorFill = gui::Color(otherColor, fillAlphaToggle ? fillAlpha : 0.f);
-            auto triggersColorFill = gui::Color(triggersColor, fillAlphaToggle ? fillAlpha : 0.f);
-            auto playerColorFill = gui::Color(playerColor, fillAlphaToggle ? fillAlpha : 0.f);
-            auto playerColorInnerFill = gui::Color(playerColorInner, fillAlphaToggle ? fillAlpha : 0.f);
-            auto playerColorRotatedFill = gui::Color(playerColorRotated, fillAlphaToggle ? fillAlpha : 0.f);
+            auto solidColorFill = reverb::ui::Color(solidColor, fillAlphaToggle ? fillAlpha : 0.f);
+            auto dangerColorFill = reverb::ui::Color(dangerColor, fillAlphaToggle ? fillAlpha : 0.f);
+            auto passableColorFill = reverb::ui::Color(passableColor, fillAlphaToggle ? fillAlpha : 0.f);
+            auto otherColorFill = reverb::ui::Color(otherColor, fillAlphaToggle ? fillAlpha : 0.f);
+            auto triggersColorFill = reverb::ui::Color(triggersColor, fillAlphaToggle ? fillAlpha : 0.f);
+            auto playerColorFill = reverb::ui::Color(playerColor, fillAlphaToggle ? fillAlpha : 0.f);
+            auto playerColorInnerFill = reverb::ui::Color(playerColorInner, fillAlphaToggle ? fillAlpha : 0.f);
+            auto playerColorRotatedFill = reverb::ui::Color(playerColorRotated, fillAlphaToggle ? fillAlpha : 0.f);
 
             auto const visitObject = [&](GameObject* obj) {
                 // skip objects that don't have a hitbox or are not activated
@@ -436,7 +436,7 @@ namespace eclipse::hacks::Level {
 
     class $hack(ShowHitboxes) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             auto toggle = tab->addToggle("level.showhitboxes")->handleKeybinds()->setDescription();
 
             config::setIfEmpty("level.showhitboxes.editor", true);
@@ -444,14 +444,14 @@ namespace eclipse::hacks::Level {
             config::setIfEmpty("level.showhitboxes.fillalpha", 0.25f);
             config::setIfEmpty("level.showhitboxes.traillength", 240.0f);
             config::setIfEmpty("level.showhitboxes.fillalpha.toggle", true);
-            config::setIfEmpty("level.showhitboxes.solid_color", gui::Color(0, 0.247, 1));
-            config::setIfEmpty("level.showhitboxes.danger_color", gui::Colors::RED);
-            config::setIfEmpty("level.showhitboxes.player_color", gui::Colors::RED);
-            config::setIfEmpty("level.showhitboxes.player_color_inner", gui::Color(0, 1, 0.2f));
-            config::setIfEmpty("level.showhitboxes.player_color_rotated", gui::Colors::YELLOW);
-            config::setIfEmpty("level.showhitboxes.other_color", gui::Colors::GREEN);
-            config::setIfEmpty("level.showhitboxes.passable_color", gui::Color(0, 1, 1));
-            config::setIfEmpty("level.showhitboxes.triggers_color", gui::Color(1, 0, 0.9f));
+            config::setIfEmpty("level.showhitboxes.solid_color", reverb::ui::Color(0, 0.247, 1));
+            config::setIfEmpty("level.showhitboxes.danger_color", reverb::ui::Colors::RED);
+            config::setIfEmpty("level.showhitboxes.player_color", reverb::ui::Colors::RED);
+            config::setIfEmpty("level.showhitboxes.player_color_inner", reverb::ui::Color(0, 1, 0.2f));
+            config::setIfEmpty("level.showhitboxes.player_color_rotated", reverb::ui::Colors::YELLOW);
+            config::setIfEmpty("level.showhitboxes.other_color", reverb::ui::Colors::GREEN);
+            config::setIfEmpty("level.showhitboxes.passable_color", reverb::ui::Color(0, 1, 1));
+            config::setIfEmpty("level.showhitboxes.triggers_color", reverb::ui::Color(1, 0, 0.9f));
 
             size_t size = static_cast<size_t>(config::get<"level.showhitboxes.traillength", double>(240.0));
             s_playerTrail1.resize(size);

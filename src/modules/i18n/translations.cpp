@@ -5,7 +5,7 @@
 #include <modules/labels/setting.hpp>
 #include <utils.hpp>
 
-namespace eclipse::i18n {
+namespace reverb::i18n {
     using Map = geode::utils::StringMap<std::string>;
     Map g_fallback = {{"language-code", "null"}};
     Map g_translations = {{"language-code", "en_US"}, {"language-name", "English"}};
@@ -139,7 +139,7 @@ namespace eclipse::i18n {
     }
 
     inline time_t getLastCheckTimestamp() {
-        return geode::Mod::get()->getSavedValue<int64_t>("last-language-check", ECLIPSE_TRANSLATION_TIMESTAMP);
+        return geode::Mod::get()->getSavedValue<int64_t>("last-language-check", REVERB_TRANSLATION_TIMESTAMP);
     }
 
     inline void setLastCheckTimestamp(time_t timestamp = utils::getTimestamp<utils::seconds>()) {
@@ -280,7 +280,7 @@ namespace eclipse::i18n {
         auto lastCheck = getLastCheckTimestamp();
 
         // our build timestamp is newer than the last check
-        if (lastCheck <= ECLIPSE_TRANSLATION_TIMESTAMP) {
+        if (lastCheck <= REVERB_TRANSLATION_TIMESTAMP) {
             // remove local languages (since they are outdated)
             geode::log::info("Removing outdated languages...");
             static auto langsPath = geode::Mod::get()->getSaveDir() / "languages";

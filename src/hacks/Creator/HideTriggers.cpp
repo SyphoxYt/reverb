@@ -6,12 +6,12 @@
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
 
-namespace eclipse::hacks::Creator {
+namespace reverb::hacks::Creator {
     static std::vector<GameObject*> s_editorTriggers;
 
     class $hack(HideTriggers) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.creator");
+            auto tab = reverb::ui::MenuTab::find("tab.creator");
             tab->addToggle("creator.hidetriggers")->handleKeybinds()->setDescription();
         }
 

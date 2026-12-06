@@ -5,10 +5,10 @@
 
 #include <Geode/modify/LevelInfoLayer.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(CopyBypass) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.creator");
+            auto tab = reverb::ui::MenuTab::find("tab.creator");
             tab->addToggle("bypass.copybypass")->handleKeybinds()->setDescription();
         }
 

@@ -4,7 +4,7 @@
 
 using namespace geode::prelude;
 
-namespace eclipse::utils {
+namespace reverb::utils {
     class FixPlayLayerCheckpoint {
         public:
         FixPlayLayerCheckpoint() = default;

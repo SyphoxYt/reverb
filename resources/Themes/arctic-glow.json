@@ -1,0 +1,53 @@
+{
+  "details": {
+    "author": "Trampis",
+    "name": "Arctic Glow",
+    "description": "A Reverb interface palette with arctic glow accents.",
+    "layout": 0,
+    "renderer": 0,
+    "schema": 1,
+    "style": 1
+  },
+  "blur": {
+    "blurEnabled": false,
+    "blurRadius": 1.2,
+    "blurSpeed": 0.26
+  },
+  "colors": {
+    "backgroundColor": "18272FFF",
+    "borderColor": "000000FF",
+    "buttonActivatedColor": "4EA5C8FF",
+    "buttonActiveForeground": "FFFFFFFF",
+    "buttonBackgroundColor": "4EA5C8FF",
+    "buttonDisabledColor": "00000043",
+    "buttonDisabledForeground": "7D8080FF",
+    "buttonForegroundColor": "FFFFFFFF",
+    "buttonHoveredColor": "8DE6F4FF",
+    "buttonHoveredForeground": "FFFFFFFF",
+    "checkboxBackgroundColor": "00000024",
+    "checkboxCheckmarkColor": "4EA5C8FF",
+    "checkboxForegroundColor": "FFFFFFFF",
+    "disabledColor": "7D8080FF",
+    "foregroundColor": "FFFFFFFF",
+    "searchedColor": "8DE6F4FF",
+    "frameBackground": "18272FCC",
+    "titleBackgroundColor": "4EA5C8FF",
+    "titleForegroundColor": "FFFFFFFF"
+  },
+  "other": {
+    "borderSize": 0.0,
+    "font": "Rubik",
+    "fontSize": 16.0,
+    "framePadding": 3.0,
+    "frameRounding": 4.0,
+    "horizontalInnerSpacing": 8.0,
+    "horizontalSpacing": 12.0,
+    "indentSpacing": 25.0,
+    "uiScale": 1.04,
+    "verticalInnerSpacing": 6.0,
+    "verticalSpacing": 2.0,
+    "windowMargin": 4.0,
+    "windowPadding": 4.0,
+    "windowRounding": 0.0
+  }
+}

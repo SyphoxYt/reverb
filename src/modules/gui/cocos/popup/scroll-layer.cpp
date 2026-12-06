@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "scroll-layer.hpp"
 #include "utils.hpp"
 
@@ -5,7 +6,7 @@
 // all thanks to https://github.com/CallocGD/GD-2.205-Decompiled
 // and also from https://github.com/geode-sdk/geode
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     void ScrollLayer::scrollWheel(float wheelY, float) {
         if (m_scrollWheelEnabled && wheelY != 0.f) {
             CCScrollLayerExt::scrollLayer(wheelY);

@@ -5,7 +5,7 @@
 #include <vector>
 #include <modules/gui/color.hpp>
 
-namespace eclipse::labels {
+namespace reverb::labels {
     inline static std::array eventNames = {
         "Always", "Custom", "On Death", "On Button Hold", "On Noclip Death"
     };
@@ -36,7 +36,7 @@ namespace eclipse::labels {
         // Properties to modify (optional means don't modify)
         std::optional<bool> visible;
         std::optional<float> scale;
-        std::optional<gui::Color> color;
+        std::optional<reverb::ui::Color> color;
         std::optional<float> opacity;
         std::optional<std::string> font;
 
@@ -69,7 +69,7 @@ namespace eclipse::labels {
         struct EventState {
             bool visible;
             float scale;
-            gui::Color color;
+            reverb::ui::Color color;
             std::string font;
         };
 
@@ -110,12 +110,12 @@ namespace eclipse::labels {
 }
 
 template <>
-struct matjson::Serialize<eclipse::labels::LabelEvent::Type> {
-    static Value toJson(eclipse::labels::LabelEvent::Type const& type) {
+struct matjson::Serialize<reverb::labels::LabelEvent::Type> {
+    static Value toJson(reverb::labels::LabelEvent::Type const& type) {
         return static_cast<int>(type);
     }
-    static geode::Result<eclipse::labels::LabelEvent::Type> fromJson(Value const& value) {
+    static geode::Result<reverb::labels::LabelEvent::Type> fromJson(Value const& value) {
         GEODE_UNWRAP_INTO(auto intValue, value.as<int>());
-        return geode::Ok(static_cast<eclipse::labels::LabelEvent::Type>(intValue));
+        return geode::Ok(static_cast<reverb::labels::LabelEvent::Type>(intValue));
     }
 };

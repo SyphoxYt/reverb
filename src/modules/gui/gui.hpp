@@ -1,17 +1,20 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 
 #include <functional.hpp>
 #include <memory>
+#include <initializer_list>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "popup.hpp"
 #include "components/base-component.hpp"
 
-namespace eclipse::labels {
+namespace reverb::labels {
     struct LabelSettings;
 }
 
-namespace eclipse::gui {
+namespace reverb::ui {
 
     class MenuTab;
     class ButtonComponent;
@@ -126,6 +129,9 @@ namespace eclipse::gui {
         /// @brief Get the tab's components.
         [[nodiscard]] std::vector<ComponentPtr> const& getComponents() const { return m_components; }
 
+        /// @brief Stable-sort known controls while keeping extra controls in place afterward.
+        void sortComponents(std::initializer_list<std::string_view> order);
+
         /// @brief Find a tab by name (or create a new one if it does not exist).
         /// (returns a pointer for legacy reasons)
         static MenuTab* find(std::string_view name);
@@ -195,6 +201,9 @@ namespace eclipse::gui {
         void toggle() const;
 
         void setRenderer(RendererType type);
+
+        /// @brief Restore Reverb's standard category and control ordering.
+        void sortComponentsToDefaultOrder();
 
         [[nodiscard]] Renderer* getRenderer() const { return m_renderer.get(); }
         [[nodiscard]] static RendererType getRendererType();

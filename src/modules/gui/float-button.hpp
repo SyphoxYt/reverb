@@ -1,12 +1,13 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <cocos2d.h>
 #include <functional.hpp>
 
-#if defined(GEODE_IS_MOBILE) // || defined(ECLIPSE_DEBUG_BUILD)
-#define ECLIPSE_USE_FLOATING_BUTTON
+#if defined(GEODE_IS_MOBILE) // || defined(REVERB_DEBUG_BUILD)
+#define REVERB_USE_FLOATING_BUTTON
 #endif
 
-namespace eclipse::gui {
+namespace reverb::ui {
 
     class FloatingButton : public cocos2d::CCMenu {
     protected:

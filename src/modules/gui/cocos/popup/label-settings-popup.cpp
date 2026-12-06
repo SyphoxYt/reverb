@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "label-settings-popup.hpp"
 
 #include <hacks/Labels/Label.hpp>
@@ -12,7 +13,7 @@
 
 #include "scroll-layer.hpp"
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     constexpr GLuint DISABLED_OPACITY = 255 * 0.3f;
 
     class PopupTab : public CCMenuItemSpriteExtra {
@@ -756,7 +757,7 @@ namespace eclipse::gui::cocos {
                 if (!event.color.has_value()) event.color = {1.f, 1.f, 1.f};
                 else event.color.reset();
                 colorPicker->setVisible(event.color.has_value());
-                colorPicker->setColor(event.color.value_or(gui::Color{1.f, 1.f, 1.f}));
+                colorPicker->setColor(event.color.value_or(reverb::ui::Color{1.f, 1.f, 1.f}));
                 m_component->triggerEditCallback();
             }
         );

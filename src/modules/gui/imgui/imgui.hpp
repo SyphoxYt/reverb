@@ -1,11 +1,12 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <modules/gui/gui.hpp>
 #include "components/theme.hpp"
 #include "layouts/layout.hpp"
 
 class ImFont;
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
     class FontManager {
     public:
         class FontMetadata {

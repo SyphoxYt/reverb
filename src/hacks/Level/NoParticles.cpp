@@ -9,7 +9,7 @@
 #include <Geode/modify/PlayerObject.hpp>
 #include <unordered_map>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     namespace {
         std::unordered_map<cocos2d::CCParticleSystemQuad*, bool> s_originalParticleVisibility;
 
@@ -78,7 +78,7 @@ namespace eclipse::hacks::Level {
 
     class $hack(NoParticles) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
 
             config::setIfEmpty("level.noparticles", false);
             config::setIfEmpty("level.noparticles.nomiscparticles", true);
@@ -147,7 +147,7 @@ namespace eclipse::hacks::Level {
 
 #ifndef GEODE_IS_WINDOWS
         void playSpeedParticle(float speed) {
-            auto gm = eclipse::utils::get<GameManager>();
+            auto gm = reverb::utils::get<GameManager>();
 
             bool noMiscParticles = config::get<bool>("level.noparticles", false) &&
                 config::get<bool>("level.noparticles.nomiscparticles", false);
@@ -167,7 +167,7 @@ namespace eclipse::hacks::Level {
         ENABLE_SAFE_HOOKS_ALL()
 
         void updateTimeMod(float p0, bool p1) {
-            auto gm = eclipse::utils::get<GameManager>();
+            auto gm = reverb::utils::get<GameManager>();
 
             bool noMiscParticles = config::get<bool>("level.noparticles", false) &&
                 config::get<bool>("level.noparticles.nomiscparticles", false);

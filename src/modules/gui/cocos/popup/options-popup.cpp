@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "options-popup.hpp"
 
 #include <modules/gui/gui.hpp>
@@ -7,7 +8,7 @@
 
 #include "content-view.hpp"
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     bool OptionsPopup::init(MenuTab const& tab) {
         if (!Popup::init(400.f, 240.f)) {
             return false;

@@ -21,7 +21,7 @@
 
 using namespace geode::prelude;
 
-namespace eclipse::hacks::Bot {
+namespace reverb::hacks::Bot {
     static bot::Bot s_bot;
     // static bool s_respawning = false;
     static bool s_dontPlaceAuto = false;
@@ -76,7 +76,7 @@ namespace eclipse::hacks::Bot {
                 config::set("bot.selectedreplay", replayPath);
 
                 // refresh cocos ui page
-                if (auto cocos = gui::cocos::CocosRenderer::get())
+                if (auto cocos = reverb::ui::cocos::CocosRenderer::get())
                     cocos->refreshPage();
             },
             i18n::get_("common.create"),
@@ -214,7 +214,7 @@ namespace eclipse::hacks::Bot {
                     config::set<std::string_view>("bot.selectedreplay", "");
 
                     // refresh cocos ui page
-                    if (auto cocos = gui::cocos::CocosRenderer::get())
+                    if (auto cocos = reverb::ui::cocos::CocosRenderer::get())
                         cocos->refreshPage();
                 }
             }
@@ -296,7 +296,7 @@ namespace eclipse::hacks::Bot {
             restorePreBotSettings();
             updateBotState(0);
 
-            auto tab = gui::MenuTab::find("tab.bot");
+            auto tab = reverb::ui::MenuTab::find("tab.recorder");
 
             tab->addRadioButton("bot.disabled", "bot.state", 0)->callback(updateBotState)->handleKeybinds();
             tab->addRadioButton("bot.record", "bot.state", 1)->callback(updateBotState)->handleKeybinds();
@@ -327,7 +327,7 @@ namespace eclipse::hacks::Bot {
                         if (!result) return;
                         auto path = std::move(result).unwrapOr(std::nullopt);
                         if (!path) return;
-                        gui::Engine::queueAfterDrawing([path = *path] {
+                        reverb::ui::Engine::queueAfterDrawing([path = *path] {
                             auto loaded = s_bot.load(path);
                             if (loaded.isErr()) {
                                 Popup::create(i18n::get_("common.error"), loaded.unwrapErr());

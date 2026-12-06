@@ -5,10 +5,10 @@
 
 #include <Geode/modify/CCLayerColor.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(TransparentLists) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
             tab->addToggle("global.transparentlists")->handleKeybinds()->setDescription();
         }
 

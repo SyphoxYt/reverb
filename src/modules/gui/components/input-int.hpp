@@ -1,8 +1,9 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional>
 #include "base-component.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Input int component to input a value from a range.
     class InputIntComponent : public Component {
     public:

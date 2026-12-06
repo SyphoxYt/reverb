@@ -1,4 +1,5 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <memory>
 #include <modules/gui/color.hpp>
 #include <modules/gui/gui.hpp>
@@ -19,7 +20,7 @@ void set##name(type&& value) { member = std::move(value); }
 
 #define COLOR_PROPERTY(member, name) CR_PROPERTY(Color, member, name)
 
-namespace eclipse::gui {
+namespace reverb::ui {
     constexpr auto THEME_SCHEMA_VERSION = 1;
 
     struct ThemeMeta {
@@ -106,14 +107,15 @@ namespace eclipse::gui {
         void setRenderer(RendererType renderer);
 
         /// [ImGui] Layout mode
-        PROPERTY_CS(imgui::LayoutMode, m_layoutMode, LayoutMode)
-        void setLayoutMode(imgui::LayoutMode mode);
+        PROPERTY_CS(reverb::ui::imgui::LayoutMode, m_layoutMode, LayoutMode)
+        void setLayoutMode(reverb::ui::imgui::LayoutMode mode);
         /// [ImGui] Component theme
-        PROPERTY_CS(imgui::ComponentTheme, m_componentTheme, ComponentTheme)
-        void setComponentTheme(imgui::ComponentTheme theme);
+        PROPERTY_CS(reverb::ui::imgui::ComponentTheme, m_componentTheme, ComponentTheme)
+        void setComponentTheme(reverb::ui::imgui::ComponentTheme theme);
 
         /// [ImGui] Global UI Scale
-        PROPERTY(float, m_uiScale, UIScale)
+        PROPERTY_CS(float, m_uiScale, UIScale)
+        void setUIScale(float value);
 
         /// [ImGui] Font file name
         CR_PROPERTY_CS(std::string, m_selectedFont, SelectedFont)

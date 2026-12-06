@@ -1,8 +1,9 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional>
 #include "base-component.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Radio button component for selecting one of the options.
     class RadioButtonComponent : public Component {
     public:

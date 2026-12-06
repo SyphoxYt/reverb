@@ -1,5 +1,6 @@
 #include "LifeTracker.hpp"
 
+#include <Geode/Geode.hpp>
 #include <matjson.hpp>
 #include <algorithm>
 #include <chrono>
@@ -7,7 +8,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace eclipse::life {
+namespace reverb::life {
     namespace {
         constexpr int kSchemaVersion = 1;
 
@@ -100,9 +101,9 @@ namespace eclipse::life {
         m_saveDir = saveDir;
         std::error_code ec;
         std::filesystem::create_directories(m_saveDir, ec);
-        m_dataPath = m_saveDir / "rawtrampis_life.json";
-        m_backupPath = m_saveDir / "rawtrampis_life.backup.json";
-        m_actionsPath = m_saveDir / "rawtrampis_life_actions.jsonl";
+        m_dataPath = m_saveDir / "reverb_life.json";
+        m_backupPath = m_saveDir / "reverb_life.backup.json";
+        m_actionsPath = m_saveDir / "reverb_life_actions.jsonl";
         loadLocked();
         consumePendingActionsLocked();
         evaluateBadgesLocked();

@@ -1,17 +1,17 @@
-# RawTrampis License
+# Reverb Project License
 
-Copyright (c) 2026 Trampis and the respective RawTrampis contributors.
+Copyright (c) 2026 Trampis and the respective Reverb contributors, each for their own contributions.
 
-This license covers only original RawTrampis materials that the relevant contributor owns, including RawTrampis names, logos, original artwork, theme assets, descriptions, and original code contributions. It does not claim ownership of Geometry Dash assets, third-party dependencies, Eclipse-derived code, or materials identified with another license.
+## Scope
+
+This license covers only Reverb-specific code, documentation, interface artwork, themes, and other project materials to the extent those materials are owned by the contributor granting permission. It does not grant rights to Geometry Dash assets, third-party libraries, fonts, runtime components, or other materials owned by someone else.
 
 ## Permission
 
-To the extent a contribution is owned by its contributor, recipients may use, reproduce, modify, and redistribute that RawTrampis contribution as part of RawTrampis, provided that they retain this notice and any attribution notices included with the material. The contributor may not grant rights in material owned by someone else.
+For materials covered by this license, permission is granted to use, reproduce, modify, and redistribute them as part of Reverb, provided this license and applicable copyright notices are retained with copies or substantial portions of those materials. No trademark rights are granted except as needed to identify an unmodified Reverb distribution.
 
-The RawTrampis materials are provided “AS IS”, without warranty of any kind. To the fullest extent permitted by law, the contributors are not liable for claims or damages arising from use or distribution of those materials.
+Covered materials are provided “AS IS”, without warranty of any kind. To the fullest extent permitted by law, contributors are not liable for claims or damages arising from their use or distribution.
 
-## Upstream and third-party components
+## Separate components
 
-RawTrampis includes code derived from Eclipse Menu. The Eclipse-derived program and its source remain subject to the Eclipse Public License 2.0, including the rights and requirements that license grants and imposes. A copy is preserved in [LICENSE-EPL-2.0.md](LICENSE-EPL-2.0.md). Other third-party components and assets remain subject to their respective licenses in `resources/Licenses/` and their source repositories.
-
-This RawTrampis License is an additional project license notice. It does not replace, narrow, or remove any permission, attribution, warranty disclaimer, or other notice required by an upstream or third-party license. If a recipient's rights under an upstream license are broader than this notice, those upstream rights remain available.
+Bundled third-party components and assets remain subject to their own licenses and notices. Those notices are included separately in `resources/Licenses/` and are not replaced by this license.

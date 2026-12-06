@@ -8,7 +8,7 @@
 
 using namespace geode::prelude;
 
-namespace eclipse::Hacks::Level {
+namespace reverb::Hacks::Level {
     class $hack(PracticeFix) {
         static bool shouldEnable() {
             bool isRightMode = config::get<int>("bot.practice-fix-mode", 0) == 0;
@@ -19,7 +19,7 @@ namespace eclipse::Hacks::Level {
         }
 
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             tab->addToggle("bot.practicefix")->setDescription()->handleKeybinds();
         }
 

@@ -6,11 +6,11 @@
 #include <Geode/modify/HardStreak.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 
-namespace eclipse::hacks::Creator { // i didnt do this properly :P
+namespace reverb::hacks::Creator { // i didnt do this properly :P
 
     /*class $hack(EditorWaveTrail) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.creator");
+            auto tab = reverb::ui::MenuTab::find("tab.creator");
             tab->addToggle("creator.editorwave")->handleKeybinds()->setDescription();
         }
 

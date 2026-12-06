@@ -1,9 +1,10 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include "layout.hpp"
 #include "../core/window.hpp"
 #include "../animation/move-action.hpp"
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
     class TabbedLayout : public Layout {
     public:
         TabbedLayout() { m_mode = LayoutMode::Tabbed; }
@@ -30,6 +31,7 @@ namespace eclipse::gui::imgui {
         bool m_wasDraggingWindow = false;
         bool m_hasLayoutMetrics = false;
         bool m_validateLayoutAfterMetricChange = false;
+        bool m_restackAfterScaleChange = false;
         ImVec2 m_lastDisplaySize{};
         float m_lastGlobalScale = 1.f;
     };

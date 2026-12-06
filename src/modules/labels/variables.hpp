@@ -4,9 +4,9 @@
 #include <unordered_map>
 
 // Quickly assign a value to a label variable for debugging purposes.
-#define DEBUG_VAR(name, value) eclipse::labels::VariableManager::get().setVariable(name, rift::Value::from(value))
+#define DEBUG_VAR(name, value) reverb::labels::VariableManager::get().setVariable(name, rift::Value::from(value))
 
-namespace eclipse::labels {
+namespace reverb::labels {
     /// @brief Class that represents a variable manager, used to store and retrieve variables.
     class VariableManager {
     public:

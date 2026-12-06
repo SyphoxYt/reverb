@@ -8,7 +8,7 @@
 
 using namespace geode::prelude;
 
-namespace eclipse::keybinds {
+namespace reverb::keybinds {
     static Keys convertCocosKey(enumKeyCodes key) {
         switch (key) {
             case KEY_A: return Keys::A;
@@ -191,7 +191,7 @@ namespace eclipse::keybinds {
             // Correct the queued ImGui state from the key manager's actual
             // down-state so Ctrl+wheel cannot remain latched and suppress tab
             // scrolling until another key (commonly Tab) is pressed.
-            if (ImGui::GetCurrentContext() && gui::Engine::getRendererType() == gui::RendererType::ImGui) {
+            if (ImGui::GetCurrentContext() && reverb::ui::Engine::getRendererType() == reverb::ui::RendererType::ImGui) {
                 auto& io = ImGui::GetIO();
                 io.AddKeyEvent(ImGuiMod_Ctrl,
                     isKeyDown(Keys::LeftControl) || isKeyDown(Keys::RightControl));
@@ -204,7 +204,7 @@ namespace eclipse::keybinds {
         }, -1).leak();
 
         MouseInputEvent().listen([](MouseInputData& event) {
-            if (event.button != MouseInputData::Button::Left && gui::Engine::getRendererType() == gui::RendererType::ImGui) {
+            if (event.button != MouseInputData::Button::Left && reverb::ui::Engine::getRendererType() == reverb::ui::RendererType::ImGui) {
                 ImGui::GetIO().AddMouseButtonEvent(
                     static_cast<int>(event.button),
                     event.action == MouseInputData::Action::Press

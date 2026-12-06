@@ -1,9 +1,10 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include "BaseComponentNode.hpp"
 
 #include <modules/gui/components/input-text.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class InputTextComponentNode : public BaseComponentNode<InputTextComponentNode, cocos2d::CCMenu, InputTextComponent, float>, public TextInputDelegate {
     protected:
         TranslatedLabel* m_label = nullptr;

@@ -1,10 +1,11 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <modules/gui/cocos/nodes/FallbackBMFont.hpp>
 
 #include <modules/gui/components/radio.hpp>
 #include <modules/gui/theming/manager.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class RadioButtonsMenuNode : public cocos2d::CCNode {
     protected:
         std::vector<RadioButtonComponent*> m_radioButtons;

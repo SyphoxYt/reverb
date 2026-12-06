@@ -5,10 +5,10 @@
 
 #include <Geode/modify/CCMotionStreak.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(LegacyTrail) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
 
             config::setIfEmpty("level.legacytrail", false);
             config::setIfEmpty("level.legacytrail.force_max_points", false);
@@ -59,7 +59,7 @@ namespace eclipse::hacks::Level {
                 m_tBlendFunc.src = GL_SRC_ALPHA;
                 m_tBlendFunc.dst = GL_ONE_MINUS_SRC_ALPHA;
 
-                auto program = eclipse::utils::get<cocos2d::CCShaderCache>()->programForKey(
+                auto program = reverb::utils::get<cocos2d::CCShaderCache>()->programForKey(
                     kCCShader_PositionTextureColor
                 );
                 this->setShaderProgram(program);

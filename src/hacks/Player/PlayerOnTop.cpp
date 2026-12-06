@@ -6,10 +6,10 @@
 #include <Geode/binding/PlayerObject.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class $hack(PlayerOnTop) {
         void init() override {
-            gui::MenuTab::find("tab.player")
+            reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("player.ontop")
                 ->handleKeybinds()
                 ->setDescription();

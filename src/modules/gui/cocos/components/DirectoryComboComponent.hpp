@@ -1,9 +1,10 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include "BaseComponentNode.hpp"
 
 #include <modules/gui/components/filesystem-combo.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class FilesystemComboComponentNode : public BaseComponentNode<FilesystemComboComponentNode, cocos2d::CCMenu, FilesystemComboComponent, float> {
     protected:
         TranslatedLabel* m_label = nullptr;

@@ -2,7 +2,7 @@
 
 #include <gdr_convert.hpp>
 
-namespace eclipse::bot {
+namespace reverb::bot {
 
     enum class State {
         DISABLED,
@@ -11,7 +11,7 @@ namespace eclipse::bot {
     };
 
     struct BotReplay : gdr::Replay<BotReplay, gdr::Input<>> {
-        BotReplay() : Replay("EclipseBot", 1) {}
+        BotReplay() : Replay("ReverbBot", 1) {}
     };
 
     class Bot {

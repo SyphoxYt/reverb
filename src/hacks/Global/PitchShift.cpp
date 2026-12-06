@@ -12,13 +12,13 @@
 #include <algorithm>
 #include <random>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     namespace {
         FMOD::DSP* g_pitchShifter = nullptr;
         FMOD::ChannelControl* g_attachedControl = nullptr;
         float g_currentPitch = 1.f;
         float g_shuffleTimer = 0.f;
-        gui::LabelComponent* g_pitchStatusLabel = nullptr;
+        reverb::ui::LabelComponent* g_pitchStatusLabel = nullptr;
 
         void updateStatusLabel() {
             if (g_pitchStatusLabel) {
@@ -148,7 +148,7 @@ namespace eclipse::hacks::Global {
 
     class $hack(PitchShift) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
 
             config::setIfEmpty("global.pitchshift.toggle", false);
             config::setIfEmpty("global.pitchshift", 1.0);
@@ -187,7 +187,7 @@ namespace eclipse::hacks::Global {
                        applyPitch(enabled ? pickRandomPitch() : static_cast<float>(config::get<double>("global.pitchshift", 1.0)));
                    }
                })
-               ->addOptions([](gui::MenuTab* options) {
+               ->addOptions([](reverb::ui::MenuTab* options) {
                    g_pitchStatusLabel = options->addLabel(fmt::format("Current Pitch: {:.2f}x", g_currentPitch));
                    options->addCombo("global.pitchshift.shuffle.mode", {"Timer", "Every Attempt", "Both"}, 1);
                    options->addInputFloat("global.pitchshift.shuffle.interval", 0.1f, 5.f, "%.2fs");

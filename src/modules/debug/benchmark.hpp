@@ -4,7 +4,7 @@
 
 #include "utils.hpp"
 
-namespace eclipse::debug {
+namespace reverb::debug {
     /// @brief Timer class to measure time taken by a block of code.
     /// Prints the time taken in nanoseconds to the console, or returns the value if a pointer is provided.
     class Timer {
@@ -92,8 +92,8 @@ namespace eclipse::debug {
     };
 }
 
-#ifdef ECLIPSE_DEBUG_BUILD
-#define PROFILER(name) eclipse::debug::Profiler GEODE_CONCAT(profiler, __LINE__)(name)
+#ifdef REVERB_DEBUG_BUILD
+#define PROFILER(name) reverb::debug::Profiler GEODE_CONCAT(profiler, __LINE__)(name)
 #define PROFILER_FUNC1(line) GET_FUNC_NAME(newName_##line); PROFILER(newName_##line)
 #define PROFILER_FUNC2(line) PROFILER_FUNC1(line)
 #define PROFILER_FUNC() PROFILER_FUNC2(__LINE__)

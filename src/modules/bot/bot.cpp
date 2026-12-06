@@ -8,7 +8,7 @@
 
 using namespace geode::prelude;
 
-namespace eclipse::bot {
+namespace reverb::bot {
 
     void Bot::setState(State state) {
         m_state = state;

@@ -1,4 +1,3 @@
-#include <modules/chatbot/ui/ChatboxPopup.hpp>
 #include <modules/config/config.hpp>
 #include <modules/gui/gui.hpp>
 #include <modules/gui/components/button.hpp>
@@ -10,7 +9,7 @@ struct ToggleDevToolsEvent : geode::Event<ToggleDevToolsEvent, bool()> {
     using Event::Event;
 };
 
-namespace eclipse::hacks::Shortcuts {
+namespace reverb::hacks::Shortcuts {
     class $hack(Shortcuts) {
         static void openSettings() {
             if (auto* options = OptionsLayer::create()) {
@@ -301,7 +300,7 @@ namespace eclipse::hacks::Shortcuts {
             config::setIfEmpty<keybinds::KeybindProps>("shortcut.p1jump", keybinds::Keys::None);
             config::setIfEmpty<keybinds::KeybindProps>("shortcut.p2jump", keybinds::Keys::None);
 
-            auto tab = gui::MenuTab::find("tab.shortcuts");
+            auto tab = reverb::ui::MenuTab::find("tab.shortcuts");
             #ifdef GEODE_IS_DESKTOP
             if (isJumpKey(config::get<keybinds::KeybindProps>("shortcut.p1jump", keybinds::Keys::None)))
                 config::set<keybinds::KeybindProps>("shortcut.p1jump", keybinds::Keys::None);
@@ -314,17 +313,6 @@ namespace eclipse::hacks::Shortcuts {
                 if (isJumpKey(key)) config::set<keybinds::KeybindProps>("shortcut.p2jump", keybinds::Keys::None);
             });
             #endif
-
-            tab->addButton("shortcuts.clipsy")->setDescription()->callback([] {
-                auto scene = utils::get<cocos2d::CCScene>();
-                if (!scene) return;
-
-                if (!scene->getChildByType<ai::ChatboxPopup>(0)) {
-                    auto popup = ai::ChatboxPopup::create();
-                    if (!popup) return;
-                    popup->show();
-                }
-            })->handleKeybinds();
 
             tab->addButton("shortcuts.options")->setDescription()->callback(openSettings)->handleKeybinds();
             tab->addButton("shortcuts.uncomplete-level")->setDescription()->callback(uncompleteLevel)->handleKeybinds();
@@ -357,7 +345,7 @@ namespace eclipse::hacks::Shortcuts {
         void lateInit() override {
             auto devtools = geode::Loader::get()->getLoadedMod("geode.devtools");
             if (devtools) {
-                gui::MenuTab::find("tab.shortcuts")
+                reverb::ui::MenuTab::find("tab.shortcuts")
                     ->addButton("shortcuts.devtools")
                     ->setDescription()
                     ->callback(openDevtools)

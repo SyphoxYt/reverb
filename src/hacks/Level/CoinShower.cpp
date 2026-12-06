@@ -6,10 +6,10 @@
 #include <Geode/binding/CurrencyRewardLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(CoinShower) {
         void init() override {
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("level.coinshower")
                 ->handleKeybinds()
                 ->setDescription();

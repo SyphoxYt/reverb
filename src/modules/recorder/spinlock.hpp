@@ -1,6 +1,6 @@
 #pragma once
 
-namespace eclipse::utils {
+namespace reverb::utils {
     /// @brief A spinlock implementation that uses atomic_flag.
     class spinlock {
         // macOS doesn't support atomic wait yet :P

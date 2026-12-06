@@ -1,11 +1,12 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include "BaseComponentNode.hpp"
 
 #include <Geode/ui/ColorPickPopup.hpp>
 #include <modules/gui/cocos/nodes/color-picker.hpp>
 #include <modules/gui/components/color.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class ColorComponentNode : public BaseComponentNode<ColorComponentNode, cocos2d::CCMenu, ColorComponent, float> {
     protected:
         ColorPicker* m_colorBtn = nullptr;

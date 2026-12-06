@@ -5,10 +5,10 @@
 
 #include <Geode/modify/PlayerObject.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class $hack(ClassicParticles) {
         void init() override {
-            gui::MenuTab::find("tab.player")
+            reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("player.classicparticles")
                 ->handleKeybinds()
                 ->setDescription();

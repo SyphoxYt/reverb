@@ -5,10 +5,10 @@
 
 #include <Geode/modify/CCTransitionFade.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(TransitionSpeed) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
 
             config::setIfEmpty("global.transitionspeed.toggle", false);
             config::setIfEmpty("global.transitionspeed", 0.5f);

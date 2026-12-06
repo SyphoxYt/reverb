@@ -7,7 +7,7 @@
 #include <windows.h>
 #endif
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     static void applyPriority(bool high) {
         #ifdef GEODE_IS_WINDOWS
         SetPriorityClass(GetCurrentProcess(), high ? HIGH_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS);
@@ -16,7 +16,7 @@ namespace eclipse::hacks::Global {
 
     class $hack(ThreadPriority) {
         void init() override {
-            gui::MenuTab::find("tab.global")
+            reverb::ui::MenuTab::find("tab.global")
                 ->addToggle("global.threadpriority")
                 ->callback([](bool val) { applyPriority(val); })
                 ->handleKeybinds()

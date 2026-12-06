@@ -1,4 +1,5 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include "BaseComponentNode.hpp"
 
 #include <modules/gui/cocos/cocos.hpp>
@@ -7,7 +8,7 @@
 #include <modules/gui/components/label-settings.hpp>
 #include <modules/labels/setting.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class LabelSettingsComponentNode : public BaseComponentNode<LabelSettingsComponentNode, cocos2d::CCMenu, LabelSettingsComponent, float> {
     protected:
         CCMenuItemToggler* m_toggler = nullptr;

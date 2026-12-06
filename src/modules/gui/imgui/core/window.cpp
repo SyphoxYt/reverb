@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "window.hpp"
 #include <algorithm>
 #include <cmath>
@@ -5,7 +6,16 @@
 #include <modules/gui/imgui/imgui.hpp>
 #include <modules/gui/theming/manager.hpp>
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
+
+    float Window::getResponsiveWidth(float scale, float screenWidth, float margin) {
+        auto const maximum = MAX_SIZE.x * scale;
+        // Keep Reverb's assigned columns in order on standard desktop widths.
+        // Compress panels slightly as scale grows before wrapping the layout.
+        if (screenWidth < 1200.f) return maximum;
+        auto const availableColumn = (screenWidth - margin * 10.f) / 9.f;
+        return std::min(maximum, std::max(100.f, availableColumn));
+    }
 
     Window::Window(std::string title, Function<void()>&& onDraw) {
         m_title = std::move(title);
@@ -53,8 +63,11 @@ namespace eclipse::gui::imgui {
         auto availableHeight = std::max(MIN_SIZE.y * scale, screenSize.y - safeTop - bottomMargin);
         auto maxSizeH = std::min(MAX_SIZE.y * scale, availableHeight);
 
-        ImGui::SetNextWindowSizeConstraints({MIN_SIZE.x * scale, MIN_SIZE.y * scale},
-                                            {MAX_SIZE.x * scale, maxSizeH});
+        auto const windowWidth = tm->getLayoutMode() == LayoutMode::Tabbed
+            ? getResponsiveWidth(scale, screenSize.x, bottomMargin * scale)
+            : MAX_SIZE.x * scale;
+        ImGui::SetNextWindowSizeConstraints({windowWidth, MIN_SIZE.y * scale},
+                                            {windowWidth, maxSizeH});
 
         // Apply positions while animating, closing, or restoring. Forcing a
         // position every frame in steady state overrides ImGui's title-bar drag.
@@ -156,7 +169,7 @@ namespace eclipse::gui::imgui {
     }
 }
 
-matjson::Value matjson::Serialize<eclipse::gui::imgui::Window>::toJson(eclipse::gui::imgui::Window const& window) {
+matjson::Value matjson::Serialize<reverb::ui::imgui::Window>::toJson(reverb::ui::imgui::Window const& window) {
     return makeObject({
         {"pos", makeObject({
             {"x", window.getPosition().x},
@@ -167,6 +180,6 @@ matjson::Value matjson::Serialize<eclipse::gui::imgui::Window>::toJson(eclipse::
     });
 }
 
-geode::Result<eclipse::gui::imgui::Window> matjson::Serialize<eclipse::gui::imgui::Window>::fromJson(Value const& value) {
+geode::Result<reverb::ui::imgui::Window> matjson::Serialize<reverb::ui::imgui::Window>::fromJson(Value const& value) {
     return geode::Err("Use Window::applyJson() instead of deserializing directly");
 }

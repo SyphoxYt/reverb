@@ -1,7 +1,8 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include "base-component.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Simple label component, that displays a title.
     class LabelComponent : public Component {
     public:

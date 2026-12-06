@@ -23,7 +23,7 @@
 #include <windows.h>
 #endif
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     namespace {
         constexpr std::string_view kChordConfig = "level.autodeafen.chord";
         constexpr size_t kMaxChordKeys = 5;
@@ -36,7 +36,7 @@ namespace eclipse::hacks::Level {
         bool s_chordCaptureListenerAdded = false;
         std::vector<keybinds::Keys> s_recordedChord;
         std::unordered_set<keybinds::Keys> s_pressedChord;
-        gui::LabelComponent* s_chordLabelComponent = nullptr;
+        reverb::ui::LabelComponent* s_chordLabelComponent = nullptr;
 
         std::string chordToString(std::vector<keybinds::Keys> const& keys) {
             std::string result;
@@ -294,7 +294,7 @@ namespace eclipse::hacks::Level {
                 config::set<std::string>(kChordConfig, chordToString(migrated));
             }
 
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             tab->addFloatToggle("level.autodeafen", 1.f, 99.f, "%.0f%%")
                ->handleKeybinds()
                ->setDescription()

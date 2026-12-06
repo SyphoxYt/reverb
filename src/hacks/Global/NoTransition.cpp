@@ -5,10 +5,10 @@
 
 #include <Geode/modify/CCTransitionFade.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(NoTransition) {
         void init() override {
-            gui::MenuTab::find("tab.global")
+            reverb::ui::MenuTab::find("tab.global")
                 ->addToggle("global.notransition")
                 ->handleKeybinds()
                 ->setDescription();

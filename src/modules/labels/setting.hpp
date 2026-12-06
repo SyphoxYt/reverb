@@ -5,7 +5,7 @@
 
 enum class BMFontAlignment;
 
-namespace eclipse::labels {
+namespace reverb::labels {
     using LabelsContainer = hacks::Labels::LabelsContainer;
 
     inline static std::array alignmentNames = {
@@ -76,7 +76,7 @@ namespace eclipse::labels {
         bool visible = true;
         bool absolutePosition = false;
         float scale = 0.35f;
-        gui::Color color = gui::Color(1.f, 1.f, 1.f, 0.3f);
+        reverb::ui::Color color = reverb::ui::Color(1.f, 1.f, 1.f, 0.3f);
         std::string font = "bigFont.fnt";
         LabelsContainer::Alignment alignment = LabelsContainer::Alignment::TopLeft;
         BMFontAlignment fontAlignment = static_cast<BMFontAlignment>(0);
@@ -92,13 +92,13 @@ namespace eclipse::labels {
 }
 
 template <>
-struct matjson::Serialize<eclipse::labels::LabelSettings> {
-    static Value toJson(eclipse::labels::LabelSettings const& settings);
-    static geode::Result<eclipse::labels::LabelSettings> fromJson(Value const& value);
+struct matjson::Serialize<reverb::labels::LabelSettings> {
+    static Value toJson(reverb::labels::LabelSettings const& settings);
+    static geode::Result<reverb::labels::LabelSettings> fromJson(Value const& value);
 };
 
 template <>
-struct matjson::Serialize<eclipse::labels::LabelEvent> {
-    static Value toJson(eclipse::labels::LabelEvent const& event);
-    static geode::Result<eclipse::labels::LabelEvent> fromJson(Value const& value);
+struct matjson::Serialize<reverb::labels::LabelEvent> {
+    static Value toJson(reverb::labels::LabelEvent const& event);
+    static geode::Result<reverb::labels::LabelEvent> fromJson(Value const& value);
 };

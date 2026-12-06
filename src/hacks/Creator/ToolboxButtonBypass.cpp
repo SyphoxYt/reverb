@@ -6,10 +6,10 @@
 #include <Geode/modify/GameManager.hpp>
 #include <string_view>
 
-namespace eclipse::hacks::Creator {
+namespace reverb::hacks::Creator {
     class $hack(ToolboxButtonBypass) {
         void init() override {
-            gui::MenuTab::find("tab.creator")
+            reverb::ui::MenuTab::find("tab.creator")
                 ->addToggle("creator.toolboxbypass")
                 ->handleKeybinds()
                 ->setDescription();

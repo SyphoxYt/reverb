@@ -1,6 +1,6 @@
 #pragma once
 
-namespace eclipse::hacks::Labels {
+namespace reverb::hacks::Labels {
 
     class SmartLabel;
 

@@ -5,10 +5,10 @@
 
 #include <Geode/modify/FMODAudioEngine.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(LoadAudioToMemory) {
         void init() override {
-            gui::MenuTab::find("tab.global")->addToggle("global.loadaudiotomemory")
+            reverb::ui::MenuTab::find("tab.global")->addToggle("global.loadaudiotomemory")
                 ->setDescription()->handleKeybinds();
         }
 

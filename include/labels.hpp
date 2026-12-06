@@ -1,13 +1,13 @@
 #pragma once
-#ifndef ECLIPSE_LABELS_HPP
-#define ECLIPSE_LABELS_HPP
+#ifndef REVERB_LABELS_HPP
+#define REVERB_LABELS_HPP
 
 #include <concepts>
 #include <matjson.hpp>
 #include <string>
 #include <string_view>
 
-namespace eclipse::label {
+namespace reverb::label {
     using null_t = std::nullptr_t;
 
     /// @brief Concept for supported types in the label system (bool, int64_t, double, std::string, RiftNull, matjson::Value)
@@ -17,7 +17,7 @@ namespace eclipse::label {
         std::same_as<T, std::string> || std::same_as<T, null_t> || std::same_as<T, matjson::Value>;
     };
 
-    /// @brief Formats a string using the RIFT syntax and variables provided by Eclipse.
+    /// @brief Formats a string using the RIFT syntax and variables provided by Reverb.
     /// @param fmt The format string to use. (see RIFT documentation)
     /// @return The formatted string.
     inline std::string format(std::string_view fmt) {

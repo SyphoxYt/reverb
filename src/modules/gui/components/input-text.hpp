@@ -1,8 +1,9 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional>
 #include "base-component.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Input text component to get user input as a string.
     class InputTextComponent : public Component {
     public:

@@ -8,10 +8,10 @@
 #include <Geode/binding/PlayLayer.hpp>
 #include <Geode/ui/Notification.hpp>
 
-namespace eclipse::hacks::Shortcuts {
+namespace reverb::hacks::Shortcuts {
     class $hack(UtilityActions) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.shortcuts");
+            auto tab = reverb::ui::MenuTab::find("tab.shortcuts");
             tab->addButton("shortcuts.crashgame")->callback([] {
                 std::abort();
             })->setDescription();

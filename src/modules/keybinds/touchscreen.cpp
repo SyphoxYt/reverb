@@ -6,7 +6,7 @@
 
 #include <Geode/modify/CCTouchDispatcher.hpp>
 
-namespace eclipse::keybinds {
+namespace reverb::keybinds {
     class $modify(MouseKeybindingsManagerCCTDHook, cocos2d::CCTouchDispatcher) {
         static void onModify(auto& self) {
             FIRST_PRIORITY("cocos2d::CCTouchDispatcher::touches");

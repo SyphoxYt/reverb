@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "tabbed.hpp"
 #include <utils.hpp>
 #include <modules/config/config.hpp>
@@ -7,7 +8,10 @@
 #include <modules/gui/theming/manager.hpp>
 #include <Geode/loader/Mod.hpp>
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
+    namespace {
+        constexpr std::string_view DEFAULT_LAYOUT_REVISION = "reverb-v1-status-editor-theme-layout-14";
+    }
 
     void TabbedLayout::init() {
         m_windows.clear();
@@ -33,7 +37,7 @@ namespace eclipse::gui::imgui {
             // pick up new panels and changed sizes using the same routine as the
             // user's Auto Sort button, while preserving manual moves afterward.
             auto const installedVersion = geode::Mod::get()->getVersion().toVString();
-            constexpr std::string_view layoutRevision = "rawtrampis-v1-layout-2";
+            constexpr auto layoutRevision = DEFAULT_LAYOUT_REVISION;
             m_needsInitialStack =
                 config::get<std::string>("menu.lastAutoSortedVersion", "") != installedVersion ||
                 config::get<std::string>("menu.lastAutoSortedLayoutRevision", "") != layoutRevision;
@@ -51,7 +55,7 @@ namespace eclipse::gui::imgui {
 
         // Even with window animations disabled, measure all panels once before
         // the first display so Auto Sort uses their real sizes on migration.
-        m_preloadStep = (config::get("menu.animateWindows", true) || m_needsInitialStack) ? 0 : 2;
+        m_preloadStep = (config::get("menu.animateWindows", true) || m_needsInitialStack) ? 0 : 3;
     }
 
     bool TabbedLayout::shouldRender() const {
@@ -59,18 +63,39 @@ namespace eclipse::gui::imgui {
     }
 
     bool TabbedLayout::wantStayVisible() const {
-        return !m_actions.empty() || m_preloadStep < 2;
+        return !m_actions.empty() || m_preloadStep < 3;
     }
 
     void TabbedLayout::draw() {
         switch (m_preloadStep) {
             case 0:
+                // Late-initialized feature modules register some of their
+                // controls after the renderer is constructed. Apply the same
+                // canonical component ordering immediately before the first
+                // layout measurement so startup cannot preserve registration
+                // order that differs from the Auto Sort action.
+                if (m_needsInitialStack)
+                    Engine::get().sortComponentsToDefaultOrder();
+
                 // Render windows once, to get the correct size
                 ImGui::GetStyle().Alpha = 0.f;
                 ImGui::GetStyle().WindowShadowSize = 0.f;
                 for (auto &window: m_windows) {
                     // Measure every panel expanded, including panels saved as
                     // collapsed. Auto Sort needs the expanded dimensions.
+                    window.setOpen(true);
+                    window.draw(true);
+                }
+                // ImGui resolves AlwaysAutoResize at End(), after Window::draw
+                // records its current size. Measure once more on the next
+                // frame so attached panels use their real parent height rather
+                // than the initial 32 px placeholder that caused collisions.
+                m_preloadStep = 1;
+                return;
+            case 1:
+                ImGui::GetStyle().Alpha = 0.f;
+                ImGui::GetStyle().WindowShadowSize = 0.f;
+                for (auto &window: m_windows) {
                     window.setOpen(true);
                     window.draw(true);
                 }
@@ -125,16 +150,16 @@ namespace eclipse::gui::imgui {
                         resetWindowPositions();
                     }
                 }
-                m_preloadStep = 1;
+                m_preloadStep = 2;
                 return;
-            case 1:
+            case 2:
                 // Move windows outside the screen to prepare for animation
                 for (auto& window : m_windows) {
                     window.draw(true);
                     window.setDrawPosition(randomWindowPosition(window));
                 }
                 ImGui::GetStyle().Alpha = 1.f;
-                m_preloadStep = 2;
+                m_preloadStep = 3;
 
                 // If the menu was already toggled open during preload, start the
                 // open animation cleanly from the off-screen positions.
@@ -165,6 +190,7 @@ namespace eclipse::gui::imgui {
                  std::abs(displaySize.y - m_lastDisplaySize.y) > 1.f ||
                  std::abs(globalScale - m_lastGlobalScale) > 0.01f)) {
                 if (std::abs(globalScale - m_lastGlobalScale) > 0.01f && m_lastGlobalScale > 0.f) {
+                    m_restackAfterScaleChange = true;
                     auto const scaleRatio = globalScale / m_lastGlobalScale;
                     for (auto& window : m_windows) {
                         if (!window.isOpen()) window.scaleRememberedSize(scaleRatio);
@@ -193,9 +219,49 @@ namespace eclipse::gui::imgui {
             window.draw(hadActions);
         }
 
+        // A quiet version stamp mirrors the reference's low-opacity watermark
+        // without competing with the game or the menu controls.
+        auto const& io = ImGui::GetIO();
+        auto const markScale = ThemeManager::get()->getGlobalScale();
+        auto versionText = geode::Mod::get()->getVersion().toVString();
+        if (!versionText.empty()) versionText.front() = 'v';
+        auto const fontSize = std::clamp(ThemeManager::get()->getFontSize() * markScale * 5.8f, 68.f, 116.f);
+        auto const baseFontSize = std::max(ImGui::GetFontSize(), 1.f);
+        auto const textSize = ImGui::CalcTextSize(versionText.c_str());
+        auto const textWidth = textSize.x * (fontSize / baseFontSize);
+        auto const padX = 16.f * markScale;
+        auto const padY = 9.f * markScale;
+        auto const width = std::min(std::max(0.f, io.DisplaySize.x - 12.f * markScale), textWidth + padX * 2.f);
+        auto const height = fontSize + padY * 2.f;
+        auto const min = ImVec2(std::max(6.f * markScale, io.DisplaySize.x - width - 8.f * markScale),
+                                std::max(6.f * markScale, io.DisplaySize.y - height - 8.f * markScale));
+        auto const max = ImVec2(min.x + width, min.y + height);
+        auto* watermark = ImGui::GetForegroundDrawList();
+        watermark->AddRectFilled(min, max, IM_COL32(18, 19, 28, 92));
+        // A restrained four-pass offset gives the version mark a bold weight
+        // even when a bold font atlas is not available in the active theme.
+        constexpr std::array<ImVec2, 8> boldOffsets = {{
+            {1.f, 0.f}, {-1.f, 0.f}, {0.f, 1.f}, {0.f, -1.f},
+            {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}
+        }};
+        for (auto const& offset : boldOffsets) {
+            watermark->AddText(nullptr, fontSize,
+                ImVec2(min.x + padX + offset.x, min.y + padY + offset.y),
+                IM_COL32(196, 197, 207, 32), versionText.c_str());
+        }
+        watermark->AddText(nullptr, fontSize, ImVec2(min.x + padX, min.y + padY),
+                           IM_COL32(196, 197, 207, 112), versionText.c_str());
+
         // Arrange panels once for a fresh layout. Re-stacking every frame makes
         // manually dragged windows snap back as soon as the mouse is released.
         auto isDragging = config::getTemp<"draggingWindow">(false);
+        bool const isScaleDragging = config::getTemp<bool>("interface.ui-scale.dragging", false);
+        if (m_restackAfterScaleChange && m_actions.empty() && !isDragging && !isScaleDragging) {
+            if (resetWindowPositions()) {
+                m_restackAfterScaleChange = false;
+                m_validateLayoutAfterMetricChange = false;
+            }
+        }
         if (m_needsInitialStack && m_actions.empty() && !isDragging) {
             // Fallback for a display size that was unavailable during the
             // hidden measurement pass. Still share the button's exact path.
@@ -255,7 +321,7 @@ namespace eclipse::gui::imgui {
     void TabbedLayout::toggle(bool state) {
         m_canForceKeyboardFocus = state;
 
-        if (!state && m_preloadStep >= 2) {
+        if (!state && m_preloadStep >= 3) {
             // Save window states
             std::vector<matjson::Value> windowStates;
             for (auto& window : m_windows) {
@@ -320,25 +386,47 @@ namespace eclipse::gui::imgui {
     /// @brief Auto-stacks windows on screen.
     std::vector<std::pair<Window*, ImVec2>> TabbedLayout::getStackedPositions() {
         auto firstColumnLock = config::get<"menu.lockFirstColumn", bool>(false);
-        constexpr std::array<std::string_view, 2> BuiltInWindows = {"Interface", "Keybinds"};
+        constexpr std::array<std::string_view, 2> BuiltInWindows = {"tab.reverb", "tab.keybinds"};
+        static constexpr std::array<std::array<std::string_view, 3>, 9> groups = {{
+            {"tab.reverb", "tab.keybinds", ""},
+            {"tab.bypass", "tab.interface", ""},
+            {"tab.creator", "tab.screenshot", ""},
+            {"tab.player", "", ""},
+            {"tab.level", "", ""},
+            {"tab.labels", "", ""},
+            {"tab.global", "tab.recorder", ""},
+            {"tab.safety", "tab.shortcuts", ""},
+            {"tab.display", "tab.speedhack", ""}
+        }};
 
         auto tm = ThemeManager::get();
         auto const scale = tm->getGlobalScale();
         auto margin = tm->getWindowMargin() * scale;
+        // Keep the main panels at their previous top alignment. Only the
+        // attached utility panels get a wider gap from their parent.
+        constexpr std::array<std::string_view, 5> attachedPanels = {
+            "tab.keybinds", "tab.interface", "tab.screenshot", "tab.recorder", "tab.shortcuts"
+        };
+        auto const secondaryGap = 0.f * scale;
         ImVec2 screenSize = ImGui::GetIO().DisplaySize;
 
-        float windowWidth = Window::MAX_SIZE.x * scale;
-        auto columns = std::max(1, static_cast<int>((screenSize.x - margin) / (windowWidth + margin)));
+        float windowWidth = Window::getResponsiveWidth(scale, screenSize.x, margin);
+        auto columns = screenSize.x >= 1200.f ? 9 :
+            std::max(1, static_cast<int>((screenSize.x - margin) / (windowWidth + margin)));
+        columns = std::min(columns, static_cast<int>(groups.size()));
         float builtInColumnHeight = margin;
         for (auto title : BuiltInWindows) {
             auto it = std::ranges::find_if(m_windows, [&title](Window const& window) {
                 return window.getTitle() == title;
             });
-            if (it != m_windows.end()) builtInColumnHeight += it->getSize().y + margin;
+            if (it != m_windows.end()) {
+                auto const extraGap = title == "tab.keybinds" ? secondaryGap : 0.f;
+                builtInColumnHeight += it->getSize().y + margin + extraGap;
+            }
         }
-        // Lock Interface and Keybinds only when both expanded windows fit.
-        // Otherwise they would push the lower one past the screen at large UI
-        // scales and leave it unreachable after Auto Sort/first launch.
+        // Keep the Reverb and Keybinds panels together in column one only when
+        // both expanded windows fit. Otherwise they would push the lower one
+        // past the screen at large UI scales.
         bool const lockBuiltInColumn = firstColumnLock && columns > 1 &&
             builtInColumnHeight <= screenSize.y;
 
@@ -350,49 +438,79 @@ namespace eclipse::gui::imgui {
         std::vector<std::pair<Window*, ImVec2>> positions;
         positions.reserve(m_windows.size());
 
-        // Built-ins go into first column
-        float x = freeSpace;
-        float y = margin;
-        if (lockBuiltInColumn) {
-            for (auto title : BuiltInWindows) {
-                auto it = std::ranges::find_if(m_windows, [&title](Window const& window) {
+        // Keep each Reverb category and its attached panel together on wide and
+        // compact layouts. Compact screens place groups in the shortest column.
+        std::vector<float> heights(static_cast<size_t>(columns), margin);
+        size_t firstAvailableColumn = 0;
+        auto const bottomLimit = std::max(margin, screenSize.y - margin);
+        auto chooseColumn = [&](size_t preferred, float windowHeight) {
+            if (preferred < heights.size() && heights[preferred] + windowHeight <= bottomLimit)
+                return preferred;
+            size_t best = preferred < heights.size() ? preferred : 0;
+            bool foundFit = false;
+            for (size_t column = firstAvailableColumn; column < heights.size(); ++column) {
+                if (heights[column] + windowHeight > bottomLimit) continue;
+                if (!foundFit || heights[column] < heights[best]) best = column;
+                foundFit = true;
+            }
+            if (foundFit) return best;
+            auto begin = heights.begin() + static_cast<std::ptrdiff_t>(firstAvailableColumn);
+            return static_cast<size_t>(std::distance(heights.begin(), std::ranges::min_element(begin, heights.end())));
+        };
+        auto placeGroup = [&](size_t groupIndex, size_t preferredColumn) {
+            for (auto title : groups[groupIndex]) {
+                if (title.empty()) continue;
+                auto it = std::ranges::find_if(m_windows, [title](Window const& window) {
                     return window.getTitle() == title;
                 });
+                if (it == m_windows.end()) continue;
+                auto const attached = std::ranges::find(attachedPanels, title) != attachedPanels.end();
+                auto const extraGap = attached ? secondaryGap : 0.f;
+                auto column = chooseColumn(preferredColumn, it->getSize().y + margin + extraGap);
+                auto const y = heights[column] + extraGap;
+                positions.emplace_back(&*it,
+                    ImVec2(freeSpace + static_cast<float>(column) * (windowWidth + margin), y));
+                heights[column] = y + it->getSize().y + margin;
+            }
+        };
 
-                if (it != m_windows.end()) {
-                    positions.emplace_back(&(*it), ImVec2(x, y));
-                    y += it->getSize().y + margin;
-                }
+        size_t firstGroup = 0;
+        if (lockBuiltInColumn) {
+            placeGroup(0, 0);
+            firstGroup = 1;
+            firstAvailableColumn = 1;
+        }
+
+        if (screenSize.x >= 1200.f) {
+            for (size_t group = firstGroup; group < groups.size(); ++group)
+                placeGroup(group, group);
+        } else {
+            for (size_t group = firstGroup; group < groups.size(); ++group) {
+                auto begin = heights.begin() + static_cast<std::ptrdiff_t>(firstAvailableColumn);
+                auto column = static_cast<size_t>(std::distance(heights.begin(), std::ranges::min_element(begin, heights.end())));
+                placeGroup(group, column);
             }
         }
 
-        // Rest are stacked to take as little space as possible
-        auto columnCount = std::max(1, columns - (lockBuiltInColumn ? 1 : 0));
-        std::vector<float> heights(columnCount, margin);
-        for (auto& window : m_windows) {
-            // Skip built-in windows when they are locked to the first column
-            if (lockBuiltInColumn && std::ranges::find(BuiltInWindows, window.getTitle()) != BuiltInWindows.end())
-                continue;
-
-            // Find the column with the smallest height
-            auto min = std::ranges::min_element(heights);
-            auto index = std::distance(heights.begin(), min);
-
-            // Set the position
-            auto windowColumn = lockBuiltInColumn ? index + 1 : index;
-            positions.emplace_back(&window, ImVec2(static_cast<float>(windowColumn) * (windowWidth + margin) + freeSpace, *min));
-            auto const shortcutsNudge = window.getTitle() == "tab.shortcuts"
+        // Any add-on tabs not in the stock map still participate in Auto Sort.
+        std::vector<bool> placed(m_windows.size(), false);
+        for (auto const& entry : positions) {
+            auto index = static_cast<size_t>(std::distance(m_windows.data(), entry.first));
+            if (index < placed.size()) placed[index] = true;
+        }
+        for (size_t i = 0; i < m_windows.size(); ++i) {
+            if (placed[i]) continue;
+            auto begin = heights.begin() + static_cast<std::ptrdiff_t>(firstAvailableColumn);
+            auto column = static_cast<size_t>(std::distance(heights.begin(), std::ranges::min_element(begin, heights.end())));
+            auto const shortcutsNudge = m_windows[i].getTitle() == "tab.shortcuts"
                 ? std::min(8.f * scale, margin * 0.5f) : 0.f;
-            *min += window.getSize().y + margin + shortcutsNudge;
-
-            // Update the height
-            heights[index] = *min;
+            positions.emplace_back(&m_windows[i], ImVec2(
+                freeSpace + static_cast<float>(column) * (windowWidth + margin), heights[column] + shortcutsNudge));
+            heights[column] += m_windows[i].getSize().y + margin + shortcutsNudge;
         }
 
-        // The Shortcuts window has a compact height and is commonly assigned
-        // to a lower-height column. Nudge its default slot onto the same visual
-        // rhythm as the neighboring windows; this runs for both first-launch
-        // stacking and the user's Auto Sort Tabs action.
+        // Keep the compact Shortcuts panel on the same visual rhythm as nearby
+        // windows after all grouped positions are finalized.
         auto shortcuts = std::ranges::find_if(positions, [](auto const& entry) {
             return entry.first->getTitle() == "tab.shortcuts";
         });
@@ -436,7 +554,7 @@ namespace eclipse::gui::imgui {
         for (auto& window : m_windows) windowStates.push_back(window);
         config::set("windows", std::move(windowStates));
         config::set("menu.lastAutoSortedVersion", geode::Mod::get()->getVersion().toVString());
-        config::set("menu.lastAutoSortedLayoutRevision", "rawtrampis-v1-layout-2");
+        config::set("menu.lastAutoSortedLayoutRevision", DEFAULT_LAYOUT_REVISION);
         config::save();
         m_needsInitialStack = false;
         return true;

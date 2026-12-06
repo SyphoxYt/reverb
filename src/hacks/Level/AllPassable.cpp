@@ -6,7 +6,7 @@
 #include <Geode/modify/GameObject.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     namespace {
         bool categoryEnabled(GameObject* object) {
             if (!object) return false;
@@ -64,7 +64,7 @@ namespace eclipse::hacks::Player {
 
     class $hack(AllPassable) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             config::setIfEmpty("level.allpassable.solids", true);
             config::setIfEmpty("level.allpassable.hazards", true);

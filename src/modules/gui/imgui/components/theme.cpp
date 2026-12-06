@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "theme.hpp"
 
 #include <imgui-cocos.hpp>
@@ -10,6 +11,7 @@
 #include <modules/labels/setting.hpp>
 #include <modules/labels/variables.hpp>
 #include <unordered_map>
+#include <string>
 
 #include <modules/gui/components/button.hpp>
 #include <modules/gui/components/color.hpp>
@@ -53,7 +55,7 @@ std::pair<std::optional<std::string>, float> truncateString(std::string_view str
     return { std::nullopt, labelMaxWidth };
 }
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
 
     namespace {
         struct SettingsPopupPosition {
@@ -106,9 +108,8 @@ namespace eclipse::gui::imgui {
         return baseSpeed * factor;
     }
 
-    std::vector<std::string> THEME_NAMES = {
-        "ImGui", "MegaHack", "MegaOverlay", "Gruvbox", "OpenHack"
-    };
+    std::vector<std::string> THEME_NAMES = { "Violet Current" };
+    std::vector<ComponentTheme> THEME_VALUES = { ComponentTheme::MegaHack };
 
     void Theme::visit(Component* component) const {
 
@@ -139,28 +140,47 @@ namespace eclipse::gui::imgui {
 
     void Theme::handleTooltip(std::string const& text) {
         if (text.empty()) return;
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            ImVec2 pos = ImGui::GetMousePos();
+        if (!ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) return;
 
-            auto tm = ThemeManager::get();
-            auto size = ImGui::CalcTextSize(text.c_str());
-            size.x /= tm->getGlobalScale();
-            auto screenSize = ImGui::GetIO().DisplaySize;
+        auto* tm = ThemeManager::get();
+        auto const scale = std::max(tm->getGlobalScale(), 0.5f);
+        auto const displaySize = ImGui::GetIO().DisplaySize;
+        auto const margin = 8.f * scale;
+        auto const padding = 8.f * scale;
+        auto const maxWidth = std::max(80.f, std::min(420.f * scale, displaySize.x - margin * 2.f));
+        auto const maxTextWidth = std::max(48.f, maxWidth - padding * 2.f);
+        auto const translated = i18n::get(text);
+        auto const measured = ImGui::CalcTextSize(translated.data(), nullptr, false, maxTextWidth);
+        auto const tooltipWidth = std::min(maxWidth, measured.x + padding * 2.f);
+        auto const tooltipHeight = std::min(displaySize.y - margin * 2.f, measured.y + padding * 2.f);
+        auto const mouse = ImGui::GetMousePos();
+        auto const gap = 12.f * scale;
+        auto x = mouse.x + gap;
+        auto y = mouse.y + gap;
+        if (x + tooltipWidth > displaySize.x - margin) x = mouse.x - gap - tooltipWidth;
+        if (y + tooltipHeight > displaySize.y - margin) y = mouse.y - gap - tooltipHeight;
+        x = std::clamp(x, margin, std::max(margin, displaySize.x - tooltipWidth - margin));
+        y = std::clamp(y, margin, std::max(margin, displaySize.y - tooltipHeight - margin));
 
-            constexpr float padding = 10.f;
-            pos.x += padding;
-            pos.y += padding;
-
-            if (pos.x + size.x > screenSize.x)
-                pos.x = screenSize.x - size.x - padding;
-            if (pos.y + size.y > screenSize.y)
-                pos.y = screenSize.y - size.y - padding;
-
-            ImGui::SetNextWindowPos(pos);
-            ImGui::PushStyleColor(ImGuiCol_Text, static_cast<ImVec4>(tm->getForegroundColor()));
-            ImGui::SetTooltip("%s", i18n::get(text).data());
-            ImGui::PopStyleColor();
+        ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
+        ImGui::SetNextWindowSizeConstraints(ImVec2(0.f, 0.f), ImVec2(maxWidth, displaySize.y - margin * 2.f));
+        ImGui::SetNextWindowBgAlpha(0.97f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(padding, padding));
+        ImGui::PushStyleColor(ImGuiCol_Text, static_cast<ImVec4>(tm->getForegroundColor()));
+        if (ImGui::BeginTooltip()) {
+            ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + maxTextWidth);
+            ImGui::TextWrapped("%s", translated.data());
+            ImGui::PopTextWrapPos();
+            auto const actual = ImGui::GetWindowSize();
+            auto const actualPos = ImGui::GetWindowPos();
+            auto const fitX = std::clamp(actualPos.x, margin, std::max(margin, displaySize.x - actual.x - margin));
+            auto const fitY = std::clamp(actualPos.y, margin, std::max(margin, displaySize.y - actual.y - margin));
+            if (fitX != actualPos.x || fitY != actualPos.y)
+                ImGui::SetWindowPos(ImVec2(fitX, fitY), ImGuiCond_Always);
+            ImGui::EndTooltip();
         }
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar();
     }
 
     void Theme::handleKeybindMenu(std::string_view id) {
@@ -233,8 +253,8 @@ namespace eclipse::gui::imgui {
         style.ItemSpacing = ImVec2(tm->getHorizontalSpacing(), tm->getVerticalSpacing());
         style.ItemInnerSpacing = ImVec2(tm->getHorizontalInnerSpacing(), tm->getVerticalInnerSpacing());
         style.IndentSpacing = tm->getIndentSpacing();
-        style.ScrollbarSize = 15.0f;
-        style.ScrollbarRounding = 9.0f;
+        style.ScrollbarSize = 4.0f;
+        style.ScrollbarRounding = 2.0f;
         style.GrabMinSize = 5.0f;
         style.GrabRounding = 3.0f;
         style.WindowBorderSize = tm->getBorderSize();
@@ -263,14 +283,27 @@ namespace eclipse::gui::imgui {
         colors[ImGuiCol_FrameBg] = tm->getFrameBackground();
         colors[ImGuiCol_FrameBgHovered] = tm->getFrameBackground();
         colors[ImGuiCol_FrameBgActive] = tm->getFrameBackground();
+        colors[ImGuiCol_ScrollbarBg] = ImVec4(0.08f, 0.08f, 0.10f, 1.f);
+        colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.36f, 0.37f, 0.42f, 1.f);
+        colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.48f, 0.49f, 0.55f, 1.f);
+        colors[ImGuiCol_ScrollbarGrabActive] = ImVec4(0.58f, 0.59f, 0.66f, 1.f);
     }
 
     bool Theme::beginWindow(std::string const& title) const {
-        ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoScrollbar;
+        // Keep the compact dropdown panels wheel-scrollable without showing
+        // scrollbar gutters, except for Cosmetic and Level where the reference
+        // uses a thin scroll thumb to hint that more modules are available.
+        bool const showThinScrollbar = title == "tab.player" || title == "tab.level";
+        ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize;
+        if (showThinScrollbar) flags |= ImGuiWindowFlags_AlwaysVerticalScrollbar;
+        else flags |= ImGuiWindowFlags_NoScrollbar;
         auto tm = ThemeManager::get();
+        if (showThinScrollbar)
+            ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 4.f * tm->getGlobalScale());
         ImGui::PushStyleColor(ImGuiCol_Text, static_cast<ImVec4>(tm->getTitleForegroundColor()));
         ImGui::PushFont(ImGuiRenderer::get()->getFontManager().getFont().get());
         bool open = ImGui::Begin(i18n::get(title).data(), nullptr, flags);
+        if (showThinScrollbar) ImGui::PopStyleVar();
         ImGui::PopStyleColor();
 
         return open;
@@ -476,13 +509,81 @@ namespace eclipse::gui::imgui {
     void Theme::visitInputFloat(InputFloatComponent* inputFloat) const {
         auto value = inputFloat->getValue();
         auto title = i18n::get(inputFloat->getTitle());
+        bool const isScaleControl = inputFloat->getId() == "uiScale";
+        bool const isMultiplierControl = inputFloat->getId() == "global.speedhack" ||
+            inputFloat->getId() == "global.audiospeed";
+        static bool editingScale = false;
+        static float scaleEditValue = 1.f;
+        static bool focusScaleEditor = false;
+        bool const wasDraggingScale = isScaleControl && config::getTemp<bool>("interface.ui-scale.dragging", false);
 
-        ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.35f);
-        if (ImGui::DragFloat(fmt::format("##{}", title).c_str(), &value, acceleratedDragSpeed(0.01f),
-                inputFloat->getMin(), inputFloat->getMax(), inputFloat->getFormat().c_str(), ImGuiSliderFlags_AlwaysClamp)) {
+        // Give number drags a useful hit area in narrow dropdown columns. The
+        // old 35% width was too small to adjust precisely, especially at high DPI.
+        auto const scale = ThemeManager::get()->getGlobalScale();
+        auto const availableWidth = ImGui::GetContentRegionAvail().x;
+        ImGui::PushItemWidth(std::min(availableWidth * 0.52f, 112.f * scale));
+        auto const controlId = fmt::format("##{}", title);
+        bool changed = false;
+        if (isScaleControl && editingScale) {
+            if (focusScaleEditor) {
+                ImGui::SetKeyboardFocusHere();
+                focusScaleEditor = false;
+            }
+            changed = ImGui::InputFloat(controlId.c_str(), &scaleEditValue, 0.f, 0.f, "%.2f",
+                ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+            if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+                editingScale = false;
+                ImGui::ClearActiveID();
+            } else if (changed) {
+                value = scaleEditValue;
+                editingScale = false;
+                focusScaleEditor = false;
+            }
+        } else {
+            changed = ImGui::DragFloat(controlId.c_str(), &value, acceleratedDragSpeed(0.01f),
+                inputFloat->getMin(), inputFloat->getMax(), inputFloat->getFormat().c_str(), ImGuiSliderFlags_AlwaysClamp);
+            if (isScaleControl && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+                editingScale = true;
+                focusScaleEditor = true;
+                scaleEditValue = value;
+            }
+        }
+        if (changed) {
             value = std::clamp(value, inputFloat->getMin(), inputFloat->getMax());
             inputFloat->setValue(value);
             inputFloat->triggerCallback(value);
+            if (isScaleControl) config::setTemp("interface.ui-scale.pending-save", true);
+        }
+
+        bool const itemActive = ImGui::IsItemActive();
+        bool const drawCompactValue = (isScaleControl && !editingScale && !itemActive) ||
+            (isMultiplierControl && !itemActive);
+        if (isScaleControl) {
+            config::setTemp("interface.ui-scale.dragging", itemActive);
+            if ((wasDraggingScale || config::getTemp<bool>("interface.ui-scale.pending-save", false)) && !itemActive) {
+                ThemeManager::get()->saveTheme();
+                config::setTemp("interface.ui-scale.pending-save", false);
+            }
+        }
+        if (drawCompactValue) {
+            auto const min = ImGui::GetItemRectMin();
+            auto const max = ImGui::GetItemRectMax();
+            auto const rounding = ImGui::GetStyle().FrameRounding;
+            auto* draw = ImGui::GetWindowDrawList();
+            draw->AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_FrameBg), rounding);
+            draw->AddRect(min, max, ImGui::GetColorU32(ImGuiCol_Border), rounding);
+            std::string displayValue;
+            if (isScaleControl) {
+                displayValue = fmt::format("x{:.0f}", value);
+            } else {
+                displayValue = fmt::format("{:.2f}", value);
+                while (displayValue.size() > 1 && displayValue.back() == '0') displayValue.pop_back();
+                if (!displayValue.empty() && displayValue.back() == '.') displayValue.pop_back();
+            }
+            auto const textSize = ImGui::CalcTextSize(displayValue.c_str());
+            auto const textPos = ImVec2(min.x + ImGui::GetStyle().FramePadding.x,
+                min.y + (max.y - min.y - textSize.y) * 0.5f);
+            draw->AddText(textPos, ImGui::GetColorU32(ImGuiCol_Text), displayValue.c_str());
         }
 
         ImGui::SameLine();
@@ -818,146 +919,178 @@ namespace eclipse::gui::imgui {
 
     void Theme::visitLabelSettings(LabelSettingsComponent* labelSettings) const {
         auto* settings = labelSettings->getSettings();
+        auto const isSearched = labelSettings->getFlags() & ComponentFlags::SearchedFor;
 
-        if (this->checkboxWithSettings(settings->name, settings->visible, labelSettings->getFlags() & ComponentFlags::SearchedFor, [this, settings, labelSettings] {
-            auto& name = settings->name;
-            if (ImGui::InputText(i18n::get("labels.name").data(), &name)) {
-                settings->name = name;
-                labelSettings->triggerEditCallback();
-            }
+        if (this->checkboxWithSettings(settings->name, settings->visible, isSearched, [this, settings, labelSettings] {
+            auto* theme = ThemeManager::get();
+            auto const scale = theme->getGlobalScale();
+            auto const accent = static_cast<ImVec4>(theme->getTitleBackgroundColor());
+            auto const surface = static_cast<ImVec4>(theme->getFrameBackground());
+            auto const raisedSurface = static_cast<ImVec4>(theme->getBackgroundColor().lighten(0.08f));
+            auto const hoverAccent = static_cast<ImVec4>(theme->getTitleBackgroundColor().lighten(0.12f));
 
-            // auto& text = settings->text;
-            // if (ImGui::InputText(i18n::get("labels.text").data(), &text)) {
-            //     settings->text = text;
-            //     labelSettings->triggerEditCallback();
-            // }
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.f * scale);
+            ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 5.f * scale);
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(9.f * scale, 6.f * scale));
+            ImGui::PushStyleColor(ImGuiCol_FrameBg, surface);
+            ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, raisedSurface);
+            ImGui::PushStyleColor(ImGuiCol_FrameBgActive, raisedSurface);
+            ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(accent.x, accent.y, accent.z, 0.38f));
+            ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(hoverAccent.x, hoverAccent.y, hoverAccent.z, 0.62f));
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(accent.x, accent.y, accent.z, 0.50f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hoverAccent);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, accent);
 
-            ImGui::Text("%s", i18n::get("labels.text").data());
-            if (ImGui::InputTextMultiline("##code-editor", &settings->text, ImVec2(0, 0), ImGuiInputTextFlags_AllowTabInput)) {
-                labelSettings->triggerEditCallback();
-            }
-
-            if (ImGui::CollapsingHeader(i18n::get("labels.preview").data())) {
-                auto res = rift::format(settings->text, labels::VariableManager::get().getVariables());
-                if (res.isOk()) {
-                    ImGui::TextWrapped("%s", res.unwrap().c_str());
-                } else {
-                    ImGui::TextWrapped("%s", res.unwrapErr().prettyPrint().c_str());
-                }
-            }
-
+            ImGui::TextColored(accent, "%s", settings->name.c_str());
+            ImGui::SameLine();
+            ImGui::TextDisabled("REVERB LABEL EDITOR");
             ImGui::Separator();
 
-            int32_t currentFont = labels::getFontIndex(settings->font);
-            if (ImGui::Combo(i18n::get("labels.font").data(), &currentFont, labels::fontNames.data(), labels::fontNames.size())) {
-                settings->font = labels::fontFiles[currentFont];
-                labelSettings->triggerEditCallback();
-            }
+            if (ImGui::BeginTabBar("##reverb-label-settings", ImGuiTabBarFlags_FittingPolicyScroll)) {
+                if (ImGui::BeginTabItem("Content")) {
+                    auto& name = settings->name;
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::InputText(i18n::get("labels.name").data(), &name)) {
+                        settings->name = name;
+                        labelSettings->triggerEditCallback();
+                    }
 
-            auto labelScale = settings->scale;
-            if (ImGui::DragFloat(i18n::get("labels.scale").data(), &labelScale, acceleratedDragSpeed(0.01f), 0.f, 10.f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
-                settings->scale = std::clamp(labelScale, 0.0f, 10.0f);
-                labelSettings->triggerEditCallback();
-            }
+                    ImGui::Text("%s", i18n::get("labels.text").data());
+                    if (ImGui::InputTextMultiline("##label-template", &settings->text,
+                            ImVec2(-FLT_MIN, 104.f * scale), ImGuiInputTextFlags_AllowTabInput)) {
+                        labelSettings->triggerEditCallback();
+                    }
 
-            auto& color = settings->color;
-            if (ImGui::ColorEdit3(i18n::get("labels.color").data(), color.data(), ImGuiColorEditFlags_NoInputs)) {
-                settings->color = color;
-                labelSettings->triggerEditCallback();
-            }
-
-            auto opacity = settings->color.a;
-            if (ImGui::DragFloat(i18n::get("labels.opacity").data(), &opacity, acceleratedDragSpeed(0.01f), 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp)) {
-                settings->color.a = opacity;
-                labelSettings->triggerEditCallback();
-            }
-
-            auto alignment = settings->alignment;
-            if (ImGui::Combo(i18n::get("labels.alignment").data(), reinterpret_cast<int*>(&alignment), labels::alignmentNames.data(), labels::alignmentNames.size())) {
-                settings->alignment = alignment;
-                labelSettings->triggerEditCallback();
-            }
-
-            auto fontAlignment = settings->fontAlignment;
-            if (ImGui::Combo(i18n::get("labels.font-alignment").data(), reinterpret_cast<int*>(&fontAlignment), labels::fontAlignmentNames.data(), labels::fontAlignmentNames.size())) {
-                settings->fontAlignment = fontAlignment;
-                labelSettings->triggerEditCallback();
-            }
-
-            auto absolute = settings->absolutePosition;
-            if (this->checkbox(i18n::get("labels.absolute").data(), absolute, false)) {
-                settings->absolutePosition = absolute;
-                labelSettings->triggerEditCallback();
-            }
-
-            if (absolute) {
-                auto offset = settings->offset;
-                if (ImGui::DragFloat2(i18n::get("labels.offset").data(), reinterpret_cast<float*>(&offset), acceleratedDragSpeed(0.01f), -10000.f, 10000.f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
-                    settings->offset = offset;
-                    labelSettings->triggerEditCallback();
+                    ImGui::Spacing();
+                    ImGui::TextDisabled("%s", i18n::get("labels.preview").data());
+                    ImGui::PushStyleColor(ImGuiCol_ChildBg, surface);
+                    if (ImGui::BeginChild("##label-preview", ImVec2(0.f, 52.f * scale), ImGuiChildFlags_Borders)) {
+                        auto preview = rift::format(settings->text, labels::VariableManager::get().getVariables());
+                        if (preview.isOk()) ImGui::TextWrapped("%s", preview.unwrap().c_str());
+                        else ImGui::TextWrapped("%s", preview.unwrapErr().prettyPrint().c_str());
+                    }
+                    ImGui::EndChild();
+                    ImGui::PopStyleColor();
+                    ImGui::EndTabItem();
                 }
-            }
 
-            auto& events = settings->events;
-            if (ImGui::CollapsingHeader(i18n::get("labels.events").data())) {
-                std::vector<int> toDeleteIndices;
-
-                for (auto& event : events) {
-                    ImGui::PushID(&event);
-                    {
-                        bool changed = false;
-
-                        changed |= this->checkbox(i18n::get_("labels.events.enabled"), event.enabled, false);
-                        changed |= ImGui::Combo(i18n::get("labels.events.type").data(), reinterpret_cast<int*>(&event.type), labels::eventNames.data(), labels::eventNames.size());
-
-                        if (event.type == labels::LabelEvent::Type::Custom) {
-                            changed |= ImGui::InputText(i18n::get("labels.events.condition").data(), &event.condition);
+                if (ImGui::BeginTabItem("Style")) {
+                    int32_t fontIndex = labels::getFontIndex(settings->font);
+                    if (ImGui::Combo(i18n::get("labels.font").data(), &fontIndex,
+                            labels::fontNames.data(), static_cast<int>(labels::fontNames.size()))) {
+                        if (fontIndex >= 0 && fontIndex < static_cast<int>(labels::fontFiles.size())) {
+                            settings->font = labels::fontFiles[fontIndex];
+                            labelSettings->triggerEditCallback();
                         }
+                    }
 
-                        {
-                            int currentVisibleState = event.visible.has_value() ? (event.visible.value() ? 1 : 2) : 0;
-                            changed |= ImGui::Combo(i18n::get("labels.events.visible").data(), &currentVisibleState, labels::visibleNames.data(), labels::visibleNames.size());
-                            if (currentVisibleState == 0) event.visible.reset();
-                            else event.visible = currentVisibleState == 1;
+                    auto labelScale = settings->scale;
+                    if (ImGui::DragFloat(i18n::get("labels.scale").data(), &labelScale,
+                            acceleratedDragSpeed(0.01f), 0.f, 10.f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
+                        settings->scale = std::clamp(labelScale, 0.f, 10.f);
+                        labelSettings->triggerEditCallback();
+                    }
+
+                    ImGui::SetNextItemWidth(90.f * scale);
+                    if (ImGui::ColorEdit3(i18n::get("labels.color").data(), settings->color.data(), ImGuiColorEditFlags_NoInputs)) {
+                        labelSettings->triggerEditCallback();
+                    }
+
+                    auto opacity = settings->color.a;
+                    if (ImGui::DragFloat(i18n::get("labels.opacity").data(), &opacity,
+                            acceleratedDragSpeed(0.01f), 0.f, 1.f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp)) {
+                        settings->color.a = opacity;
+                        labelSettings->triggerEditCallback();
+                    }
+
+                    int fontAlignment = static_cast<int>(settings->fontAlignment);
+                    if (ImGui::Combo(i18n::get("labels.font-alignment").data(), &fontAlignment,
+                            labels::fontAlignmentNames.data(), static_cast<int>(labels::fontAlignmentNames.size()))) {
+                        settings->fontAlignment = static_cast<BMFontAlignment>(fontAlignment);
+                        labelSettings->triggerEditCallback();
+                    }
+                    ImGui::EndTabItem();
+                }
+
+                if (ImGui::BeginTabItem("Position")) {
+                    int alignment = static_cast<int>(settings->alignment);
+                    if (ImGui::Combo(i18n::get("labels.alignment").data(), &alignment,
+                            labels::alignmentNames.data(), static_cast<int>(labels::alignmentNames.size()))) {
+                        settings->alignment = static_cast<labels::LabelsContainer::Alignment>(alignment);
+                        labelSettings->triggerEditCallback();
+                    }
+
+                    bool absolute = settings->absolutePosition;
+                    if (this->checkbox(i18n::get("labels.absolute").data(), absolute, false)) {
+                        settings->absolutePosition = absolute;
+                        labelSettings->triggerEditCallback();
+                    }
+
+                    if (absolute) {
+                        auto offset = settings->offset;
+                        if (ImGui::DragFloat2(i18n::get("labels.offset").data(), &offset.x,
+                                acceleratedDragSpeed(0.01f), -10000.f, 10000.f, "%.1f", ImGuiSliderFlags_AlwaysClamp)) {
+                            settings->offset = offset;
+                            labelSettings->triggerEditCallback();
                         }
+                    }
+                    ImGui::EndTabItem();
+                }
 
-                        {
+                if (ImGui::BeginTabItem("Events")) {
+                    auto& events = settings->events;
+                    std::vector<size_t> deleteIndices;
+                    for (size_t index = 0; index < events.size(); ++index) {
+                        auto& event = events[index];
+                        ImGui::PushID(static_cast<int>(index));
+                        ImGui::PushStyleColor(ImGuiCol_ChildBg, surface);
+                        if (ImGui::BeginChild("##label-event", ImVec2(0.f, 0.f), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY)) {
+                            bool changed = false;
+                            changed |= this->checkbox(i18n::get_("labels.events.enabled"), event.enabled, false);
+                            changed |= ImGui::Combo(i18n::get("labels.events.type").data(),
+                                reinterpret_cast<int*>(&event.type), labels::eventNames.data(),
+                                static_cast<int>(labels::eventNames.size()));
+
+                            if (event.type == labels::LabelEvent::Type::Custom)
+                                changed |= ImGui::InputText(i18n::get("labels.events.condition").data(), &event.condition);
+
+                            int visibleState = event.visible.has_value() ? (event.visible.value() ? 1 : 2) : 0;
+                            if (ImGui::Combo(i18n::get("labels.events.visible").data(), &visibleState,
+                                    labels::visibleNames.data(), static_cast<int>(labels::visibleNames.size()))) {
+                                if (visibleState == 0) event.visible.reset();
+                                else event.visible = visibleState == 1;
+                                changed = true;
+                            }
+
                             bool hasScale = event.scale.has_value();
                             if (this->checkbox(i18n::get_("labels.events.scale"), hasScale, false)) {
-                                if (hasScale) event.scale = 1.0f;
+                                if (hasScale) event.scale = 1.f;
                                 else event.scale.reset();
                                 changed = true;
                             }
-                            if (hasScale) {
-                                changed |= ImGui::DragFloat(i18n::get("labels.scale").data(), &event.scale.value(), acceleratedDragSpeed(0.01f), 0.f, 10.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-                            }
-                        }
+                            if (hasScale && ImGui::DragFloat(i18n::get("labels.scale").data(), &event.scale.value(),
+                                    acceleratedDragSpeed(0.01f), 0.f, 10.f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
+                                changed = true;
 
-                        {
                             bool hasColor = event.color.has_value();
                             if (this->checkbox(i18n::get_("labels.events.color"), hasColor, false)) {
-                                if (hasColor) event.color = {1.f, 1.f, 1.f};
+                                if (hasColor) event.color = Color{1.f, 1.f, 1.f};
                                 else event.color.reset();
                                 changed = true;
                             }
-                            if (hasColor) {
-                                changed |= ImGui::ColorEdit3(i18n::get("labels.color").data(), event.color->data(), ImGuiColorEditFlags_NoInputs);
-                            }
-                        }
+                            if (hasColor && ImGui::ColorEdit3(i18n::get("labels.color").data(), event.color->data(), ImGuiColorEditFlags_NoInputs))
+                                changed = true;
 
-                        {
                             bool hasOpacity = event.opacity.has_value();
                             if (this->checkbox(i18n::get_("labels.events.opacity"), hasOpacity, false)) {
-                                if (hasOpacity) event.opacity = 1.0f;
+                                if (hasOpacity) event.opacity = 1.f;
                                 else event.opacity.reset();
                                 changed = true;
                             }
-                            if (hasOpacity) {
-                                changed |= ImGui::DragFloat(i18n::get("labels.opacity").data(), &event.opacity.value(), acceleratedDragSpeed(0.01f), 0.f, 1.f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-                            }
-                        }
+                            if (hasOpacity && ImGui::DragFloat(i18n::get("labels.opacity").data(), &event.opacity.value(),
+                                    acceleratedDragSpeed(0.01f), 0.f, 1.f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp))
+                                changed = true;
 
-                        {
                             bool hasFont = event.font.has_value();
                             if (this->checkbox(i18n::get_("labels.events.font"), hasFont, false)) {
                                 if (hasFont) event.font = "bigFont.fnt";
@@ -965,61 +1098,57 @@ namespace eclipse::gui::imgui {
                                 changed = true;
                             }
                             if (hasFont) {
-                                int currentFont2 = labels::getFontIndex(event.font.value());
-                                if (ImGui::Combo(i18n::get("labels.font").data(), &currentFont2, labels::fontNames.data(), labels::fontNames.size())) {
-                                    event.font = labels::fontFiles[currentFont2];
+                                int eventFont = labels::getFontIndex(event.font.value());
+                                if (ImGui::Combo(i18n::get("labels.font").data(), &eventFont,
+                                        labels::fontNames.data(), static_cast<int>(labels::fontNames.size())) &&
+                                    eventFont >= 0 && eventFont < static_cast<int>(labels::fontFiles.size())) {
+                                    event.font = labels::fontFiles[eventFont];
                                     changed = true;
                                 }
                             }
-                        }
 
-                        changed |= ImGui::DragFloat(i18n::get("labels.events.delay").data(), &event.delay, acceleratedDragSpeed(0.01f), 0.f, 3600.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-                        changed |= ImGui::DragFloat(i18n::get("labels.events.duration").data(), &event.duration, acceleratedDragSpeed(0.01f), 0.f, 3600.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-                        changed |= ImGui::DragFloat(i18n::get("labels.events.easing").data(), &event.easing, acceleratedDragSpeed(0.01f), 0.f, 3600.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-
-                        if (this->button(i18n::get_("labels.events.delete"), false)) {
-                            toDeleteIndices.push_back(&event - &events[0]);
+                            changed |= ImGui::DragFloat(i18n::get("labels.events.delay").data(), &event.delay,
+                                acceleratedDragSpeed(0.01f), 0.f, 3600.f, "%.2fs", ImGuiSliderFlags_AlwaysClamp);
+                            changed |= ImGui::DragFloat(i18n::get("labels.events.duration").data(), &event.duration,
+                                acceleratedDragSpeed(0.01f), 0.f, 3600.f, "%.2fs", ImGuiSliderFlags_AlwaysClamp);
+                            changed |= ImGui::DragFloat(i18n::get("labels.events.easing").data(), &event.easing,
+                                acceleratedDragSpeed(0.01f), 0.f, 1.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                            if (this->button(i18n::get_("labels.events.delete"), false)) deleteIndices.push_back(index);
+                            if (changed) labelSettings->triggerEditCallback();
                         }
-
-                        if (changed) {
-                            labelSettings->triggerEditCallback();
-                        }
+                        ImGui::EndChild();
+                        ImGui::PopStyleColor();
+                        ImGui::PopID();
+                        ImGui::Spacing();
                     }
-                    ImGui::Separator();
-                    ImGui::PopID();
-                }
 
-                for (auto& index : toDeleteIndices) {
-                    events.erase(events.begin() + index);
+                    for (auto it = deleteIndices.rbegin(); it != deleteIndices.rend(); ++it) {
+                        if (*it < events.size()) events.erase(events.begin() + static_cast<std::ptrdiff_t>(*it));
+                    }
+                    if (!deleteIndices.empty()) labelSettings->triggerEditCallback();
+                    if (this->button(i18n::get_("labels.events.add"), false)) {
+                        events.emplace_back();
+                        labelSettings->triggerEditCallback();
+                    }
+                    ImGui::EndTabItem();
                 }
-
-                if (toDeleteIndices.size() > 0) {
-                    labelSettings->triggerEditCallback();
-                }
-
-                if (this->button(i18n::get_("labels.events.add"), false)) {
-                    events.emplace_back();
-                    labelSettings->triggerEditCallback();
-                }
-
-                ImGui::Separator();
+                ImGui::EndTabBar();
             }
 
+            ImGui::Separator();
+            if (this->button(i18n::get_("labels.move-up"), false)) labelSettings->triggerMoveCallback(true);
+            ImGui::SameLine();
+            if (this->button(i18n::get_("labels.move-down"), false)) labelSettings->triggerMoveCallback(false);
+            ImGui::SameLine();
+            if (this->button(i18n::get_("labels.export"), false)) labelSettings->triggerExportCallback();
+            ImGui::SameLine();
             if (this->button(i18n::get_("labels.delete"), false)) {
                 labelSettings->triggerDeleteCallback();
                 ImGui::CloseCurrentPopup();
             }
 
-            if (this->button(i18n::get_("labels.move-up"), false)) {
-                labelSettings->triggerMoveCallback(true);
-            }
-            if (this->button(i18n::get_("labels.move-down"), false)) {
-                labelSettings->triggerMoveCallback(false);
-            }
-            if (this->button(i18n::get_("labels.export"), false)) {
-                labelSettings->triggerExportCallback();
-            }
-
+            ImGui::PopStyleColor(8);
+            ImGui::PopStyleVar(3);
         }, [labelSettings, settings] {
             if (labelSettings->hasKeybind())
                 handleKeybindMenu(fmt::format("label.{}", settings->id));

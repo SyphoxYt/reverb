@@ -1,9 +1,10 @@
+#include <modules/gui/namespace.hpp>
 #include "blur.hpp"
 
 #include <modules/config/config.hpp>
 #include <modules/gui/theming/manager.hpp>
 
-// COMPLETELY stolen from cgytrus/SimplePatchLoader (with permission)
+// Recreate the capture targets after context or display changes.
 
 #ifdef GEODE_IS_DESKTOP
 
@@ -12,13 +13,14 @@
 #include <Geode/modify/CCEGLView.hpp>
 
 #include <imgui-cocos.hpp>
+#include <cmath>
 #include <memory>
 #include <numbers>
 #include <utils.hpp>
 #include <modules/utils/VMTHooker.hpp>
 #include <modules/gui/cocos/cocos.hpp>
 
-namespace eclipse::gui::blur {
+namespace reverb::ui::blur {
 
     RenderTexture ppRt0;
     RenderTexture ppRt1;
@@ -28,6 +30,8 @@ namespace eclipse::gui::blur {
     GLint ppShaderFast = 0;
     GLint ppShaderFirst = 0;
     GLint ppShaderRadius = 0;
+    GLsizei ppWidth = 0;
+    GLsizei ppHeight = 0;
 
     float blurTimer = 0.f;
     float blurProgress = 0.f;
@@ -171,7 +175,7 @@ namespace eclipse::gui::blur {
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo);
 
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-            geode::log::error("pp fbo not complete, uh oh! i guess i will have to cut off ur pp now");
+            geode::log::error("Blur framebuffer is incomplete; disabling the blur render target.");
 
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawFbo);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, readFbo);
@@ -198,8 +202,26 @@ namespace eclipse::gui::blur {
     void setupPostProcess() {
         if (utils::shouldUseLegacyDraw()) return;
 
-        auto size = utils::get<cocos2d::CCEGLView>()->getFrameSize() * geode::utils::getDisplayFactor();
+        auto* view = cocos2d::CCDirector::get()->getOpenGLView();
+        if (!view) {
+            geode::log::warn("Blur setup deferred: no OpenGL view is available yet");
+            return;
+        }
+        auto const frameSize = view->getFrameSize();
+        auto const displayFactor = geode::utils::getDisplayFactor();
+        // A half-resolution target keeps the separable blur inexpensive while
+        // still covering the full scene. The final pass is upsampled to the
+        // saved game viewport, so this does not crop or move the image.
+        auto const width = std::max<GLsizei>(1, static_cast<GLsizei>(std::lround(frameSize.width * displayFactor * 0.5f)));
+        auto const height = std::max<GLsizei>(1, static_cast<GLsizei>(std::lround(frameSize.height * displayFactor * 0.5f)));
+        if (width <= 0 || height <= 0) {
+            geode::log::warn("Blur setup deferred: invalid render target size {}x{}", width, height);
+            return;
+        }
 
+        auto size = cocos2d::CCSize{static_cast<float>(width), static_cast<float>(height)};
+        ppWidth = width;
+        ppHeight = height;
         ppRt0.setup((GLsizei)size.width, (GLsizei)size.height);
         ppRt1.setup((GLsizei)size.width, (GLsizei)size.height);
 
@@ -262,6 +284,8 @@ namespace eclipse::gui::blur {
         ppShaderFast = 0;
         ppShaderFirst = 0;
         ppShaderRadius = 0;
+        ppWidth = 0;
+        ppHeight = 0;
     }
 
     // hook time yippee
@@ -279,10 +303,67 @@ namespace eclipse::gui::blur {
 
         GLint drawFbo = 0;
         GLint readFbo = 0;
+        GLint viewport[4] = {};
+        GLint previousProgram = 0;
+        GLint previousVao = 0;
+        GLint previousArrayBuffer = 0;
+        GLint previousActiveTexture = 0;
+        GLint previousTexture = 0;
+        GLboolean previousColorMask[4] = {};
+        GLint previousBlendSrcRgb = 0, previousBlendDstRgb = 0;
+        GLint previousBlendSrcAlpha = 0, previousBlendDstAlpha = 0;
+        GLint previousBlendEquationRgb = 0, previousBlendEquationAlpha = 0;
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
         glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFbo);
+        glGetIntegerv(GL_VIEWPORT, viewport);
+        glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
+        glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previousArrayBuffer);
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &previousActiveTexture);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
+        glGetBooleanv(GL_COLOR_WRITEMASK, previousColorMask);
+        glGetIntegerv(GL_BLEND_SRC_RGB, &previousBlendSrcRgb);
+        glGetIntegerv(GL_BLEND_DST_RGB, &previousBlendDstRgb);
+        glGetIntegerv(GL_BLEND_SRC_ALPHA, &previousBlendSrcAlpha);
+        glGetIntegerv(GL_BLEND_DST_ALPHA, &previousBlendDstAlpha);
+        glGetIntegerv(GL_BLEND_EQUATION_RGB, &previousBlendEquationRgb);
+        glGetIntegerv(GL_BLEND_EQUATION_ALPHA, &previousBlendEquationAlpha);
+        bool const blendWasEnabled = glIsEnabled(GL_BLEND);
+        bool const depthWasEnabled = glIsEnabled(GL_DEPTH_TEST);
+        bool const stencilWasEnabled = glIsEnabled(GL_STENCIL_TEST);
+        bool const scissorWasEnabled = glIsEnabled(GL_SCISSOR_TEST);
+
+        auto restoreState = [&] {
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(drawFbo));
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(readFbo));
+            glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+            glColorMask(previousColorMask[0], previousColorMask[1], previousColorMask[2], previousColorMask[3]);
+            glBlendFuncSeparate(previousBlendSrcRgb, previousBlendDstRgb,
+                                previousBlendSrcAlpha, previousBlendDstAlpha);
+            glBlendEquationSeparate(previousBlendEquationRgb, previousBlendEquationAlpha);
+            (blendWasEnabled ? glEnable : glDisable)(GL_BLEND);
+            (depthWasEnabled ? glEnable : glDisable)(GL_DEPTH_TEST);
+            (stencilWasEnabled ? glEnable : glDisable)(GL_STENCIL_TEST);
+            (scissorWasEnabled ? glEnable : glDisable)(GL_SCISSOR_TEST);
+            glBindVertexArray(static_cast<GLuint>(previousVao));
+            glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(previousArrayBuffer));
+            glActiveTexture(static_cast<GLenum>(previousActiveTexture));
+            glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture));
+            cocos2d::ccGLUseProgram(static_cast<GLuint>(previousProgram));
+        };
+
+        // The scene may have left scissor, depth testing, or an unusual viewport
+        // active. Those states can clip the capture or make the full-screen quad
+        // disappear, so render both filter passes with a known GL state and put
+        // the game's state back exactly as it was afterward.
+        glDisable(GL_BLEND);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_STENCIL_TEST);
+        glDisable(GL_SCISSOR_TEST);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
         glBindFramebuffer(GL_FRAMEBUFFER, ppRt0.fbo);
+        glViewport(0, 0, ppWidth, ppHeight);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
         original(self);
@@ -293,31 +374,54 @@ namespace eclipse::gui::blur {
         glUniform1f(ppShaderRadius, blur);
 
         glBindFramebuffer(GL_FRAMEBUFFER, ppRt1.fbo);
+        glViewport(0, 0, ppWidth, ppHeight);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
         glUniform1i(ppShaderFirst, GL_TRUE);
         glBindTexture(GL_TEXTURE_2D, ppRt0.tex);
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawFbo);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, readFbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(drawFbo));
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(readFbo));
+        glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
 
         glUniform1i(ppShaderFirst, GL_FALSE);
         glBindTexture(GL_TEXTURE_2D, ppRt1.tex);
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
-        glBindVertexArray(0);
+        restoreState();
     }
 
     class $modify(BlurCCEGLVPHook, cocos2d::CCEGLViewProtocol) {
         void setFrameSize(float width, float height) override {
             CCEGLViewProtocol::setFrameSize(width, height);
 
-            if (!cocos2d::CCDirector::get()->getOpenGLView())
+            auto* view = cocos2d::CCDirector::get()->getOpenGLView();
+            if (!view || ppRt0.fbo == 0 || ppRt1.fbo == 0)
                 return;
 
-            ppRt0.resize((GLsizei)width, (GLsizei)height);
-            ppRt1.resize((GLsizei)width, (GLsizei)height);
+            // The post-process targets are allocated in drawable pixels, not
+            // logical window coordinates. Keep resize and initial allocation
+            // on the same scale or the blur samples a cropped framebuffer.
+            auto const frame = view->getFrameSize();
+            auto const factor = geode::utils::getDisplayFactor();
+            auto const pixelWidth = std::max<GLsizei>(1, static_cast<GLsizei>(std::lround(frame.width * factor * 0.5f)));
+            auto const pixelHeight = std::max<GLsizei>(1, static_cast<GLsizei>(std::lround(frame.height * factor * 0.5f)));
+            if (pixelWidth <= 0 || pixelHeight <= 0)
+                return;
+
+            ppRt0.resize(pixelWidth, pixelHeight);
+            ppRt1.resize(pixelWidth, pixelHeight);
+            ppWidth = pixelWidth;
+            ppHeight = pixelHeight;
+            if (ppShader.program != 0) {
+                GLint previousProgram = 0;
+                glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+                cocos2d::ccGLUseProgram(ppShader.program);
+                glUniform2f(glGetUniformLocation(ppShader.program, "screenSize"),
+                            static_cast<float>(pixelWidth), static_cast<float>(pixelHeight));
+                cocos2d::ccGLUseProgram(static_cast<GLuint>(previousProgram));
+            }
         }
     };
 
@@ -381,7 +485,7 @@ namespace eclipse::gui::blur {
 
 #else
 
-namespace eclipse::gui::blur {
+namespace reverb::ui::blur {
 
     void init() {}
 

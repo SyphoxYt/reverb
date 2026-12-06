@@ -1,9 +1,10 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional>
 #include "base-component.hpp"
 #include "../gui.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Input float component to input a value from a range. Can be toggled .
     class FloatToggleComponent : public Component {
     public:

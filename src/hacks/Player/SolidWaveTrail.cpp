@@ -6,7 +6,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class $modify(SolidWaveTrailPOHook, PlayerObject) {
         ALL_DELEGATES_AND_SAFE_PRIO("player.solidwavetrail")
 
@@ -40,7 +40,7 @@ namespace eclipse::hacks::Player {
 
     class $hack(SolidWaveTrail) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("player.solidwavetrail")->setDescription()->handleKeybinds();
             config::addDelegate("player.solidwavetrail", []() {
                 auto enabled = config::get<"player.solidwavetrail", bool>(false);

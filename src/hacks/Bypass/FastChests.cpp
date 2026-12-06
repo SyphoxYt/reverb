@@ -5,10 +5,10 @@
 
 #include <Geode/modify/RewardUnlockLayer.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(FastChests) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
             tab->addToggle("bypass.fastchests")->handleKeybinds()->setDescription();
         }
 

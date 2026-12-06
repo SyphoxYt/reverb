@@ -6,10 +6,10 @@
 #include <Geode/modify/CreatorLayer.hpp>
 #include <Geode/modify/GameStatsManager.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(TreasureRoom) {
         void init() override {
-            gui::MenuTab::find("tab.bypass")
+            reverb::ui::MenuTab::find("tab.bypass")
                 ->addToggle("bypass.treasureroom")
                 ->handleKeybinds()
                 ->setDescription();

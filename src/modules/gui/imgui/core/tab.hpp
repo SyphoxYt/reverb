@@ -1,11 +1,12 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 
 #include <functional.hpp>
 #include <string>
 #include <functional>
 #include <imgui.h>
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
 
     /// @brief A Tab that can contain components, has its own title and position.
     /// Supports drag and drop, can be minimized, supports animations.

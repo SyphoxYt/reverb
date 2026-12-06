@@ -20,7 +20,7 @@
 
 #include <limits>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     namespace {
         // Updated once from the active game-layer tick so sprite color hooks
         // avoid querying Geode's scene registry and config store repeatedly.
@@ -132,7 +132,7 @@ namespace eclipse::hacks::Level {
             config::setIfEmpty("level.shadowmode", oldValue);
             config::set("level.layoutmode.shadowmode", false);
 
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.level")
                 ->addToggle("level.shadowmode")
                 ->setDescription()
                 ->handleKeybinds();
@@ -231,7 +231,7 @@ namespace eclipse::hacks::Level {
         };
 
         static bool belongsToGameObject(cocos2d::CCNode* node) {
-            return eclipse::hacks::Level::belongsToGameObject(node);
+            return reverb::hacks::Level::belongsToGameObject(node);
         }
 
         static void applyToNode(cocos2d::CCNode* node, bool enabled) {

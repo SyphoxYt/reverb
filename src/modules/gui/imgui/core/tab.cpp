@@ -1,7 +1,8 @@
+#include <modules/gui/namespace.hpp>
 #include "tab.hpp"
 #include <modules/config/config.hpp>
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
 
     Tab::Tab(std::string title, Function<void()>&& onDraw) {
         m_title = std::move(title);

@@ -1,6 +1,7 @@
+#include <modules/gui/namespace.hpp>
 #include "color-picker.hpp"
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     bool ColorPicker::init(Color const& original, bool useAlpha, Function<void(Color)> callback) {
         m_useAlpha = useAlpha;
         m_callback = std::move(callback);
@@ -15,7 +16,7 @@ namespace eclipse::gui::cocos {
     }
 
     void ColorPicker::updateColor(cocos2d::ccColor4B const& color) {
-        m_color = gui::Color(color);
+        m_color = reverb::ui::Color(color);
         m_colorSprite->setColor(m_color.toCCColor3B());
         m_callback(m_color);
     }

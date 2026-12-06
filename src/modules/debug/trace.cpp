@@ -2,7 +2,7 @@
 
 #include <Geode/loader/Log.hpp>
 
-namespace eclipse::debug {
+namespace reverb::debug {
     Trace::Trace(std::string_view name) {
         m_name = name;
         geode::log::debug(">>> {}", m_name);

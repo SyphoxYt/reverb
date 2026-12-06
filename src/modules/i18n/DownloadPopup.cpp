@@ -3,7 +3,7 @@
 #include <modules/gui/cocos/nodes/FallbackBMFont.hpp>
 #include "translations.hpp"
 
-namespace eclipse::i18n {
+namespace reverb::i18n {
     bool DownloadPopup::init(std::string charset) {
         if (!Popup::init(240.f, 120.f)) {
             return false;
@@ -14,11 +14,11 @@ namespace eclipse::i18n {
 
         m_charset = std::move(charset);
 
-        auto label = gui::cocos::TranslatedLabel::create("interface.font-download");
+        auto label = reverb::ui::cocos::TranslatedLabel::create("interface.font-download");
         label->setID("title"_spr);
         m_mainLayer->addChildAtPosition(label, geode::Anchor::Top, {0, -20});
 
-        m_progressLabel = gui::cocos::TranslatedLabel::createRaw("0% (0/6)");
+        m_progressLabel = reverb::ui::cocos::TranslatedLabel::createRaw("0% (0/6)");
         m_progressLabel->setID("progress-label"_spr);
         m_mainLayer->addChildAtPosition(m_progressLabel, geode::Anchor::Center);
 

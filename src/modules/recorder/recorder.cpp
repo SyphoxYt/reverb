@@ -11,7 +11,7 @@
 #include <modules/utils/SingletonCache.hpp>
 #include <utils.hpp>
 
-namespace eclipse::recorder {
+namespace reverb::recorder {
     namespace ffmpeg = ffmpeg::events;
 
     class ProjectionDelegate : public cocos2d::CCDirectorDelegate {
@@ -77,7 +77,7 @@ namespace eclipse::recorder {
     }
 
     void Recorder::recordThread() {
-        geode::utils::thread::setName("Eclipse Recorder Thread");
+        geode::utils::thread::setName("Reverb Recorder Thread");
         geode::log::debug("Recorder thread started.");
 
         ffmpeg::Recorder ffmpegRecorder;

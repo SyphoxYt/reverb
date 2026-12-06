@@ -5,7 +5,7 @@
 #include <modules/utils/SingletonCache.hpp>
 #include "Label.hpp"
 
-namespace eclipse::hacks::Labels {
+namespace reverb::hacks::Labels {
 
     bool LabelsContainer::init(Alignment alignment) {
         if (!cocos2d::CCNode::init()) return false;

@@ -1,6 +1,6 @@
 #pragma once
 
-namespace eclipse::life {
+namespace reverb::life {
     bool isOverlayVisible();
     bool isTextInputFocused();
     void renderOverlayFrame();

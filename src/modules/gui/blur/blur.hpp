@@ -1,8 +1,9 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 
 #include <modules/gui/gui.hpp>
 
-namespace eclipse::gui::blur {
+namespace reverb::ui::blur {
     struct Shader {
         GLuint vertex = 0;
         GLuint fragment = 0;

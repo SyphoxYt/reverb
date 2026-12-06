@@ -1,4 +1,5 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <memory>
 #include <string>
 #include <vector>
@@ -6,7 +7,7 @@
 #include <functional.hpp>
 #include <Geode/platform/platform.hpp>
 
-namespace eclipse::gui {
+namespace reverb::ui {
     class Component;
     class LabelComponent;
     class ToggleComponent;
@@ -25,7 +26,7 @@ namespace eclipse::gui {
     class LabelSettingsComponent;
 }
 
-namespace eclipse::gui::imgui {
+namespace reverb::ui::imgui {
 
     /// Begin a module-settings popup and keep it attached to its owning tab
     /// window while the tabbed menu plays its close animation.
@@ -42,7 +43,10 @@ namespace eclipse::gui::imgui {
         MegaOverlay, /// GDMegaOverlay style
         Gruvbox,     /// Gruvbox style from OpenHack
         OpenHack,    /// Classic OpenHack style
+        Reverb,      /// Native Reverb control surfaces
     };
+
+    extern std::vector<ComponentTheme> THEME_VALUES;
 
     class Theme {
     public:

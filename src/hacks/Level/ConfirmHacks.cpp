@@ -5,10 +5,10 @@
 
 #include <Geode/modify/PauseLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(ConfirmRestart) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             config::setIfEmpty("level.confirmrestart", false);
 
@@ -21,7 +21,7 @@ namespace eclipse::hacks::Level {
 
     class $hack(ConfirmFullReset) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             config::setIfEmpty("level.confirmfullreset", false);
 
@@ -34,7 +34,7 @@ namespace eclipse::hacks::Level {
 
     class $hack(ConfirmPractice) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             config::setIfEmpty("level.confirmpractice", false);
             config::setIfEmpty("level.confirmpractice.confirmexitpractice", true);
@@ -52,7 +52,7 @@ namespace eclipse::hacks::Level {
     class $hack(ConfirmExit) {
         void init() override {
             config::setIfEmpty("level.confirmexit", false);
-            gui::MenuTab::find("tab.level")->addToggle("level.confirmexit")
+            reverb::ui::MenuTab::find("tab.level")->addToggle("level.confirmexit")
                 ->handleKeybinds()->setDescription();
         }
         [[nodiscard]] const char* getId() const override { return "Confirm Exit"; }

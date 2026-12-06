@@ -6,10 +6,10 @@
 
 #include <Geode/modify/MenuGameLayer.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(MenuGameplay) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
             tab->addToggle("bypass.menugameplay")->handleKeybinds()->setDescription();
         }
 

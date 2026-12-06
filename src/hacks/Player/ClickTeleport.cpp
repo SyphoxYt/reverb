@@ -9,7 +9,7 @@
 
 #ifndef GEODE_IS_MOBILE
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     constexpr double degToRad(double degrees) {
         return degrees * std::numbers::pi / 180;
     }
@@ -53,7 +53,7 @@ namespace eclipse::hacks::Player {
         void init() override {
             config::setIfEmpty<keybinds::KeybindProps>("player.clicktp.key", keybinds::Keys::MouseRight);
 
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             tab->addToggle("player.clicktp")->setDescription()->handleKeybinds()
                 ->addOptions([](auto options) {
                     options->addKeybind("player.clicktp.key", "player.clicktp.key")

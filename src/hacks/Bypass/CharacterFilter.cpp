@@ -7,10 +7,10 @@
 
 #include <Geode/modify/CCTextInputNode.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(CharFilter) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.bypass");
             tab->addToggle("bypass.charfilter")->handleKeybinds()->setDescription();
         }
 

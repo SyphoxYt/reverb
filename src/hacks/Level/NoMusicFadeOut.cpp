@@ -5,10 +5,10 @@
 
 #include <Geode/modify/FMODAudioEngine.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(NoMusicFadeOut) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
             tab->addToggle("level.nomusicfadeout")->handleKeybinds()->setDescription();
         }
 

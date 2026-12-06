@@ -1,4 +1,4 @@
-#include "LifeBackend.hpp"
+﻿#include "LifeBackend.hpp"
 
 #include <QDate>
 #include <QDateTime>
@@ -13,18 +13,22 @@
 #include <QUrl>
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 
 namespace lifeui {
+    namespace {
+    }
+
     LifeBackend::LifeBackend(QString const& dataFilePath, QObject* parent)
         : QObject(parent)
         , m_dataPath(dataFilePath)
     {
         QFileInfo fi(m_dataPath);
-        m_actionsPath = fi.absolutePath() + "/rawtrampis_life_actions.jsonl";
+        m_actionsPath = fi.absolutePath() + "/reverb_life_actions.jsonl";
         m_backupsDir = fi.absolutePath() + "/life_backups";
         QDir().mkpath(m_backupsDir);
 
-        QSettings settings("RawTrampis", "RawTrampisLife");
+        QSettings settings("Reverb", "ReverbLife");
         m_themeName = settings.value("themeName", "Liquid Glass").toString();
         m_customAccent = settings.value("customAccent", "").toString();
         m_bgIntensity = std::clamp(settings.value("bgIntensity", 0.85).toDouble(), 0.20, 1.00);
@@ -76,7 +80,7 @@ namespace lifeui {
     }
 
     QVariantMap LifeBackend::loadPanelGeometry() const {
-        QSettings settings("RawTrampis", "RawTrampisLife");
+        QSettings settings("Reverb", "ReverbLife");
         const bool valid = settings.contains("panelGeometry/width") && settings.contains("panelGeometry/height");
         return {
             {"valid", valid},
@@ -88,7 +92,7 @@ namespace lifeui {
     }
 
     void LifeBackend::savePanelGeometry(double x, double y, double width, double height) {
-        QSettings settings("RawTrampis", "RawTrampisLife");
+        QSettings settings("Reverb", "ReverbLife");
         settings.setValue("panelGeometry/x", x);
         settings.setValue("panelGeometry/y", y);
         settings.setValue("panelGeometry/width", width);
@@ -98,7 +102,7 @@ namespace lifeui {
     void LifeBackend::setThemeName(QString const& val) {
         if (m_themeName == val) return;
         m_themeName = val;
-        QSettings("RawTrampis", "RawTrampisLife").setValue("themeName", val);
+        QSettings("Reverb", "ReverbLife").setValue("themeName", val);
         emit settingsChanged();
         emit statusToast("Theme Applied", val);
     }
@@ -106,7 +110,7 @@ namespace lifeui {
     void LifeBackend::setCustomAccent(QString const& val) {
         if (m_customAccent == val) return;
         m_customAccent = val;
-        QSettings("RawTrampis", "RawTrampisLife").setValue("customAccent", val);
+        QSettings("Reverb", "ReverbLife").setValue("customAccent", val);
         emit settingsChanged();
     }
 
@@ -114,7 +118,7 @@ namespace lifeui {
         val = std::clamp(val, 0.20, 1.00);
         if (std::abs(m_bgIntensity - val) < 0.005) return;
         m_bgIntensity = val;
-        QSettings("RawTrampis", "RawTrampisLife").setValue("bgIntensity", val);
+        QSettings("Reverb", "ReverbLife").setValue("bgIntensity", val);
         emit settingsChanged();
     }
 
@@ -122,7 +126,7 @@ namespace lifeui {
         val = std::clamp(val, 0.35, 0.96);
         if (std::abs(m_glassOpacity - val) < 0.005) return;
         m_glassOpacity = val;
-        QSettings("RawTrampis", "RawTrampisLife").setValue("glassOpacity", val);
+        QSettings("Reverb", "ReverbLife").setValue("glassOpacity", val);
         emit settingsChanged();
     }
 
@@ -130,7 +134,7 @@ namespace lifeui {
         val = std::clamp(val, 0.00, 1.50);
         if (std::abs(m_blurIntensity - val) < 0.005) return;
         m_blurIntensity = val;
-        QSettings("RawTrampis", "RawTrampisLife").setValue("blurIntensity", val);
+        QSettings("Reverb", "ReverbLife").setValue("blurIntensity", val);
         emit settingsChanged();
     }
 
@@ -138,7 +142,7 @@ namespace lifeui {
         val = std::clamp(val, 0.00, 1.50);
         if (std::abs(m_animationIntensity - val) < 0.005) return;
         m_animationIntensity = val;
-        QSettings("RawTrampis", "RawTrampisLife").setValue("animationIntensity", val);
+        QSettings("Reverb", "ReverbLife").setValue("animationIntensity", val);
         emit settingsChanged();
     }
 
@@ -146,14 +150,14 @@ namespace lifeui {
         val = std::clamp(val, 8, 28);
         if (m_cornerRadius == val) return;
         m_cornerRadius = val;
-        QSettings("RawTrampis", "RawTrampisLife").setValue("cornerRadius", val);
+        QSettings("Reverb", "ReverbLife").setValue("cornerRadius", val);
         emit settingsChanged();
     }
 
     void LifeBackend::setReducedMotion(bool val) {
         if (m_reducedMotion == val) return;
         m_reducedMotion = val;
-        QSettings("RawTrampis", "RawTrampisLife").setValue("reducedMotion", val);
+        QSettings("Reverb", "ReverbLife").setValue("reducedMotion", val);
         emit settingsChanged();
     }
 
@@ -282,7 +286,7 @@ namespace lifeui {
         auto bytes = f.readAll();
         auto doc = QJsonDocument::fromJson(bytes);
         if (f.error() || !doc.isObject()) {
-            emit statusToast("Import Failed", "Invalid RawTrampis Life JSON file");
+            emit statusToast("Import Failed", "Invalid Reverb Life JSON file");
             return false;
         }
         QSaveFile out(m_dataPath);
@@ -302,7 +306,7 @@ namespace lifeui {
         QFile file(m_dataPath);
         if (!file.open(QIODevice::ReadOnly)) {
             QString backupPath = m_dataPath;
-            backupPath.replace("rawtrampis_life.json", "rawtrampis_life.backup.json");
+            backupPath.replace("reverb_life.json", "reverb_life.backup.json");
             file.setFileName(backupPath);
             if (!file.open(QIODevice::ReadOnly)) {
                 rebuildDerivedStats({}, {});
@@ -572,11 +576,11 @@ namespace lifeui {
         addBadge("lvl_attempt_collector_5k", "Attempt Collector", "Levels", "Rare", "Five thousand runs chasing victory on one level.", "5,000 attempts on one level", "infinity_loop", static_cast<double>(maxLevelAtt), 5000);
         addBadge("lvl_breakthrough_100k_att", "Unrelenting Will", "Levels", "Legendary", "100,000 total attempts across your career.", "100,000 total attempts", "infinity_loop", static_cast<double>(m_totalAttempts), 100000);
         addBadge("lvl_unbreakable_2k_deaths", "Unbreakable", "Levels", "Epic", "Endured over 2,000 deaths on a single level.", "2,000 deaths on one level", "endurance_shield", static_cast<double>(maxLevelDeaths), 2000);
-        addBadge("lvl_explorer_50", "Cartographer", "Levels", "Uncommon", "Explored fifty distinct levels in RawTrampis.", "Play 50 unique levels", "compass_prism", static_cast<double>(m_uniqueLevels), 50);
+        addBadge("lvl_explorer_50", "Cartographer", "Levels", "Uncommon", "Explored fifty distinct levels in Reverb.", "Play 50 unique levels", "compass_prism", static_cast<double>(m_uniqueLevels), 50);
 
         // Secret Tier Collectibles
-        addBadge("secret_flawless_clear", "Untouchable Run", "Special", "Secret", "Cleared a level cleanly in a zero-death session.", "Beat a level with 0 session deaths", "void_eclipse", m_secretFlawlessClear ? 1 : 0, 1);
-        addBadge("secret_one_tap", "First-Try Legend", "Special", "Secret", "Walked in and cleared on Attempt 1.", "Beat a level on attempt #1", "void_eclipse", m_secretOneTap ? 1 : 0, 1);
+        addBadge("secret_flawless_clear", "Untouchable Run", "Special", "Secret", "Cleared a level cleanly in a zero-death session.", "Beat a level with 0 session deaths", "void_reverb", m_secretFlawlessClear ? 1 : 0, 1);
+        addBadge("secret_one_tap", "First-Try Legend", "Special", "Secret", "Walked in and cleared on Attempt 1.", "Beat a level on attempt #1", "void_reverb", m_secretOneTap ? 1 : 0, 1);
         addBadge("secret_practice_architect", "Route Architect", "Special", "Secret", "Mastered every click through disciplined practice.", "Log 100 minutes in Practice mode", "compass_prism", totalPracticeSec / 60.0, 100);
         addBadge("secret_marathon_500", "Relentless Soul", "Special", "Secret", "Five hundred attempts inside a single sitting.", "Reach 500 attempts in one session", "infinity_loop", m_secretMarathon500 ? 500 : 0, 500);
 
@@ -820,7 +824,7 @@ namespace lifeui {
             out.push_back(QVariantMap{
                 {"title", "Start Playing to Unlock Insights"},
                 {"headline", "No Sessions Yet"},
-                {"detail", "Play any level with RawTrampis v1.0.0 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
+                {"detail", "Play any level with Reverb v1.0.0 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
             });
             return out;
         }

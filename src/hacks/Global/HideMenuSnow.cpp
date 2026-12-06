@@ -5,10 +5,10 @@
 
 #include <Geode/modify/MenuLayer.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(HideMenuSnow) {
         void init() override {
-            gui::MenuTab::find("tab.global")
+            reverb::ui::MenuTab::find("tab.interface")
                 ->addToggle("global.hidemenusnow")
                 ->handleKeybinds()
                 ->setDescription();

@@ -12,7 +12,7 @@ else()
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(RawTrampis VERSION 1.0.0 LANGUAGES CXX)
+project(Reverb VERSION 1.0.0 LANGUAGES CXX)
 
 # Sources
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
@@ -24,11 +24,11 @@ if (DEFINED ENV{GITHUB_ACTIONS})
   set_property(TARGET ${PROJECT_NAME} PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
   target_compile_definitions(${PROJECT_NAME} PRIVATE GITHUB_ACTIONS)
   message(STATUS "GitHub Actions build detected")
-  set(ECLIPSE_DISABLE_INCREMENTAL_LINK ON)
-  set(ECLIPSE_ENABLE_UNITY_BUILD ON)
+  set(REVERB_DISABLE_INCREMENTAL_LINK ON)
+  set(REVERB_ENABLE_UNITY_BUILD ON)
 endif()
 
-if (ECLIPSE_ENABLE_UNITY_BUILD)
+if (REVERB_ENABLE_UNITY_BUILD)
   message(STATUS "Enabling unity build")
   set_target_properties(
     ${PROJECT_NAME} PROPERTIES
@@ -60,7 +60,7 @@ if (WIN32)
   # set_target_properties(${PROJECT_NAME} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
   # Disable incremental linking if requested
-  if (DEFINED ECLIPSE_DISABLE_INCREMENTAL_LINK)
+  if (DEFINED REVERB_DISABLE_INCREMENTAL_LINK)
     message(STATUS "Disabling incremental linking")
     if (MSVC)
       set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /INCREMENTAL:NO")
@@ -76,8 +76,8 @@ endif()
 if (NOT DEFINED ENV{GITHUB_ACTIONS})
   target_compile_definitions(
     ${PROJECT_NAME} PRIVATE
-      $<$<CONFIG:Debug>:ECLIPSE_DEBUG_BUILD>
-      $<$<CONFIG:RelWithDebInfo>:ECLIPSE_DEBUG_BUILD>
+      $<$<CONFIG:Debug>:REVERB_DEBUG_BUILD>
+      $<$<CONFIG:RelWithDebInfo>:REVERB_DEBUG_BUILD>
   )
 endif()
 
@@ -92,7 +92,7 @@ add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 # Libraries
 include(${CMAKE_SOURCE_DIR}/cmake/IncludeLibs.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/Translations.cmake)
-# Keep the checked-in English strings (including RawTrampis UI labels) aligned
+# Keep the checked-in English strings (including Reverb UI labels) aligned
 # with the bundled translation source after upstream translations are staged.
 file(COPY_FILE
     "${CMAKE_SOURCE_DIR}/local-translations/translations/en_US.lang.json"
@@ -103,10 +103,10 @@ add_custom_command(TARGET ${PROJECT_NAME} PRE_LINK
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_SOURCE_DIR}/local-translations/translations/en_US.lang.json"
         "${CMAKE_SOURCE_DIR}/resources/translations/en_US.lang.json"
-    COMMENT "Restoring RawTrampis English strings..."
+    COMMENT "Restoring Reverb English strings..."
 )
 target_link_libraries(${PROJECT_NAME} third_party)
 
 # Setup Geode
-setup_geode_mod(${PROJECT_NAME} EXTERNALS eclipse.ffmpeg-api:1.2.0 dankmeme.globed2:2.2.2 square3ang.cbfextrapolate:2.4.0)
+setup_geode_mod(${PROJECT_NAME} EXTERNALS reverb.ffmpeg-api:1.2.0 dankmeme.globed2:2.2.2 square3ang.cbfextrapolate:2.4.0)
 

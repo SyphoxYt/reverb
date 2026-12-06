@@ -5,7 +5,7 @@
 #include <vector>
 #include <matjson.hpp>
 
-namespace eclipse::config {
+namespace reverb::config {
     /// @brief Get the container for the configuration file.
     matjson::Value& getStorage();
 

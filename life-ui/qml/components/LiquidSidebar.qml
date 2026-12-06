@@ -1,6 +1,6 @@
-import QtQuick
+﻿import QtQuick
 import QtQuick.Layouts
-import RawTrampis.Life
+import Reverb.Life
 
 Item {
     id: sidebar
@@ -84,7 +84,7 @@ Item {
                     ColumnLayout {
                         spacing: 1
                         Text {
-                            text: "RAWTRAMPIS"
+                            text: "REVERB"
                             color: LiquidTheme.textPrimary
                             font.family: LiquidTheme.displayFont
                             font.pixelSize: 13

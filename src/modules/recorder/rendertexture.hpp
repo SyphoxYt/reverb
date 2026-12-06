@@ -3,7 +3,7 @@
 #include <cocos2d.h>
 #include "spinlock.hpp"
 
-namespace eclipse::recorder {
+namespace reverb::recorder {
     class RenderTexture {
     protected:
         uint32_t m_width = 0, m_height = 0;

@@ -8,7 +8,7 @@
 #include <Geode/modify/OBB2D.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     static GameObject* s_rotatedGameObject = nullptr;
     static std::deque<GameObject*> s_affectedGameObjects;
 
@@ -67,7 +67,7 @@ namespace eclipse::hacks::Level {
 
     class $hack(HitboxMultiplier) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             config::setIfEmpty("level.hitbox_multiplier", false);
             config::setIfEmpty("level.hitbox_multiplier.player", 1.f);

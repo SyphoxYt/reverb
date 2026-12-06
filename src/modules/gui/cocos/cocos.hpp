@@ -1,7 +1,8 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <modules/gui/gui.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
 
     class OptionsPopup;
     class ModalPopup;
@@ -30,7 +31,7 @@ namespace eclipse::gui::cocos {
         [[nodiscard]] Popup* getPopup() const { return m_popup; }
         bool isPartOfPopup(cocos2d::CCNode* node) const;
         void queueAfterDrawing(Function<void()>&& func) override;
-        void showPopup(eclipse::Popup&& popup) override;
+        void showPopup(reverb::Popup&& popup) override;
 
         /// @brief Used to refresh the selected page contents in the popup. Use this when you edit components within the page.
         void refreshPage() const;

@@ -5,10 +5,10 @@
 
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Bypass {
+namespace reverb::hacks::Bypass {
     class $hack(InstantComplete) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.bypass");
             tab->addToggle("bypass.instantcomplete")->handleKeybinds()->setDescription();
         }
 

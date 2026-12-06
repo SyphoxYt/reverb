@@ -17,7 +17,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     struct NoclipDeathInterval {
         double start = 0.0;
         double end = 0.0;
@@ -117,13 +117,13 @@ namespace eclipse::hacks::Player {
     };
     class $hack(Noclip) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
 
             config::setIfEmpty("player.noclip.p1", true);
             config::setIfEmpty("player.noclip.p2", true);
             config::setIfEmpty("player.noclip.opacity", 90.f);
             config::setIfEmpty("player.noclip.time", 0.f);
-            config::setIfEmpty("player.noclip.color", gui::Colors::RED);
+            config::setIfEmpty("player.noclip.color", reverb::ui::Colors::RED);
             config::setIfEmpty("player.noclip.acclimit", 95.f);
             config::setIfEmpty("player.noclip.deathlimit", 2);
             config::setIfEmpty("player.noclip.progress-enable", 5.f);
@@ -199,13 +199,13 @@ namespace eclipse::hacks::Player {
             }
 
             if (!fields->m_noclipTint && config::get<bool>("player.noclip.tint", false)) {
-                auto color = config::get<gui::Color>("player.noclip.color", gui::Colors::RED).toCCColor3B();
+                auto color = config::get<reverb::ui::Color>("player.noclip.color", reverb::ui::Colors::RED).toCCColor3B();
                 fields->m_noclipTint = cocos2d::CCLayerColor::create(
                     cocos2d::_ccColor4B{color.r, color.g, color.b, 0}
                 );
                 fields->m_noclipTint->setZOrder(1000);
                 fields->m_noclipTint->setID("nocliptint"_spr);
-                if (auto uiMenu = utils::getEclipseUILayer()) {
+                if (auto uiMenu = utils::getReverbUILayer()) {
                     uiMenu->addChild(fields->m_noclipTint);
                 } else { // fallback
                     m_uiLayer->addChild(fields->m_noclipTint);
@@ -307,7 +307,7 @@ namespace eclipse::hacks::Player {
                     fields->m_deathIntervals.push_back({pct, pct});
                     auto deaths = config::getTemp<int>("noclipDeaths", 0);
                     config::setTemp<int>("noclipDeaths", deaths + 1);
-                    eclipse::hacks::Level::countAutoDeafenNoclipDeath();
+                    reverb::hacks::Level::countAutoDeafenNoclipDeath();
                     if (config::get<bool>("player.noclip.deathlimit.toggle", false) && deaths + 1 >= config::get<int>("player.noclip.deathlimit", 0))
                         utils::get<PlayLayer>()->destroyPlayer(m_player1, nullptr);
                 } else if (!fields->m_deathIntervals.empty()) {

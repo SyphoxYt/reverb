@@ -1,4 +1,4 @@
-# RawTrampis — Changelog
+# Reverb — Changelog
 
 ## v1.0.0 — Production release
 
@@ -22,9 +22,23 @@
 - Searchable tabs, shortcuts, keybinds, themes, automatic tab sorting, settings import/export, and numeric drag controls.
 - Safe Mode, Auto-Safe Mode, configurable labels, and run/session statistics.
 
-### Replay and RAWTRAMPIS LIFE
+### Reverb interface
+- Added the native Reverb control style to the existing dropdown and panel layouts, with rounded switch controls, clearer settings affordances, and a subtle color accent across dropdown panels.
+- Removed an unused alternate renderer and mapped older saved style values to the current Reverb appearance.
+- Updated the square Reverb icon crop so the artwork fills Geode's icon tile more closely.
+- Aligned the Interface and Screenshot panels with their requested Bypass and Creator columns, and refreshed the tab-order revision so Auto Sort applies the layout on next launch.
+- Enlarged and strengthened the bottom-right version watermark while keeping its translucent backing.
+- Fixed font discovery for bundled fonts and the user's `fonts` folder; the Interface font selector now lists the included Poppins, Roboto, and Rubik faces as well as custom TTF files.
+- Set Rubik as the default menu font and added bundled Lato and Fira Sans options; their Open Font License texts ship with the mod.
+- Restyled label settings into Content, Appearance, and Placement sections with a larger code editor and consistent Reverb controls.
+- Updated the bottom-right version mark to lowercase `v1.0.0` and darkened its backing for readability.
+- Fixed blur framebuffer sizing on display changes, refreshed render targets when Enable Blur is switched on, and persisted the blur setting.
+- Reworked the legacy wave-trail stroke builder with duplicate-point cleanup and bounded miter joins for more stable classic ribbons.
+- Renamed the project folder, bundled icon, theme asset, Life runtime archive, and release package for Reverb. The internal Geode ID remains stable for installed copies and saved preferences.
+
+### Replay and Reverb Life
 - Record, play, manage, and export gameplay input recordings, with replay input controls and GDR-family file support.
-- RAWTRAMPIS LIFE activity dashboard for playtime, levels, streaks, records, themes, and local backups.
+- Reverb Life activity dashboard for playtime, levels, streaks, records, themes, and local backups.
 
 ### Fixes and refinements
 - Shadow Mode avoids repeated full-object scans during color updates and preserves the native visibility and color of gameplay orbs and portals, including speed portals; it does not change level timing or player speed.

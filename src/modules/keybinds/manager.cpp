@@ -20,7 +20,7 @@
 
 using namespace geode::prelude;
 
-namespace eclipse::keybinds {
+namespace reverb::keybinds {
     Keys& operator++(Keys& key) {
         key = static_cast<Keys>(static_cast<int>(key) + 1);
         return key;
@@ -100,18 +100,18 @@ namespace eclipse::keybinds {
         return names.at(Keys::Unknown);
     }
 
-    static std::map<std::string, gui::KeybindComponent*> s_keybindComponents;
-    static gui::LabelComponent* s_hintLabel;
+    static std::map<std::string, reverb::ui::KeybindComponent*> s_keybindComponents;
+    static reverb::ui::LabelComponent* s_hintLabel;
 
     void updateHintLabel() {
         if (!s_hintLabel) return;
-        auto& components = gui::MenuTab::find("tab.keybinds")->getComponents();
+        auto& components = reverb::ui::MenuTab::find("tab.keybinds")->getComponents();
         s_hintLabel->setText(
             components.size() <= 3 ? i18n::get_("keybinds.hint") : ""
         );
 
         // if in cocos ui, refresh the page
-        if (auto cocos = gui::cocos::CocosRenderer::get()) {
+        if (auto cocos = reverb::ui::cocos::CocosRenderer::get()) {
             if (cocos->getSelectedTab() == "tab.keybinds") {
                 cocos->refreshPage();
             }
@@ -232,9 +232,9 @@ namespace eclipse::keybinds {
                 if (keybind.isInternal()) return;
 
                 auto idStr = std::string(id);
-                gui::Engine::queueAfterDrawing(
+                reverb::ui::Engine::queueAfterDrawing(
                     [idStr = std::move(idStr), state, &keybind] {
-                        auto tab = gui::MenuTab::find("tab.keybinds");
+                        auto tab = reverb::ui::MenuTab::find("tab.keybinds");
                         if (state) {
                             // Add the keybind to the GUI
                             auto keybindComponent = tab->addKeybind(
@@ -252,7 +252,7 @@ namespace eclipse::keybinds {
                                         config::erase(fmt::format("keybind.{}.active", idStr));
                                         keybindRef.setInitialized(false);
                                         s_keybindComponents.erase(idStr);
-                                        gui::Engine::queueAfterDrawing(
+                                        reverb::ui::Engine::queueAfterDrawing(
                                             [tab, keybindComponent] {
                                                 tab->removeComponent(keybindComponent);
                                                 updateHintLabel();
@@ -289,9 +289,9 @@ namespace eclipse::keybinds {
     }
 
     inline bool shouldIgnoreInputs() {
-        if (eclipse::life::isTextInputFocused()) return true;
+        if (reverb::life::isTextInputFocused()) return true;
         // Ignore if imgui is capturing inputs or if the keyboard is being used
-        if (gui::imgui::ImGuiRenderer::get() && ImGui::GetIO().WantTextInput)
+        if (reverb::ui::imgui::ImGuiRenderer::get() && ImGui::GetIO().WantTextInput)
             return true;
 
         // Ignore if the keyboard is being used
@@ -310,7 +310,7 @@ namespace eclipse::keybinds {
         // immediately after closing.
         if (wasDown) return;
 
-        if (eclipse::life::isTextInputFocused()) return;
+        if (reverb::life::isTextInputFocused()) return;
 
         // The menu hotkey must remain available even while another keybind
         // capture listener or an ImGui text field is active. Treat configured
@@ -402,7 +402,7 @@ namespace eclipse::keybinds {
 
     void Manager::registerKeyRelease(KeyEvent key) {
         m_keyStates[key.props.key] = false;
-        if (eclipse::life::isTextInputFocused()) return;
+        if (reverb::life::isTextInputFocused()) return;
         for (auto& listener : m_globalListeners) {
             if (listener(key)) {
                 return;
@@ -515,7 +515,7 @@ namespace eclipse::keybinds {
     void Manager::setupTab() {
         // for now, we only support keybinds tab on desktop
         #ifndef GEODE_IS_MOBILE
-        auto tab = gui::MenuTab::find("tab.keybinds");
+        auto tab = reverb::ui::MenuTab::find("tab.keybinds");
 
         m_menuKeybindUID = tab->addKeybind("keybinds.open-menu", "menu.toggleKey")->callback(
             [](KeybindProps key) {

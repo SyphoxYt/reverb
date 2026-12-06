@@ -10,7 +10,7 @@
 #define GEODE_IS_ARM 1
 #endif
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     // CCMotionStreak functions are too small to be hooked on ARM
     #ifdef GEODE_IS_ARM
     class $modify(NoTrailPOHook, PlayerObject) {
@@ -85,7 +85,7 @@ namespace eclipse::hacks::Player {
 
     class $hack(NoTrail) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("player.notrail")->handleKeybinds()->setDescription()->callback([](bool enabled) {
                 if (!enabled) return;
                 if (auto pl = utils::get<PlayLayer>()) {
@@ -102,7 +102,7 @@ namespace eclipse::hacks::Player {
 
     class $hack(AlwaysTrail) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("player.alwaystrail")->handleKeybinds()->setDescription()->callback([](bool enabled) {
                 if (!enabled) return;
                 if (auto pl = utils::get<PlayLayer>()) {
@@ -119,7 +119,7 @@ namespace eclipse::hacks::Player {
 
     class $hack(NoWaveTrailBehind) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("player.nowavetrailbehind")->handleKeybinds()->setDescription();
         }
 

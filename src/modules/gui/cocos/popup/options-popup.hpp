@@ -1,10 +1,11 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 
-namespace eclipse::gui {
+namespace reverb::ui {
     class MenuTab;
 }
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class ContentView;
 
     /// @brief A popup with a ContentView for displaying extra hack options.

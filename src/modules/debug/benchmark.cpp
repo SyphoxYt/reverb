@@ -1,7 +1,7 @@
 #include "benchmark.hpp"
 #include <deque>
 
-namespace eclipse::debug {
+namespace reverb::debug {
     std::unordered_map<std::string, std::deque<uint64_t>> g_times;
     constexpr size_t MAX_TIMES = 10000;
 

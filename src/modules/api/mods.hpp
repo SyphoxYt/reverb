@@ -3,6 +3,6 @@
 #include <map>
 #include <string>
 
-namespace eclipse::api {
+namespace reverb::api {
     geode::utils::StringMap<geode::Function<bool()>>& getCheats();
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include "BaseComponentNode.hpp"
 
 #include <modules/gui/components/combo.hpp>
@@ -6,7 +7,7 @@
 
 #include <modules/gui/cocos/popup/scroll-layer.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class ComboComponentNode : public BaseComponentNode<ComboComponentNode, cocos2d::CCMenu, ComboComponent, float> {
     protected:
         TranslatedLabel* m_label = nullptr;

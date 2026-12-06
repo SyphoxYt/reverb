@@ -8,10 +8,10 @@
 #include <algorithm>
 #include <cmath>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(FrameExtrapolation) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.display");
             tab->addToggle("global.frame-extrapolation")
                ->setDescription()
                ->handleKeybinds();

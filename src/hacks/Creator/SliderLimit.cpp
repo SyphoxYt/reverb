@@ -8,11 +8,11 @@
 #include <Geode/modify/GJScaleControl.hpp>
 #include <Geode/modify/SliderTouchLogic.hpp>
 
-namespace eclipse::hacks::Creator {
+namespace reverb::hacks::Creator {
     // TODO: bypass certain sliders in editor
     class $hack(SliderLimit) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.creator");
+            auto tab = reverb::ui::MenuTab::find("tab.bypass");
             tab->addToggle("creator.sliderlimit")->handleKeybinds()->setDescription();
         }
 

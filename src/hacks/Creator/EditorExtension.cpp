@@ -8,10 +8,10 @@
 #include <Geode/modify/LevelEditorLayer.hpp>
 #include <algorithm>
 
-namespace eclipse::hacks::Creator {
+namespace reverb::hacks::Creator {
     class $hack(EditorExtension) {
         void init() override {
-            gui::MenuTab::find("tab.creator")
+            reverb::ui::MenuTab::find("tab.creator")
                 ->addToggle("creator.editorextension")
                 ->handleKeybinds()
                 ->setDescription();
@@ -25,7 +25,7 @@ namespace eclipse::hacks::Creator {
     class $hack(NoPlaytestZoom) {
         void init() override {
             config::setIfEmpty("creator.noplaytestzoom", false);
-            gui::MenuTab::find("tab.creator")->addToggle("creator.noplaytestzoom")
+            reverb::ui::MenuTab::find("tab.creator")->addToggle("creator.noplaytestzoom")
                 ->handleKeybinds()->setDescription();
         }
         [[nodiscard]] const char* getId() const override { return "No Playtest Zoom"; }
@@ -34,7 +34,7 @@ namespace eclipse::hacks::Creator {
     class $hack(NoDeathX) {
         void init() override {
             config::setIfEmpty("creator.nodeathx", false);
-            gui::MenuTab::find("tab.creator")->addToggle("creator.nodeathx")
+            reverb::ui::MenuTab::find("tab.creator")->addToggle("creator.nodeathx")
                 ->handleKeybinds()->setDescription();
         }
         [[nodiscard]] const char* getId() const override { return "No Death X"; }

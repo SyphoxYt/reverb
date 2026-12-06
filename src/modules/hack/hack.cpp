@@ -3,7 +3,7 @@
 #include <ranges>
 #include <modules/config/config.hpp>
 
-namespace eclipse::hack {
+namespace reverb::hack {
     static bool s_lateInit = false;
 
     bool isLateInit() {
@@ -43,14 +43,13 @@ namespace eclipse::hack {
     void initializeHacks() {
         auto& hacks = getHacks();
 
-        // Sort hacks by priority (and then ID)
+        // Sort hacks by their position priority, then ID.
         std::ranges::sort(hacks, [](auto& a, auto& b) {
             if (a->getPriority() == b->getPriority()) {
                 std::string_view aId = a->getId();
                 std::string_view bId = b->getId();
                 return aId < bId;
             }
-
             return a->getPriority() < b->getPriority();
         });
 

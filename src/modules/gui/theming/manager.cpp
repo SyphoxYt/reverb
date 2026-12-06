@@ -8,34 +8,40 @@
 #include <Geode/utils/cocos.hpp>
 #include <modules/gui/blur/blur.hpp>
 
-namespace eclipse::gui {
+namespace reverb::ui {
     static auto IMPORT_PICK_OPTIONS = geode::utils::file::FilePickOptions{
         std::nullopt, {{
-            "RawTrampis Themes",
+            "Reverb Themes",
             {"*.zip"}
         }}
     };
 
     int getDefaultThemeIndex(std::vector<ThemeMeta> const& themes) {
         #ifdef GEODE_IS_DESKTOP
-        static auto defaultPath = geode::Mod::get()->getResourcesDir() / "rawtrampis-blue.json";
+        static auto defaultPath = geode::Mod::get()->getResourcesDir() / "Themes" / "signal-tide.json";
         #else
-        static auto defaultPath = geode::Mod::get()->getResourcesDir() / "rawtrampis-blue.json";
+        static auto defaultPath = geode::Mod::get()->getResourcesDir() / "Themes" / "signal-tide.json";
         #endif
         for (auto i = 0; i < themes.size(); i++) {
-            if (themes[i].path == defaultPath) return i;
+            // Geode flattens resource globs into the mod resource root in the
+            // packaged .geode, so compare the filename instead of the source
+            // tree's Themes/ subdirectory.
+            if (themes[i].path.filename() == defaultPath.filename()) return i;
         }
         return 0;
     }
 
     ThemeManager::ThemeManager() {
+        // Blur is an interface preference, not part of a color preset. Keep it
+        // in Geode's config so switching palettes cannot silently turn it on.
+        config::setIfEmpty("interface.blurEnabled", false);
+        setDefaults();
         if (!loadTheme(geode::Mod::get()->getSaveDir() / "theme.json")) {
             // theme not created, load a built-in one
             auto themes = listAvailableThemes();
             if (themes.empty()) {
                 // okay, we're screwed, just set the defaults
                 applyValues(config::getTempStorage(), true);
-                setDefaults();
                 return;
             }
 
@@ -45,6 +51,51 @@ namespace eclipse::gui {
                 static_cast<int>(themes.size()) - 1);
             config::set("themeIndex", index);
             loadTheme(themes[index].path);
+        }
+
+        // Move installations that still have the untouched launch palette to
+        // the new logo-matched default. A customized palette or another chosen
+        // theme remains exactly as the user saved it.
+        if (!config::get<bool>("menu.signalTideDefaultMigrationV1", false)) {
+            if (m_themeName == "Reverb Purple" &&
+                m_backgroundColor.toString() == "27252BFF" &&
+                m_titleBackgroundColor.toString() == "7C3AEDFF") {
+                auto themes = listAvailableThemes();
+                auto signalTide = std::ranges::find_if(themes, [](ThemeMeta const& theme) {
+                    return theme.path.filename() == "signal-tide.json";
+                });
+                if (signalTide != themes.end() && loadTheme(signalTide->path))
+                    saveTheme();
+            }
+            config::set("menu.signalTideDefaultMigrationV1", true);
+            config::save();
+        }
+
+        if (!config::get<bool>("menu.reverbRubikDefaultMigrationV1", false)) {
+            if (m_selectedFont.empty() || m_selectedFont == "Poppins") {
+                setSelectedFont("Rubik");
+                saveTheme();
+            }
+            config::set("menu.reverbRubikDefaultMigrationV1", true);
+            config::save();
+        }
+
+        // The first shipped Signal Tide palette was too close to teal/coral.
+        // Replace only that untouched stock palette; keep any user-customized
+        // colors and all non-Signal-Tide themes intact.
+        if (!config::get<bool>("menu.signalTidePaletteRefreshV2", false)) {
+            if (m_themeName == "Signal Tide" &&
+                m_backgroundColor.toString() == "087E80FF" &&
+                m_titleBackgroundColor.toString() == "E77F5FFF") {
+                auto themes = listAvailableThemes();
+                auto updated = std::ranges::find_if(themes, [](ThemeMeta const& theme) {
+                    return theme.name == "Signal Tide";
+                });
+                if (updated != themes.end() && loadTheme(updated->path))
+                    saveTheme();
+            }
+            config::set("menu.signalTidePaletteRefreshV2", true);
+            config::save();
         }
     }
 
@@ -60,13 +111,14 @@ namespace eclipse::gui {
         m_componentTheme = imgui::ComponentTheme::MegaHack;
         m_schemaVersion = THEME_SCHEMA_VERSION;
 
-        m_uiScale = 1.f;
+        m_uiScale = 1.04f;
+        m_selectedFont = "Rubik";
         m_borderSize = 1.f;
         m_windowRounding = 0.f;
         m_frameRounding = 4.f;
         m_windowMargin = 4.f;
 
-        m_enableBlur = true;
+        m_enableBlur = config::get<bool>("interface.blurEnabled", false);
         m_blurSpeed = 0.3f;
         m_blurRadius = 1.f;
 
@@ -151,7 +203,7 @@ namespace eclipse::gui {
             this->setComponentTheme(static_cast<imgui::ComponentTheme>(*theme));
 
         // force renderer to cocos2d on launch
-        #if defined(ECLIPSE_DEBUG_BUILD) && defined(GEODE_IS_MOBILE)
+        #if defined(REVERB_DEBUG_BUILD) && defined(GEODE_IS_MOBILE)
         this->setRenderer(RendererType::Cocos2d);
         #endif
 
@@ -198,7 +250,9 @@ namespace eclipse::gui {
 
         // blur
         auto blur = json["blur"];
-        try_assign(m_enableBlur, blur, "blurEnabled");
+        // Older theme files include blurEnabled. Ignore that value: blur is
+        // user state and must survive theme selection and theme imports.
+        m_enableBlur = config::get<bool>("interface.blurEnabled", false);
         try_assign(m_blurSpeed, blur, "blurSpeed");
         try_assign(m_blurRadius, blur, "blurRadius");
         m_blurSpeed = std::clamp(m_blurSpeed, 0.f, 10.f);
@@ -388,18 +442,12 @@ namespace eclipse::gui {
         globThemes(resources / "Themes");
         globThemes(geode::Mod::get()->getConfigDir() / "themes");
 
-        static constexpr std::array<std::string_view, 15> megaHackOrder = {
-            "Nona", "Nona Lux", "Octavus", "Septima", "Sextus", "Festive", "Genesis", "Catppuccin",
-            "Mint", "Purple Rain", "Platypus", "Barbie", "Navy", "Cyanish", "7up"
-        };
         std::ranges::sort(themes, [](ThemeMeta const& lhs, ThemeMeta const& rhs) {
-            auto rank = [](std::string const& name) {
-                auto it = std::ranges::find(megaHackOrder, name);
-                return it == megaHackOrder.end() ? megaHackOrder.size() : static_cast<size_t>(std::distance(megaHackOrder.begin(), it));
-            };
-            auto leftRank = rank(lhs.name);
-            auto rightRank = rank(rhs.name);
-            if (leftRank != rightRank) return leftRank < rightRank;
+            // Keep the shipped Signal Tide palette first, then list installed palettes
+            // by name so built-in and user-imported themes stay predictable.
+            bool const leftIsDefault = lhs.path.filename() == "signal-tide.json";
+            bool const rightIsDefault = rhs.path.filename() == "signal-tide.json";
+            if (leftIsDefault != rightIsDefault) return leftIsDefault;
             if (lhs.name != rhs.name) return lhs.name < rhs.name;
             return lhs.path < rhs.path;
         });
@@ -460,6 +508,10 @@ namespace eclipse::gui {
         m_componentTheme = theme;
     }
 
+    void ThemeManager::setUIScale(float value) {
+        m_uiScale = std::clamp(value, 0.75f, 2.f);
+    }
+
     void ThemeManager::setSelectedFont(std::string value) {
         if (auto imgui = imgui::ImGuiRenderer::get()) {
             imgui->getFontManager().setFont(value);
@@ -488,9 +540,19 @@ namespace eclipse::gui {
     }
 
     void ThemeManager::setBlurEnabled(bool value) {
-        if (m_enableBlur == value) return;
+        bool changed = m_enableBlur != value;
         m_enableBlur = value;
+        config::set("interface.blurEnabled", value);
+        config::save();
         blur::toggle(value && m_renderer != RendererType::Cocos2d);
+
+        // The GL targets are created on the render thread. Rebuild them when
+        // enabling blur so the preference also recovers after renderer/context
+        // changes that happened while blur was switched off.
+        if (value) {
+            geode::queueInMainThread(blur::cleanup);
+        }
+        if (changed) saveTheme();
     }
 }
 

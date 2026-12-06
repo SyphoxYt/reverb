@@ -5,7 +5,7 @@
 
 #include <Geode/modify/PlayerObject.hpp>
 
-namespace eclipse::hacks::Player {
+namespace reverb::hacks::Player {
     class $modify(PlayerObjectGTHook, PlayerObject){
         struct Fields {
             GhostType m_curGhostType = GhostType::Disabled;
@@ -19,7 +19,7 @@ namespace eclipse::hacks::Player {
 
     class $hack(ForceGhostTrail) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("player.forceghosttrail")->setDescription()->handleKeybinds()
             ->callback([](bool v) {
                 config::set("player.noghosttrail", false);
@@ -38,7 +38,7 @@ namespace eclipse::hacks::Player {
 
     class $hack(NoGhostTrail) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.player");
+            auto tab = reverb::ui::MenuTab::find("tab.player");
             tab->addToggle("player.noghosttrail")->setDescription()->handleKeybinds()
             ->callback([](bool v) {
                 config::set("player.forceghosttrail", false);

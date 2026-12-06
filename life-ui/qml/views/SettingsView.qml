@@ -1,7 +1,7 @@
-import QtQuick
+﻿import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import RawTrampis.Life
+import Reverb.Life
 
 Flickable {
     id: settingsView

@@ -5,10 +5,10 @@
 
 #include <Geode/modify/GameStatsManager.hpp>
 
-namespace eclipse::hacks::Cosmetic {
+namespace reverb::hacks::Cosmetic {
     class $hack(UnlockPaths) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.bypass");
+            auto tab = reverb::ui::MenuTab::find("tab.bypass");
 
             tab->addToggle("bypass.unlockpaths")
                 ->handleKeybinds()

@@ -18,6 +18,7 @@ CMakeUserPresets.json
 /build.ps1
 /build_life.ps1
 /publish_release.bat
+/publish_rawtrampis_migration_once.bat
 /validate_release.ps1
 
 # Local archives, backups, and historical per-release notes
@@ -27,4 +28,3 @@ CMakeUserPresets.json
 /release_notes.tmp
 /release_tags.tmp
 /.local-test-backups/
-/RAWTRAMPIS_FULL_export.md

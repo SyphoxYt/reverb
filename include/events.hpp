@@ -1,11 +1,11 @@
 #pragma once
-#ifndef ECLIPSE_EVENTS_HPP
-#define ECLIPSE_EVENTS_HPP
+#ifndef REVERB_EVENTS_HPP
+#define REVERB_EVENTS_HPP
 
 #include <string>
 #include <Geode/loader/Event.hpp>
 
-namespace eclipse {
+namespace reverb {
     struct HackingModule {
         std::string_view name;
         enum class State {
@@ -15,7 +15,7 @@ namespace eclipse {
     };
 }
 
-namespace eclipse::__internal__ {
+namespace reverb::__internal__ {
     constexpr size_t API_VERSION = 1;
 
     struct VTable {
@@ -90,4 +90,4 @@ namespace eclipse::__internal__ {
     }
 }
 
-#endif // ECLIPSE_EVENTS_HPP
+#endif // REVERB_EVENTS_HPP

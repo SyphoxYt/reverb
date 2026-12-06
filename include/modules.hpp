@@ -1,6 +1,6 @@
 #pragma once
-#ifndef ECLIPSE_MODULES_HPP
-#define ECLIPSE_MODULES_HPP
+#ifndef REVERB_MODULES_HPP
+#define REVERB_MODULES_HPP
 
 #include "events.hpp"
 #include <functional>
@@ -8,7 +8,7 @@
 #include <string>
 #include <utility>
 
-namespace eclipse::modules {
+namespace reverb::modules {
     /// @brief Register a cheat with the given name and callback.
     /// @param name The name of the cheat (how it will show up in cheat indicator list).
     /// @param isCheatActive The callback to check if the cheat is active.
@@ -21,7 +21,7 @@ namespace eclipse::modules {
     }
 }
 
-namespace eclipse {
+namespace reverb {
     /// @brief Load a replay from a file path.
     /// @param path The path to the replay file.
     inline geode::Result<> loadReplay(std::filesystem::path const& path) {
@@ -73,4 +73,4 @@ namespace eclipse {
     }
 }
 
-#endif // ECLIPSE_MODULES_HPP
+#endif // REVERB_MODULES_HPP

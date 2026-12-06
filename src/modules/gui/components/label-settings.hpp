@@ -1,12 +1,13 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional>
 #include "base-component.hpp"
 
-namespace eclipse::labels {
+namespace reverb::labels {
     struct LabelSettings;
 }
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Component that allows to change label settings.
     class LabelSettingsComponent : public Component {
     public:

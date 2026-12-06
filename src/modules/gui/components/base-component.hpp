@@ -1,8 +1,9 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <memory>
 #include <string>
 
-namespace eclipse::gui {
+namespace reverb::ui {
     enum class ComponentType {
         Unknown = -1,
         Label, Toggle, RadioButton,

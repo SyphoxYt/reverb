@@ -5,10 +5,10 @@
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(StopTriggersOnDeath) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.level");
+            auto tab = reverb::ui::MenuTab::find("tab.level");
             config::setIfEmpty("level.stoptrigondeath.platformer", false);
             tab->addToggle("level.stoptrigondeath")->setDescription()->handleKeybinds()->addOptions([](auto options) {
                 options->addToggle("level.stoptrigondeath.platformer")->setDescription()->handleKeybinds();

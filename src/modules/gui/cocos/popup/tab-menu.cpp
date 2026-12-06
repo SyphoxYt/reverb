@@ -1,3 +1,4 @@
+#include <modules/gui/namespace.hpp>
 #include "tab-menu.hpp"
 
 #include "utils.hpp"
@@ -5,7 +6,7 @@
 #include <modules/gui/cocos/nodes/FallbackBMFont.hpp>
 #include <modules/gui/theming/manager.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     TabMenu* TabMenu::create(Tabs const& tabs, Function<void(int)>&& callback) {
         auto ret = new TabMenu();
         if (ret->init(tabs, std::move(callback))) {
@@ -152,6 +153,10 @@ namespace eclipse::gui::cocos {
             {"tab.keybinds", "tab_keybinds.png"_spr},
             {"tab.interface", "tab_interface.png"_spr},
             {"tab.recorder", "tab_recorder.png"_spr},
+            {"tab.safety", "tab_global.png"_spr},
+            {"tab.screenshot", "tab_labels.png"_spr},
+            {"tab.display", "tab_global.png"_spr},
+            {"tab.speedhack", "tab_global.png"_spr},
             {"BetterInfo", "tab_betterinfo.png"_spr},
         };
 

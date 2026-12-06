@@ -5,10 +5,10 @@
 
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(ReplayLastCheckpoint) {
         void init() override {
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.level")
                 ->addToggle("level.replaylastcheckpoint")
                 ->handleKeybinds()
                 ->setDescription();

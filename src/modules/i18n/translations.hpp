@@ -1,7 +1,7 @@
 #pragma once
 #include <string_view>
 
-namespace eclipse::i18n {
+namespace reverb::i18n {
     struct LanguageMetadata {
         std::string name;
         std::string code;

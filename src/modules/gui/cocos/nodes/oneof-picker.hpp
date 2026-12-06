@@ -1,7 +1,8 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class TranslatedLabel;
 
     class OneOfPicker : public cocos2d::CCMenu {

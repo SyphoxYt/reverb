@@ -7,11 +7,11 @@
 
 #include <Geode/modify/MenuGameLayer.hpp>
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(CustomBackground) {
         void init() override {
-            config::setIfEmpty("global.custombackground.color", gui::Colors::BLACK);
-            gui::MenuTab::find("tab.global")
+            config::setIfEmpty("global.custombackground.color", reverb::ui::Colors::BLACK);
+            reverb::ui::MenuTab::find("tab.global")
                 ->addToggle("global.custombackground")
                 ->setDescription()
                 ->handleKeybinds()
@@ -33,7 +33,7 @@ namespace eclipse::hacks::Global {
             MenuGameLayer::updateColor(dt);
             if (!config::get<bool>("global.custombackground", false) || !m_backgroundSprite) return;
 
-            auto color = config::get<gui::Color>("global.custombackground.color", gui::Colors::BLACK);
+            auto color = config::get<reverb::ui::Color>("global.custombackground.color", reverb::ui::Colors::BLACK);
             m_backgroundSprite->setColor(color.toCCColor3B());
         }
     };

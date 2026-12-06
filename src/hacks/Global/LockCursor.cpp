@@ -15,10 +15,10 @@
 #include <Windows.h>
 #endif
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(LockCursor) {
         void init() override {
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.global");
             tab->addToggle("global.lockcursor")->setDescription()->handleKeybinds();
         }
 
@@ -27,7 +27,7 @@ namespace eclipse::hacks::Global {
             if (pl == nullptr) return;                                  // not in a level
             if (pl->m_hasCompletedLevel || pl->m_isPaused) return;      // level is completed or paused
             if (!config::get<"global.lockcursor", bool>(false)) return; // not toggled
-            if (gui::Engine::get().isToggled()) return;                // gui is open
+            if (reverb::ui::Engine::get().isToggled()) return;                // gui is open
 
             GEODE_WINDOWS(
                 HWND hwnd = WindowFromDC(wglGetCurrentDC());

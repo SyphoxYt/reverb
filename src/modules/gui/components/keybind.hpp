@@ -1,9 +1,10 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include <functional>
 #include <modules/keybinds/manager.hpp>
 #include "base-component.hpp"
 
-namespace eclipse::gui {
+namespace reverb::ui {
     /// @brief Component for picking a keybind.
     class KeybindComponent : public Component {
     public:

@@ -6,10 +6,10 @@
 #include <Geode/binding/GJGameLevel.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(ShowTotalAttempts) {
         void init() override {
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.labels")
                 ->addToggle("level.showtotalattempts")
                 ->handleKeybinds()
                 ->setDescription();

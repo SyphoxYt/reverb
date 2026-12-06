@@ -1,6 +1,6 @@
-import QtQuick
+﻿import QtQuick
 import QtQuick.Layouts
-import RawTrampis.Life
+import Reverb.Life
 
 GlassSurface {
     id: previewCard

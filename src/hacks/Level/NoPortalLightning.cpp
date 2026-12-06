@@ -5,10 +5,10 @@
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
 
-namespace eclipse::hacks::Level {
+namespace reverb::hacks::Level {
     class $hack(NoPortalLightning) {
         void init() override {
-            gui::MenuTab::find("tab.level")
+            reverb::ui::MenuTab::find("tab.player")
                     ->addToggle("level.noportallightning")
                     ->setDescription()
                     ->handleKeybinds();

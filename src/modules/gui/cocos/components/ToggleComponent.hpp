@@ -1,11 +1,12 @@
 #pragma once
+#include <modules/gui/namespace.hpp>
 #include "BaseComponentNode.hpp"
 
 #include <modules/gui/cocos/nodes/CCMenuItemExt.hpp>
 #include <modules/gui/cocos/popup/options-popup.hpp>
 #include <modules/gui/components/toggle.hpp>
 
-namespace eclipse::gui::cocos {
+namespace reverb::ui::cocos {
     class ToggleComponentNode : public BaseComponentNode<ToggleComponentNode, cocos2d::CCMenu, ToggleComponent, float> {
     protected:
         CCMenuItemToggler* m_toggler = nullptr;

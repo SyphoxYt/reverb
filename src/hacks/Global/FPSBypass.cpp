@@ -11,7 +11,7 @@ constexpr float MAX_FPS = 100000.f;
 #include <Geode/modify/GameManager.hpp>
 #endif
 
-namespace eclipse::hacks::Global {
+namespace reverb::hacks::Global {
     class $hack(FPSBypass) {
     public:
         #ifdef GEODE_IS_WINDOWS
@@ -48,7 +48,7 @@ namespace eclipse::hacks::Global {
             if (!sdl || !sdl->shouldLoad()) return;
             #endif
 
-            auto tab = gui::MenuTab::find("tab.global");
+            auto tab = reverb::ui::MenuTab::find("tab.display");
             tab->addFloatToggle("global.fpsbypass", "global.fpsbypass", MIN_FPS, MAX_FPS, "%.0f FPS")
                ->handleKeybinds()
                ->toggleCallback([GEODE_MACOS(sdl)] {

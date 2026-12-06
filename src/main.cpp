@@ -47,7 +47,7 @@
 #include <modules/gui/imgui/imgui.hpp>
 #include <modules/gui/imgui/layouts/tabbed.hpp>
 
-using namespace eclipse;
+using namespace reverb;
 
 static bool s_isInitialized = false;
 static bool s_settingsImportPromptQueued = false;
@@ -73,7 +73,7 @@ static std::string normalizeSearchText(std::string value) {
     return value;
 }
 
-static bool applySearchToComponent(gui::Component* component, std::string const& query, bool inheritedMatch = false) {
+static bool applySearchToComponent(reverb::ui::Component* component, std::string const& query, bool inheritedMatch = false) {
     auto title = normalizeSearchText(i18n::get(component->getTitle()));
     auto description = normalizeSearchText(i18n::get(component->getDescription()));
     auto id = normalizeSearchText(component->getId());
@@ -85,14 +85,14 @@ static bool applySearchToComponent(gui::Component* component, std::string const&
     );
 
     bool descendantMatch = false;
-    if (component->getType() == gui::ComponentType::Toggle) {
-        if (auto* options = static_cast<gui::ToggleComponent*>(component)->getOptions()) {
+    if (component->getType() == reverb::ui::ComponentType::Toggle) {
+        if (auto* options = static_cast<reverb::ui::ToggleComponent*>(component)->getOptions()) {
             for (auto const& child : options->getComponents()) {
                 descendantMatch = applySearchToComponent(child.get(), query, inheritedMatch || ownMatch) || descendantMatch;
             }
         }
-    } else if (component->getType() == gui::ComponentType::FloatToggle) {
-        if (auto* options = static_cast<gui::FloatToggleComponent*>(component)->getOptions()) {
+    } else if (component->getType() == reverb::ui::ComponentType::FloatToggle) {
+        if (auto* options = static_cast<reverb::ui::FloatToggleComponent*>(component)->getOptions()) {
             for (auto const& child : options->getComponents()) {
                 descendantMatch = applySearchToComponent(child.get(), query, inheritedMatch || ownMatch) || descendantMatch;
             }
@@ -100,8 +100,8 @@ static bool applySearchToComponent(gui::Component* component, std::string const&
     }
 
     bool matched = inheritedMatch || ownMatch || descendantMatch;
-    if (matched) component->addFlag(gui::ComponentFlags::SearchedFor);
-    else component->removeFlag(gui::ComponentFlags::SearchedFor);
+    if (matched) component->addFlag(reverb::ui::ComponentFlags::SearchedFor);
+    else component->removeFlag(reverb::ui::ComponentFlags::SearchedFor);
     return matched;
 }
 
@@ -155,7 +155,7 @@ static std::vector<MenuSettingsSource> findMenuSettingsSources() {
         }
         if (compactIdentity.find("qolmod") != std::string::npos) return "QOLMod";
         if (compactIdentity.find("eclipsemenu") != std::string::npos || compactName == "eclipse" ||
-            compactId == "eclipse" || compactId.ends_with(".eclipse")) return "Eclipse";
+            compactId == "eclipse" || compactId.ends_with(".eclipse")) return "Compatible Menu";
         if (compactIdentity.find("icreate") != std::string::npos) return "iCreate";
         if (compactIdentity.find("prismmenu") != std::string::npos || compactName == "prism") return "Prism Menu";
         if (compactName == "gdhm" || compactId.ends_with(".gdhm") || compactId == "gdhm") return "GDHM";
@@ -266,7 +266,7 @@ static size_t importMenuSettings(MenuSettingsSource const& source) {
     }
 
     // Mega Hack v9 separates its values by type and stores enabled features in
-    // the DEFAULT profile. Map only features with a clear RawTrampis equivalent.
+    // the DEFAULT profile. Map only features with a clear Reverb equivalent.
     static constexpr std::array<std::pair<std::string_view, std::string_view>, 6> numericMap = {{
         {"DISPLAY/FPS/SPINNER", "global.fpsbypass"},
         {"DISPLAY/PHYSICS_BYPASS/SPINNER", "global.tpsbypass"},
@@ -367,7 +367,7 @@ static void promptForMenuSettingsImport() {
 
     auto popup = geode::PopupManager::get().quickPopup(
         "Import Settings",
-        fmt::format("Detected {}. RawTrampis will copy matching settings, including supported Mega Hack profile toggles and values. Other menu settings are matched against compatible RawTrampis options. Only matched settings will change.", names),
+        fmt::format("Detected {}. Reverb will copy matching settings, including supported Mega Hack profile toggles and values. Other menu settings are matched against compatible Reverb options. Only matched settings will change.", names),
         "Skip", "Copy Settings",
         [sources = std::move(sources)](auto*, bool copySettings) {
             if (copySettings) {
@@ -396,13 +396,13 @@ static void toggleMenu(keybinds::KeyEvent evt = {}) {
     // only on key-down. Ignore releases in case a caller ever forwards them here.
     if (evt.props.key != keybinds::Keys::None && !evt.down) return;
 
-    auto& engine = gui::Engine::get();
+    auto& engine = reverb::ui::Engine::get();
     // Reconcile from actual renderer state so an interrupted window animation or
     // a renderer transition cannot make the hotkey open a second time instead
     // of closing the existing menu.
     engine.toggle();
     config::save();
-    gui::ThemeManager::get()->saveTheme();
+    reverb::ui::ThemeManager::get()->saveTheme();
 }
 
 class $modify(ClearCacheGMHook, GameManager) {
@@ -411,7 +411,7 @@ class $modify(ClearCacheGMHook, GameManager) {
     }
 };
 
-class $modify(EclipseButtonMLHook, MenuLayer) {
+class $modify(ReverbButtonMLHook, MenuLayer) {
     bool init() override {
         if (!MenuLayer::init()) return false;
         // Geode loads mod binaries before AppDelegate and the initial scene are
@@ -433,12 +433,12 @@ class $modify(EclipseButtonMLHook, MenuLayer) {
         // until the scene transition and any existing dialogs have finished.
         promptForMenuSettingsImport();
 
-        // #ifdef ECLIPSE_DEBUG_BUILD
+        // #ifdef REVERB_DEBUG_BUILD
         // {
         //     auto menu = this->getChildByID("bottom-menu");
         //     auto rendererSwitchButton = CCMenuItemSpriteExtra::create(
         //         cocos2d::CCSprite::createWithSpriteFrameName("GJ_editModeBtn_001.png"),
-        //         this, menu_selector(EclipseButtonMLHook::onToggleRenderer)
+        //         this, menu_selector(ReverbButtonMLHook::onToggleRenderer)
         //     );
         //     rendererSwitchButton->setID("render-switch"_spr);
         //     menu->addChild(rendererSwitchButton);
@@ -447,19 +447,19 @@ class $modify(EclipseButtonMLHook, MenuLayer) {
         // #endif
 
         if (s_isInitialized) {
-            updater::checkForUpdates();
+            reverb::updater::checkForUpdates();
             return true;
         }
 
         // Compile blur shader
-        gui::blur::init();
+        reverb::ui::blur::init();
 
         // Initialize the GUI engine.
-        gui::Engine::get().init();
+        reverb::ui::Engine::get().init();
 
-        #ifdef ECLIPSE_USE_FLOATING_BUTTON
+        #ifdef REVERB_USE_FLOATING_BUTTON
         // This will create the floating button and keep it across scenes
-        gui::FloatingButton::get()->setCallback([]{ toggleMenu(); });
+        reverb::ui::FloatingButton::get()->setCallback([]{ toggleMenu(); });
         #endif
 
         // Register the keybind
@@ -468,18 +468,22 @@ class $modify(EclipseButtonMLHook, MenuLayer) {
         key.setKey(config::get<keybinds::KeybindProps>("menu.toggleKey", keybinds::KeybindProps{keybinds::Keys::Tab}));
         key.setInitialized(true);
         hack::lateInitializeHacks();
+        // Module controls are attached during late initialization, after the
+        // renderer creates its tab list. Sort once more now so first launch and
+        // the Auto Sort action share the exact same component order.
+        reverb::ui::Engine::get().sortComponentsToDefaultOrder();
 
         s_isInitialized = true;
-        updater::checkForUpdates();
+        reverb::updater::checkForUpdates();
 
         return true;
     }
 
     // void onToggleRenderer(CCObject* sender) {
-    //     auto type = gui::Engine::getRendererType() == gui::RendererType::ImGui
-    //                     ? gui::RendererType::Cocos2d
-    //                     : gui::RendererType::ImGui;
-    //     gui::ThemeManager::get()->setRenderer(type);
+    //     auto type = reverb::ui::Engine::getRendererType() == reverb::ui::RendererType::ImGui
+    //                     ? reverb::ui::RendererType::Cocos2d
+    //                     : reverb::ui::RendererType::ImGui;
+    //     reverb::ui::ThemeManager::get()->setRenderer(type);
     // }
 };
 
@@ -496,7 +500,7 @@ public:
             hack->update();
 
         keybinds::Manager::get()->update();
-        gui::blur::update(dt);
+        reverb::ui::blur::update(dt);
     }
 };
 
@@ -522,7 +526,7 @@ $on_mod(Loaded) {
     // Load keybinds
     keybinds::Manager::get()->init();
 
-    gui::ThemeManager::get();
+    reverb::ui::ThemeManager::get();
 
     // Add bitmap fonts to texture search path
     auto bmfontPath = geode::Mod::get()->getConfigDir() / "bmfonts";
@@ -535,11 +539,11 @@ $on_mod(Loaded) {
     utils::get<cocos2d::CCFileUtils>()->addSearchPath(geode::utils::string::pathToString(bmfontPath).c_str());
     geode::log::info("Added bitmap fonts to search path: {}", bmfontPath);
 
-    // Keep branding, theme selection, and search together in the RawTrampis tab.
+    // Keep branding, theme selection, and search together in the Reverb tab.
     {
-        using namespace gui;
-        auto tab = MenuTab::find("tab.rawtrampis");
-        tab->addLabel("rawtrampis.pro-label");
+        using namespace reverb::ui;
+        auto tab = MenuTab::find("tab.reverb");
+        tab->addLabel("reverb.pro-label");
         auto availableThemes = ThemeManager::listAvailableThemes();
         std::vector<std::string> themeNames = {};
         for (auto const& theme : availableThemes) {
@@ -558,7 +562,8 @@ $on_mod(Loaded) {
                 if (value < 0 || value >= static_cast<int>(availableThemes.size())) return;
                 if (!ThemeManager::get()->loadTheme(availableThemes[value].path)) return;
                 config::set("themeIndex", value);
-                ThemeManager::get()->setUIScale(config::getTemp<float>("uiScale", 1.f));
+                config::save();
+                config::setTemp("uiScale", ThemeManager::get()->getUIScale() / 1.04f);
                 ThemeManager::get()->saveTheme();
             });
         }
@@ -581,13 +586,14 @@ $on_mod(Loaded) {
             ->setDescription()->callback([searchInput](bool value) {
                 searchInput->setFlags(value ? ComponentFlags::StartWithKeyboardFocus : ComponentFlags::None);
             });
-        tab->addButton("rawtrampis.clear-search")->callback([searchInput] {
+        tab->addButton("reverb.clear-search")->callback([searchInput] {
             searchInput->setValue("");
             searchInput->triggerCallback("");
         })->setDescription();
-        tab->addButton("rawtrampis.sort-tabs")->callback([] {
-            auto* renderer = imgui::ImGuiRenderer::get();
-            auto* layout = renderer ? dynamic_cast<imgui::TabbedLayout*>(renderer->getLayout().get()) : nullptr;
+        tab->addButton("reverb.sort-tabs")->callback([] {
+            reverb::ui::Engine::get().sortComponentsToDefaultOrder();
+            auto* renderer = reverb::ui::imgui::ImGuiRenderer::get();
+            auto* layout = renderer ? dynamic_cast<reverb::ui::imgui::TabbedLayout*>(renderer->getLayout().get()) : nullptr;
             if (!layout) {
                 geode::Notification::create("Auto Sort Tabs requires the Tabbed menu layout", geode::NotificationIcon::Warning)->show();
                 return;
@@ -598,9 +604,9 @@ $on_mod(Loaded) {
             }
             geode::Notification::create("Tabs returned to the default layout", geode::NotificationIcon::Info)->show();
         })->setDescription()->setFlags(ComponentFlags::DisableCocos);
-        tab->addButton("rawtrampis.reset-theme")->callback([availableThemes = ThemeManager::listAvailableThemes()] {
+        tab->addButton("reverb.reset-theme")->callback([availableThemes = ThemeManager::listAvailableThemes()] {
             auto it = std::ranges::find_if(availableThemes, [](ThemeMeta const& theme) {
-                return theme.path.filename() == "rawtrampis-blue.json";
+                return theme.path.filename() == "signal-tide.json";
             });
             if (it == availableThemes.end()) return;
             auto index = static_cast<int>(std::distance(availableThemes.begin(), it));
@@ -609,24 +615,26 @@ $on_mod(Loaded) {
             ThemeManager::get()->saveTheme();
         })->setDescription();
 
-        auto profileName = tab->addInputText("rawtrampis.profile-name", "profileName");
-        profileName->setValue(config::get<std::string>("rawtrampis.profile-name", "My Pro Setup"));
-        profileName->callback([](std::string value) { config::set("rawtrampis.profile-name", value); });
-        tab->addButton("rawtrampis.save-profile")->callback([profileName] {
+        auto profileName = tab->addInputText("reverb.profile-name", "profileName");
+        profileName->setValue(config::get<std::string>(
+            "reverb.profile-name", "My Pro Setup"
+        ));
+        profileName->callback([](std::string value) { config::set("reverb.profile-name", value); });
+        tab->addButton("reverb.save-profile")->callback([profileName] {
             auto name = safeProfileName(profileName->getValue());
             config::saveProfile(name);
             config::save();
         })->setDescription();
-        tab->addButton("rawtrampis.load-profile")->callback([profileName] {
+        tab->addButton("reverb.load-profile")->callback([profileName] {
             auto name = safeProfileName(profileName->getValue());
             auto availableProfiles = config::getProfiles();
             if (std::ranges::find(availableProfiles, name) != availableProfiles.end()) config::loadProfile(name);
         })->setDescription();
 
         auto settingsFilter = geode::utils::file::FilePickOptions::Filter{
-            "RawTrampis Settings (*.json)", {"*.json"}
+            "Reverb Settings (*.json)", {"*.json"}
         };
-        tab->addButton("rawtrampis.export-settings")->callback([settingsFilter] {
+        tab->addButton("reverb.export-settings")->callback([settingsFilter] {
             geode::async::spawn(
                 geode::utils::file::pick(geode::utils::file::PickMode::SaveFile,
                     {geode::Mod::get()->getSaveDir(), {settingsFilter}}),
@@ -636,9 +644,9 @@ $on_mod(Loaded) {
                     if (!path) return;
                     auto output = *path;
                     if (output.extension() != ".json") output.replace_extension(".json");
-                    gui::ThemeManager::get()->saveTheme();
+                    reverb::ui::ThemeManager::get()->saveTheme();
                     matjson::Value bundle = matjson::Value::object();
-                    bundle.set("format", "rawtrampis.settings");
+                    bundle.set("format", "reverb.settings");
                     bundle.set("version", 1);
                     bundle.set("config", config::getStorage());
                     auto themePath = geode::Mod::get()->getSaveDir() / "theme.json";
@@ -647,14 +655,14 @@ $on_mod(Loaded) {
                     auto written = geode::utils::file::writeStringSafe(output, bundle.dump(2));
                     if (written.isErr()) {
                         geode::Notification::create("Settings export failed", geode::NotificationIcon::Error)->show();
-                        geode::log::error("Failed to export RawTrampis settings: {}", written.unwrapErr());
+                        geode::log::error("Failed to export Reverb settings: {}", written.unwrapErr());
                         return;
                     }
-                    geode::Notification::create("RawTrampis settings exported", geode::NotificationIcon::Info)->show();
+                    geode::Notification::create("Reverb settings exported", geode::NotificationIcon::Info)->show();
                 }
             );
         })->setDescription();
-        tab->addButton("rawtrampis.import-settings")->callback([settingsFilter] {
+        tab->addButton("reverb.import-settings")->callback([settingsFilter] {
             auto importSettingsFrom = [settingsFilter] {
                 geode::async::spawn(
                     geode::utils::file::pick(geode::utils::file::PickMode::OpenFile,
@@ -663,15 +671,16 @@ $on_mod(Loaded) {
                         if (!result) return;
                         auto path = std::move(result).unwrap();
                         if (!path) return;
-                        gui::Engine::queueAfterDrawing([path = *path] {
+                        reverb::ui::Engine::queueAfterDrawing([path = *path] {
                             auto parsed = geode::utils::file::readJson(path);
                             if (parsed.isErr() || !parsed.unwrap().isObject()) {
-                                geode::Notification::create("Invalid RawTrampis settings file", geode::NotificationIcon::Error)->show();
+                                geode::Notification::create("Invalid Reverb settings file", geode::NotificationIcon::Error)->show();
                                 return;
                             }
                             auto const& root = parsed.unwrap();
                             auto format = root["format"].as<std::string>();
-                            bool isBundle = format.isOk() && format.unwrap() == "rawtrampis.settings";
+                            bool isBundle = format.isOk() &&
+                                (format.unwrap() == "reverb.settings");
                             auto const& values = isBundle ? root["config"] : root;
                             if (!values.isObject()) {
                                 geode::Notification::create("Settings file has no valid config object", geode::NotificationIcon::Error)->show();
@@ -690,8 +699,8 @@ $on_mod(Loaded) {
                             if (isBundle && root["theme"].isObject()) {
                                 auto temporaryTheme = geode::Mod::get()->getSaveDir() / "theme-import.json";
                                 auto savedTheme = geode::utils::file::writeStringSafe(temporaryTheme, root["theme"].dump(2));
-                                if (savedTheme.isOk() && gui::ThemeManager::get()->loadTheme(temporaryTheme)) {
-                                    gui::ThemeManager::get()->saveTheme();
+                                if (savedTheme.isOk() && reverb::ui::ThemeManager::get()->loadTheme(temporaryTheme)) {
+                                    reverb::ui::ThemeManager::get()->saveTheme();
                                     themeImported = true;
                                 }
                                 std::error_code ec;
@@ -704,7 +713,7 @@ $on_mod(Loaded) {
                     }
                 );
             };
-            geode::createQuickPopup("Import RawTrampis Settings",
+            geode::createQuickPopup("Import Reverb Settings",
                 "Matching settings in this file will replace their current values. Continue?",
                 "Cancel", "Choose File", [importSettingsFrom](auto*, bool confirmed) {
                     if (confirmed) importSettingsFrom();
@@ -714,11 +723,17 @@ $on_mod(Loaded) {
 
     // Add the appearance, accessibility, and animation controls to Interface.
     {
-        using namespace gui;
+        using namespace reverb::ui;
         auto tab = MenuTab::find("tab.interface");
-        tab->addInputFloat("interface.ui-scale", "uiScale", 0.75f, 2.f, "x%.3f")
+        // Keep the Mega Hack tab hierarchy intact even when Reverb has no
+        // screenshot-specific options enabled in this build.
+        (void)MenuTab::find("tab.screenshot");
+        // The theme owns scale persistence; seed this temporary drag input
+        // from the loaded theme so it never starts at the generic zero value.
+        config::setTemp("uiScale", ThemeManager::get()->getUIScale() / 1.04f);
+        tab->addInputFloat("interface.ui-scale", "uiScale", 0.75f / 1.04f, 2.f / 1.04f, "x%.2f")
            ->callback([](float value) {
-               ThemeManager::get()->setUIScale(value);
+               ThemeManager::get()->setUIScale(value * 1.04f);
            })->disableSaving()->setFlags(ComponentFlags::DisableCocos);
         config::setIfEmpty("interface.dpi-scaling", true);
         tab->addToggle("interface.dpi-scaling")
@@ -740,12 +755,16 @@ $on_mod(Loaded) {
 
         tab->addCombo("interface.layout-type", "layout", {"Tabbed", "Panel", "Sidebar"}, 0)
            ->callback([](int value) {
-               ThemeManager::get()->setLayoutMode(static_cast<imgui::LayoutMode>(value));
+               ThemeManager::get()->setLayoutMode(static_cast<reverb::ui::imgui::LayoutMode>(value));
            })->disableSaving()->setFlags(ComponentFlags::DisableCocos);
 
-        tab->addCombo("interface.style", "style", imgui::THEME_NAMES, 0)
+        // The visual style selector is intentionally a single-choice setting:
+        // Violet Current is the control-style label for this release.
+        config::set("style", 0);
+        tab->addCombo("interface.style", "style", reverb::ui::imgui::THEME_NAMES, 0)
            ->callback([](int value) {
-               ThemeManager::get()->setComponentTheme(static_cast<imgui::ComponentTheme>(value));
+               if (value >= 0 && value < static_cast<int>(reverb::ui::imgui::THEME_VALUES.size()))
+                   ThemeManager::get()->setComponentTheme(reverb::ui::imgui::THEME_VALUES[value]);
            })->disableSaving()->setFlags(ComponentFlags::DisableCocos);
 
         auto blurToggle = tab->addToggle("interface.enable-blur", "blurEnabled")
@@ -789,7 +808,7 @@ $on_mod(Loaded) {
         config::setIfEmpty<bool>("menu.horizontallyCenter", true);
         tab->addToggle("menu.horizontallyCenter")->setFlags(ComponentFlags::OnlyTabbed);
 
-    #ifdef ECLIPSE_USE_FLOATING_BUTTON
+    #ifdef REVERB_USE_FLOATING_BUTTON
 
         config::setIfEmpty<float>("float-btn.max-opacity", 1.f);
         config::setIfEmpty<float>("float-btn.min-opacity", 0.5f);
@@ -860,11 +879,11 @@ $on_mod(Loaded) {
     );
 
     geode::listenForSettingChanges<std::string>("menu-style", [](std::string const& style) {
-        auto renderer = style == "ImGui" ? gui::RendererType::ImGui : gui::RendererType::Cocos2d;
+        auto renderer = style == "ImGui" ? reverb::ui::RendererType::ImGui : reverb::ui::RendererType::Cocos2d;
         // The setting can change from inside the Cocos popup itself. Defer
         // destruction until after the setting callback/event stack unwinds.
         geode::queueInMainThread([renderer] {
-            gui::Engine::get().setRenderer(renderer);
+            reverb::ui::Engine::get().setRenderer(renderer);
         });
     });
 
