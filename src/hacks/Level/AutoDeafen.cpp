@@ -326,14 +326,16 @@ namespace reverb::hacks::Level {
                        });
                    options->addToggle("level.autodeafen.include-practice")->setDescription();
                });
+
+            // Keep the chord controls adjacent to Auto Deafen in the main list.
             s_chordLabelComponent = tab->addLabel("level.autodeafen.chord-label");
             s_chordLabelComponent->setText(fmt::format("Deafen Chord: {}", config::get<std::string>(kChordConfig, "F10")));
             s_chordLabelComponent->setDescription("Use the capture button, press the keys together, and release them to save. Up to five keys are supported.");
             tab->addButton("level.autodeafen.capture")
-               ->setDescription(
-                   "Click to start capture, hold the desired keys together, then release all keys to save. Escape cancels."
-               )
-               ->callback([] { beginChordCapture(); });
+                ->setDescription(
+                    "Click to start capture, hold the desired keys together, then release all keys to save. Escape cancels."
+                )
+                ->callback([] { beginChordCapture(); });
 
             if (!s_chordCaptureListenerAdded) {
                 s_chordCaptureListenerAdded = true;

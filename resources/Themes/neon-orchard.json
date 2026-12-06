@@ -1,0 +1,53 @@
+{
+  "details": {
+    "author": "Trampis",
+    "name": "Neon Orchard",
+    "description": "Fresh lime and ultraviolet highlights on deep plum.",
+    "layout": 0,
+    "renderer": 0,
+    "schema": 1,
+    "style": 1
+  },
+  "blur": {
+    "blurEnabled": false,
+    "blurRadius": 1.2,
+    "blurSpeed": 0.26
+  },
+  "colors": {
+    "backgroundColor": "211D32FF",
+    "borderColor": "4C3D67FF",
+    "buttonActivatedColor": "76D64FFF",
+    "buttonActiveForeground": "FFFFFFFF",
+    "buttonBackgroundColor": "453661FF",
+    "buttonDisabledColor": "16263870",
+    "buttonDisabledForeground": "A6AAB5FF",
+    "buttonForegroundColor": "F7F7FAFF",
+    "buttonHoveredColor": "C078FFFF",
+    "buttonHoveredForeground": "FFFFFFFF",
+    "checkboxBackgroundColor": "10243A80",
+    "checkboxCheckmarkColor": "9CF26CFF",
+    "checkboxForegroundColor": "FFFFFFFF",
+    "disabledColor": "A6AAB5FF",
+    "foregroundColor": "FFFFFFFF",
+    "searchedColor": "D2FFAFFF",
+    "frameBackground": "302743FF",
+    "titleBackgroundColor": "8EEA62FF",
+    "titleForegroundColor": "FFFFFFFF"
+  },
+  "other": {
+    "borderSize": 1.0,
+    "font": "Rubik",
+    "fontSize": 16.0,
+    "framePadding": 3.0,
+    "frameRounding": 4.0,
+    "horizontalInnerSpacing": 8.0,
+    "horizontalSpacing": 12.0,
+    "indentSpacing": 25.0,
+    "uiScale": 1.04,
+    "verticalInnerSpacing": 6.0,
+    "verticalSpacing": 2.0,
+    "windowMargin": 4.0,
+    "windowPadding": 4.0,
+    "windowRounding": 0.0
+  }
+}

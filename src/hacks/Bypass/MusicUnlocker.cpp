@@ -4,6 +4,7 @@
 #include <modules/hack/hack.hpp>
 
 #include <Geode/modify/GameStatsManager.hpp>
+#include <Geode/modify/PlayLayer.hpp>
 
 namespace reverb::hacks::Cosmetic {
     class $hack(PracticeMusic) {
@@ -38,6 +39,15 @@ namespace reverb::hacks::Cosmetic {
 
     REGISTER_HACK(PracticeMusic)
     REGISTER_HACK(MusicCustomizer)
+
+    class $modify(PracticeMusicAttemptHook, PlayLayer) {
+        void resetLevel() {
+            // Geometry Dash caches this flag on PlayLayer. Refresh before the
+            // retry rebuilds its music state so in-level changes apply next run.
+            toggleMusicInPractice();
+            PlayLayer::resetLevel();
+        }
+    };
 
     class $modify(MusicCustomizerGSMHook, GameStatsManager) {
         ENABLE_SAFE_HOOKS_ALL()

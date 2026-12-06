@@ -1,5 +1,23 @@
 # Reverb — Changelog
 
+## v1.0.1 — Menu and performance update
+
+### Menu organization
+- Place Auto Deafen's chord display and Record Deafen Keys directly below Auto Deafen, in that order.
+- Place Hitboxes on Death directly below Show Hitboxes; its death-object option remains nested under that row.
+- Add a Noclip Limits row below Noclip and move Accuracy Limit and Death Limit into its options. Existing enabled limits are carried over automatically.
+- Keep Click Between Steps in Click Between Frames and remove the duplicate standalone Click on Steps row.
+- Keep Shuffle Pitches as its own row directly below Pitch Shift.
+- Add five built-in palettes: Coral Circuit, Blue Hour, Copper Leaf, Violet Static, and Graphite Gold.
+- Add five more palettes: Neon Orchard, Tidal Ember, Obsidian Bloom, Polar Circuit, and Solar Iris.
+- Position end-screen Deaths and Noclip statistics below Geometry Dash's Time row using the live label bounds and scale.
+- Refresh Practice Music Sync's cached PlayLayer setting on each retry, so changes made mid-level apply on the next attempt.
+- Refresh Cheat Indicator visibility, color rules, scale, opacity, and end-screen options as soon as they change.
+- Add the new sibling controls to the tab sort map so they remain directly beneath their parent modules on launch and after Auto Sort.
+
+### Performance
+- Avoid rescanning every child sprite when Geometry Dash adds a glow to an object; Shadow Mode now updates the new glow sprite directly while retaining its existing object and decoration handling.
+
 ## v1.0.0 — Production release
 
 ### Gameplay and practice

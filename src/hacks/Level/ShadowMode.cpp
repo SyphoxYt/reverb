@@ -365,7 +365,11 @@ namespace reverb::hacks::Level {
 
         void addGlow(gd::string frame) {
             GameObject::addGlow(std::move(frame));
-            if (isShadowModeActive()) applyShadowState(this, true);
+            // setGlowColor already handles the new sprite during normal setup.
+            // If GD creates it later, tint only that sprite instead of walking
+            // every descendant of this object again.
+            if (shouldBlackObject(this) && m_glowSprite)
+                ShadowModeSpriteColorHook::apply(m_glowSprite, true);
         }
 
         static void applyShadowState(GameObject* object, bool enabled) {

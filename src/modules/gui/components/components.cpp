@@ -608,12 +608,13 @@ namespace reverb::ui {
 
     #pragma region LabelComponent
 
-    LabelComponent::LabelComponent(std::string title): m_title(std::move(title)) {
+    LabelComponent::LabelComponent(std::string title)
+        : m_id(title), m_title(std::move(title)) {
         m_type = ComponentType::Label;
     }
 
     void LabelComponent::setText(std::string text) { m_title = std::move(text); }
-    std::string const& LabelComponent::getId() const { return m_title; }
+    std::string const& LabelComponent::getId() const { return m_id; }
     std::string const& LabelComponent::getTitle() const { return m_title; }
 
     LabelComponent* LabelComponent::setDescription(std::string description) {

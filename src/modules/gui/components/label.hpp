@@ -19,6 +19,7 @@ namespace reverb::ui {
         LabelComponent* setDescription(std::string description) override;
 
     private:
+        std::string m_id;
         std::string m_title;
     };
 }

@@ -126,6 +126,9 @@ namespace reverb::hacks::Player {
             config::setIfEmpty("player.noclip.color", reverb::ui::Colors::RED);
             config::setIfEmpty("player.noclip.acclimit", 95.f);
             config::setIfEmpty("player.noclip.deathlimit", 2);
+            config::setIfEmpty("player.noclip.limits",
+                config::get<bool>("player.noclip.acclimit.toggle", false) ||
+                config::get<bool>("player.noclip.deathlimit.toggle", false));
             config::setIfEmpty("player.noclip.progress-enable", 5.f);
 
             tab->addToggle("player.noclip")
@@ -135,8 +138,6 @@ namespace reverb::hacks::Player {
                    options->addToggle("player.noclip.p1");
                    options->addToggle("player.noclip.p2");
                    options->addFloatToggle("player.noclip.progress-enable", 0.f, 100.f, "%.0f%%")->setDescription();
-                   options->addFloatToggle("player.noclip.acclimit", 0.01f, 100.f, "%.2f")->handleKeybinds();
-                   options->addIntToggle("player.noclip.deathlimit", 1, 100)->handleKeybinds();
                    options->addToggle("player.noclip.tint");
                    options->addColorComponent("player.noclip.color");
                    options->addInputFloat("player.noclip.opacity", 0.f, 100.f, "%.0f%");
@@ -152,6 +153,34 @@ namespace reverb::hacks::Player {
     };
 
     REGISTER_HACK(Noclip)
+
+    class $hack(NoclipLimits) {
+        void init() override {
+            auto tab = reverb::ui::MenuTab::find("tab.level");
+            tab->addToggle("player.noclip.limits")
+                ->setDescription()
+                ->handleKeybinds()
+                ->addOptions([](auto options) {
+                    options->addFloatToggle("player.noclip.acclimit", 0.01f, 100.f, "%.2f")
+                        ->handleKeybinds()
+                        ->setDescription();
+                    options->addIntToggle("player.noclip.deathlimit", 1, 100)
+                        ->handleKeybinds()
+                        ->setDescription("End the noclip attempt after this many deaths.");
+                });
+        }
+
+        [[nodiscard]] bool isCheating() const override {
+            return config::get<bool>("player.noclip", false) &&
+                config::get<bool>("player.noclip.limits", false) &&
+                (config::get<bool>("player.noclip.acclimit.toggle", false) ||
+                 config::get<bool>("player.noclip.deathlimit.toggle", false));
+        }
+
+        [[nodiscard]] const char* getId() const override { return "Noclip Limits"; }
+    };
+
+    REGISTER_HACK(NoclipLimits)
 
     class $modify(NoClipPLHook, PlayLayer) {
         struct Fields {
@@ -185,13 +214,15 @@ namespace reverb::hacks::Player {
                 if (!fields->m_progressNoclipActivated) return PlayLayer::destroyPlayer(player, object);
             }
 
-            if (config::get<bool>("player.noclip.acclimit.toggle", false)) {
+            if (config::get<bool>("player.noclip.limits", false) &&
+                config::get<bool>("player.noclip.acclimit.toggle", false)) {
                 auto acc = config::getTemp<double>("noclipAccuracy", 100.0);
                 auto limit = config::get<double>("player.noclip.acclimit", 95.0);
                 if (acc < limit)
                     return PlayLayer::destroyPlayer(player, object);
             }
-            if (config::get<bool>("player.noclip.deathlimit.toggle", false)) {
+            if (config::get<bool>("player.noclip.limits", false) &&
+                config::get<bool>("player.noclip.deathlimit.toggle", false)) {
                 auto deaths = config::getTemp<int>("noclipDeaths", 0);
                 auto limit = config::get<int>("player.noclip.deathlimit", 2);
                 if (deaths >= limit)
@@ -308,7 +339,9 @@ namespace reverb::hacks::Player {
                     auto deaths = config::getTemp<int>("noclipDeaths", 0);
                     config::setTemp<int>("noclipDeaths", deaths + 1);
                     reverb::hacks::Level::countAutoDeafenNoclipDeath();
-                    if (config::get<bool>("player.noclip.deathlimit.toggle", false) && deaths + 1 >= config::get<int>("player.noclip.deathlimit", 0))
+                    if (config::get<bool>("player.noclip.limits", false) &&
+                        config::get<bool>("player.noclip.deathlimit.toggle", false) &&
+                        deaths + 1 >= config::get<int>("player.noclip.deathlimit", 0))
                         utils::get<PlayLayer>()->destroyPlayer(m_player1, nullptr);
                 } else if (!fields->m_deathIntervals.empty()) {
                     fields->m_deathIntervals.back().end = pct;
@@ -358,42 +391,43 @@ namespace reverb::hacks::Player {
             auto fields = m_fields.self();
             bool isPlatformer = m_playLayer->m_level && m_playLayer->m_level->isPlatformer();
 
-            auto* jumpsLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("jumps-label"));
             auto* timeLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("time-label"));
 
-            if (!jumpsLabel || !timeLabel) {
-                for (auto* child : geode::cocos::CCArrayExt<cocos2d::CCNode*>(m_mainLayer->getChildren())) {
-                    auto* lbl = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(child);
-                    if (!lbl) continue;
-                    std::string_view str = lbl->getString();
-                    if (!jumpsLabel && str.starts_with("Jumps:")) jumpsLabel = lbl;
-                    else if (!timeLabel && str.starts_with("Time:")) timeLabel = lbl;
+            // End-screen layout options can change the built-in label IDs, so locate
+            // the visible Time row by its live text before placing our extra stats.
+            for (auto* child : geode::cocos::CCArrayExt<cocos2d::CCNode*>(m_mainLayer->getChildren())) {
+                auto* lbl = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(child);
+                if (!lbl || !lbl->isVisible()) continue;
+                std::string_view text = lbl->getString();
+                if (text.starts_with("Time:")) {
+                    timeLabel = lbl;
+                    break;
                 }
             }
 
             auto winSize = cocos2d::CCDirector::get()->getWinSize();
             float centerX = timeLabel ? timeLabel->getPositionX() : winSize.width / 2.f;
-            // Use the live Geometry Dash label scale and row spacing. This keeps the
-            // extra stats aligned with the game's own end-screen sizing options.
             float targetScale = timeLabel ? timeLabel->getScale() : fields->m_origScale;
-            float lineStep = (jumpsLabel && timeLabel)
-                ? std::max(12.f, std::abs(jumpsLabel->getPositionY() - timeLabel->getPositionY()))
-                : std::max(16.f, 24.f * targetScale);
-            float nextY = timeLabel ? timeLabel->getPositionY() - lineStep : winSize.height / 2.f + 6.f;
+            float timeBottom = timeLabel
+                ? timeLabel->getPositionY() - timeLabel->getContentSize().height * targetScale * 0.5f
+                : winSize.height / 2.f + 12.f * targetScale;
+            float nextY = timeBottom - 5.f * targetScale;
 
             if (fields->m_deathsLabel) {
                 fields->m_deathsLabel->stopAllActions();
                 fields->m_deathsLabel->setOpacity(255);
                 fields->m_deathsLabel->setScale(targetScale);
-                fields->m_deathsLabel->setPosition({centerX, nextY});
-                nextY -= lineStep;
+                float halfHeight = fields->m_deathsLabel->getContentSize().height * targetScale * 0.5f;
+                fields->m_deathsLabel->setPosition({centerX, nextY - halfHeight});
+                nextY -= halfHeight * 2.f + 5.f * targetScale;
             }
 
             if (fields->m_noclipBtn) {
                 fields->m_noclipBtn->stopAllActions();
                 fields->m_noclipBtn->setScale(targetScale);
                 fields->m_noclipBtn->m_baseScale = targetScale;
-                fields->m_noclipBtn->setPosition({centerX, nextY});
+                float halfHeight = fields->m_noclipBtn->getContentSize().height * targetScale * 0.5f;
+                fields->m_noclipBtn->setPosition({centerX, nextY - halfHeight});
                 auto pulse = cocos2d::CCSequence::create(
                     cocos2d::CCScaleTo::create(0.65f, targetScale * 1.07f),
                     cocos2d::CCScaleTo::create(0.65f, targetScale),

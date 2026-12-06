@@ -390,18 +390,22 @@ namespace reverb::hacks::Labels {
                ->handleKeybinds()
                ->addOptions([](auto options) {
                    options->addToggle("labels.cheat-indicator.endscreen")
-                          ->setDescription();
+                          ->setDescription()
+                          ->callback([](bool) { updateLabels(); });
                    options->addToggle("labels.cheat-indicator.only-cheating")
-                          ->setDescription();
+                          ->setDescription()
+                          ->callback([](bool) { updateLabels(); });
                    options->addCombo("labels.cheat-indicator.ruleset", {
                               i18n::get_("labels.cheat-indicator.ruleset.all"),
                               i18n::get_("labels.cheat-indicator.ruleset.pointercrate")
-                          }, 0)->setDescription();
+                          }, 0)->setDescription()
+                          ->callback([](int) { updateLabels(); });
                    options->addInputFloat("labels.cheat-indicator.scale", 0.1f, 2.f, "%.1f")
                           ->setDescription()
                           ->callback([](float) { updateLabels(); });
                    options->addInputFloat("labels.cheat-indicator.opacity", 0.f, 1.f, "%.2f")
-                          ->setDescription();
+                          ->setDescription()
+                          ->callback([](float) { updateLabels(); });
                    options->addCombo("labels.cheat-indicator.alignment", {
                               i18n::get_("labels.alignment.top-left"),
                               i18n::get_("labels.alignment.top-center"),

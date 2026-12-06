@@ -481,9 +481,11 @@ namespace reverb::hacks::Level {
                     });
             });
 
-            tab->addToggle("level.showhitboxes.ondeath")->handleKeybinds()->addOptions([](auto optionsOnDeath) {
-                optionsOnDeath->addToggle("level.showhitboxes.ondeath.player");
-            });
+            tab->addToggle("level.showhitboxes.ondeath")
+                ->handleKeybinds()
+                ->addOptions([](auto optionsOnDeath) {
+                    optionsOnDeath->addToggle("level.showhitboxes.ondeath.player");
+                });
 
             config::addDelegate("level.showhitboxes", []() {
                 if (auto hitbox = ShowHitboxesGJBGLHook::get()) {

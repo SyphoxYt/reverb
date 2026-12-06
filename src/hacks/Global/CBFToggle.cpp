@@ -13,15 +13,6 @@ namespace reverb::hacks::Player {
 
         void init() override {
             config::setTemp("syzzi.click_between_frames.toggle", false);
-            reverb::ui::MenuTab::find("tab.level")->addToggle("global.clickonsteps")
-                ->handleKeybinds()
-                ->setDescription()
-                ->callback([](bool enabled) {
-                    utils::get<GameManager>()->setGameVariable(GameVar::ClickOnSteps, enabled);
-                    if (auto* layer = utils::get<GJBaseGameLayer>())
-                        layer->m_clickOnSteps = enabled;
-                })
-                ->disableSaving();
             m_toggle = reverb::ui::MenuTab::find("tab.level")
                 ->addToggle("player.click-between-frames", "syzzi.click_between_frames.toggle");
             m_toggle->handleKeybinds()->setDescription("Requires the Click Between Frames mod.")

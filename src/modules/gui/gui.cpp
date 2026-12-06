@@ -289,14 +289,16 @@ namespace reverb::ui {
             });
             else if (title == "tab.level") tab.sortComponents({
                 "level.zeropercentpractice", "bypass.pausebuffering", "level.platgamemodes", "player.autoclick",
-                "level.autodeafen", "player.autokill", "level.automusicsync", "level.autopickupcoins",
-                "level.autosongdownload", "syzzi.click_between_frames.toggle", "global.clickonsteps", "bypass.checkpointlimit",
+                "level.autodeafen", "level.autodeafen.chord-label", "level.autodeafen.capture",
+                "player.autokill", "level.automusicsync", "level.autopickupcoins",
+                "level.autosongdownload", "syzzi.click_between_frames.toggle", "bypass.checkpointlimit",
                 "level.practicecoins", "level.confirmexit", "level.confirmfullreset", "level.confirmrestart",
                 "level.confirmpractice", "level.forceice", "level.forceplatformer", "player.framestepper",
                 "level.hitbox_multiplier", "level.instantmirror", "player.jumphack", "player.noclip",
+                "player.noclip.limits",
                 "level.allpassable", "level.pauseduringcomplete", "level.practicefix", "bypass.practicemusic",
                 "level.randomseed", "level.replaylastcheckpoint", "player.respawndelay", "player.shipcopter",
-                "level.showhitboxes", "level.showtriggers", "level.smartstartpos", "level.startposresetcam",
+                "level.showhitboxes", "level.showhitboxes.ondeath", "level.showtriggers", "level.smartstartpos", "level.startposresetcam",
                 "level.startpos_switcher", "level.stoptrigondeath", "level.autoldm", "level.autopracticemode",
                 "level.checkpointdelay", "level.alwaysshowcoins", "level.hidelevelcomplete", "level.layoutmode",
                 "level.legacyreversephysics", "level.mutelevelsfx", "level.pausecount", "player.showtrajectory",
@@ -310,6 +312,7 @@ namespace reverb::ui {
                 "bypass.allowlowvolume", "global.compacteditorlevels", "global.compactprofilecomments",
                 "global.custombackground", "bypass.fastchests", "global.loadaudiotomemory", "global.lockcursor",
                 "bypass.menugameplay", "level.nomusicfadeout", "global.notransition", "global.pitchshift",
+                "global.pitchshift.shuffle",
                 "global.threadpriority", "global.transitionspeed", "global.transparentlists", "global.noshortnumbers",
                 "global.discordrpc", "global.hidetextalerts", "life.open-dashboard", "life.prevent-during-gameplay"
             });

@@ -1,0 +1,53 @@
+{
+  "details": {
+    "author": "Trampis",
+    "name": "Copper Leaf",
+    "description": "Burnished copper paired with forest green.",
+    "layout": 0,
+    "renderer": 0,
+    "schema": 1,
+    "style": 1
+  },
+  "blur": {
+    "blurEnabled": false,
+    "blurRadius": 1.2,
+    "blurSpeed": 0.26
+  },
+  "colors": {
+    "backgroundColor": "202820FF",
+    "borderColor": "465842FF",
+    "buttonActivatedColor": "C47B42FF",
+    "buttonActiveForeground": "FFFFFFFF",
+    "buttonBackgroundColor": "3B4B36FF",
+    "buttonDisabledColor": "16263870",
+    "buttonDisabledForeground": "A6AAB5FF",
+    "buttonForegroundColor": "F7F7FAFF",
+    "buttonHoveredColor": "8CBF68FF",
+    "buttonHoveredForeground": "FFFFFFFF",
+    "checkboxBackgroundColor": "10243A80",
+    "checkboxCheckmarkColor": "A4D078FF",
+    "checkboxForegroundColor": "FFFFFFFF",
+    "disabledColor": "A6AAB5FF",
+    "foregroundColor": "FFFFFFFF",
+    "searchedColor": "D8E9A6FF",
+    "frameBackground": "303C2FFF",
+    "titleBackgroundColor": "C47B42FF",
+    "titleForegroundColor": "FFFFFFFF"
+  },
+  "other": {
+    "borderSize": 1.0,
+    "font": "Rubik",
+    "fontSize": 16.0,
+    "framePadding": 3.0,
+    "frameRounding": 4.0,
+    "horizontalInnerSpacing": 8.0,
+    "horizontalSpacing": 12.0,
+    "indentSpacing": 25.0,
+    "uiScale": 1.04,
+    "verticalInnerSpacing": 6.0,
+    "verticalSpacing": 2.0,
+    "windowMargin": 4.0,
+    "windowPadding": 4.0,
+    "windowRounding": 0.0
+  }
+}
