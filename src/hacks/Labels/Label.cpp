@@ -1,5 +1,8 @@
 #include "Label.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 #include <modules/config/config.hpp>
 #include <modules/labels/variables.hpp>
 #include <hacks/Global/SafeMode.hpp>
@@ -40,10 +43,12 @@ namespace reverb::hacks::Labels {
         }
 
         label->setVisible(true);
-        label->setScale(config::get<"labels.cheat-indicator.scale", double>(1.0f));
-        label->setOpacity(
-            static_cast<GLubyte>(config::get<"labels.cheat-indicator.opacity", double>(0.35f) * 255)
-        );
+        auto scale = static_cast<float>(config::get<"labels.cheat-indicator.scale", double>(1.0f));
+        if (!std::isfinite(scale)) scale = 1.f;
+        label->setScale(std::clamp(scale, 0.1f, 2.f));
+        auto opacity = static_cast<float>(config::get<"labels.cheat-indicator.opacity", double>(0.35f));
+        if (!std::isfinite(opacity)) opacity = 0.35f;
+        label->setOpacity(static_cast<GLubyte>(std::clamp(opacity, 0.f, 1.f) * 255.f));
 
         // Cheating - Red, Tripped - Orange, Normal - Green
         auto color = indicatorStatus == 2 ? reverb::ui::Colors::RED : (indicatorStatus == 1 || hasTripped)
@@ -94,6 +99,15 @@ namespace reverb::hacks::Labels {
 
         auto size = this->getContentSize();
         size.height *= m_fScaleY;
+
+        // Scale changes affect the label's occupied space even when its text
+        // dimensions stay constant. Invalidate the alignment layout when that
+        // happens so a live Cheat Indicator edit cannot overlap or drift away.
+        auto const currentScale = this->getScale();
+        if (std::abs(currentScale - m_lastScale) > 0.001f) {
+            m_lastScale = currentScale;
+            if (m_parentContainer) m_parentContainer->invalidate();
+        }
 
         // If the height has changed, update the container
         if (size.height != m_lastHeight) {

@@ -21,11 +21,6 @@ namespace reverb::hacks::Player {
     class $modify(MuteLevelAudioOnDeathPOHook, PlayerObject) {
         ADD_HOOKS_DELEGATE("player.mutelevelaudioondeath")
 
-        /*
-        originally from erysedits by raydeeux.
-        adapted by raydeeux, and improved using 2.206's bindings.
-        -- raydeeux
-        */
         void playerDestroyed(bool p0) {
             PlayLayer* pl = utils::get<PlayLayer>();
 

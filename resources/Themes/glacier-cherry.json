@@ -1,0 +1,12 @@
+{
+  "details": { "author": "Trampis", "name": "Glacier Cherry", "description": "Glacial cyan paired with vivid cherry pink.", "layout": 0, "renderer": 0, "schema": 1, "style": 1 },
+  "blur": { "blurEnabled": false, "blurRadius": 1.2, "blurSpeed": 0.26 },
+  "colors": {
+    "backgroundColor": "162638FF", "borderColor": "31546CFF", "buttonActivatedColor": "F36FAAFF", "buttonActiveForeground": "FFFFFFFF",
+    "buttonBackgroundColor": "20374AFF", "buttonDisabledColor": "192C3A70", "buttonDisabledForeground": "A6C4D0FF", "buttonForegroundColor": "FFFFFFFF",
+    "buttonHoveredColor": "7CE5F0FF", "buttonHoveredForeground": "FFFFFFFF", "checkboxBackgroundColor": "162A3A80", "checkboxCheckmarkColor": "7CE5F0FF",
+    "checkboxForegroundColor": "FFFFFFFF", "disabledColor": "A6C4D0FF", "foregroundColor": "F5FCFFFF", "searchedColor": "FF9FC5FF",
+    "frameBackground": "203448FF", "titleBackgroundColor": "C84B8DFF", "titleForegroundColor": "FFFFFFFF"
+  },
+  "other": { "borderSize": 1.0, "font": "Rubik", "fontSize": 16.0, "framePadding": 3.0, "frameRounding": 4.0, "horizontalInnerSpacing": 8.0, "horizontalSpacing": 12.0, "indentSpacing": 25.0, "uiScale": 1.04, "verticalInnerSpacing": 6.0, "verticalSpacing": 2.0, "windowMargin": 4.0, "windowPadding": 4.0, "windowRounding": 0.0 }
+}

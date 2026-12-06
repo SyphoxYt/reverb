@@ -18,6 +18,8 @@
 
 #include "Label.hpp"
 
+#include <cctype>
+
 namespace reverb::hacks::Labels {
     static std::vector<labels::LabelSettings> s_labels;
 
@@ -684,6 +686,26 @@ namespace reverb::hacks::Labels {
     };
 
 
+
+    void disablePointercrateVelocityLabels() {
+        bool changed = false;
+        for (auto& setting : s_labels) {
+            std::string searchable = setting.name + " " + setting.text;
+            std::ranges::transform(searchable, searchable.begin(), [](unsigned char ch) {
+                return static_cast<char>(std::tolower(ch));
+            });
+            if (searchable.find("velocity") == std::string::npos) continue;
+            if (setting.visible) {
+                setting.visible = false;
+                changed = true;
+            }
+        }
+
+        if (!changed) return;
+        config::set("labels", s_labels);
+        Labels::updateLabels(true);
+        Labels::refreshCocosUI();
+    }
 
     REGISTER_HACK(Labels)
 }

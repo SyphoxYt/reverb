@@ -9,12 +9,13 @@
 namespace reverb::ui::imgui {
 
     float Window::getResponsiveWidth(float scale, float screenWidth, float margin) {
-        auto const maximum = MAX_SIZE.x * scale;
-        // Keep Reverb's assigned columns in order on standard desktop widths.
-        // Compress panels slightly as scale grows before wrapping the layout.
-        if (screenWidth < 1200.f) return maximum;
+        auto const baseWidth = MAX_SIZE.x * scale;
+        // The nine-column layout should use the actual available width. Capping
+        // panels at the 1080p width leaves large unused gutters on ultrawide
+        // displays and makes the menu look shifted into the center.
+        if (screenWidth < 1200.f) return baseWidth;
         auto const availableColumn = (screenWidth - margin * 10.f) / 9.f;
-        return std::min(maximum, std::max(100.f, availableColumn));
+        return std::max(100.f, availableColumn);
     }
 
     Window::Window(std::string title, Function<void()>&& onDraw) {

@@ -1,4 +1,7 @@
 #include <cmath>
+#include <algorithm>
+#include <chrono>
+#include <numbers>
 #include <modules/config/config.hpp>
 #include <modules/gui/color.hpp>
 #include <modules/gui/gui.hpp>
@@ -16,6 +19,28 @@ namespace reverb::hacks::Player {
     static cocos2d::CCDrawNode* s_currentStreak = nullptr;
     static cocos2d::CCDrawNode* s_currentStreak2 = nullptr;
 
+    static reverb::ui::Color getWaveTrailFadeColor() {
+        auto const first = config::get<"player.customwavetrail.fade.color-a", reverb::ui::Color>(
+            reverb::ui::Color{0.25f, 0.65f, 1.f}
+        );
+        auto const second = config::get<"player.customwavetrail.fade.color-b", reverb::ui::Color>(
+            reverb::ui::Color{1.f, 0.35f, 0.7f}
+        );
+        auto const speed = std::clamp(
+            config::get<"player.customwavetrail.fade.speed", double>(0.5), 0.05, 4.0
+        );
+        auto const seconds = std::chrono::duration<double>(
+            std::chrono::steady_clock::now().time_since_epoch()
+        ).count();
+        float const mix = static_cast<float>((std::sin(seconds * speed * 2.0 * std::numbers::pi) + 1.0) * 0.5);
+        return {
+            std::lerp(first.r, second.r, mix),
+            std::lerp(first.g, second.g, mix),
+            std::lerp(first.b, second.b, mix),
+            std::lerp(first.a, second.a, mix)
+        };
+    }
+
     class $hack(CustomWaveTrail) {
         void init() override {
             auto tab = reverb::ui::MenuTab::find("tab.player");
@@ -26,9 +51,18 @@ namespace reverb::hacks::Player {
             config::setIfEmpty("player.customwavetrail.saturation", 100.f);
             config::setIfEmpty("player.customwavetrail.value", 100.f);
             config::setIfEmpty("player.customwavetrail.color", reverb::ui::Colors::WHITE);
+            config::setIfEmpty("player.customwavetrail.fade.color-a", reverb::ui::Color{0.25f, 0.65f, 1.f});
+            config::setIfEmpty("player.customwavetrail.fade.color-b", reverb::ui::Color{1.f, 0.35f, 0.7f});
+            config::setIfEmpty("player.customwavetrail.fade.speed", 0.5f);
             config::setIfEmpty("player.customwavetrail.outline.color", reverb::ui::Colors::BLACK);
             config::setIfEmpty("player.customwavetrail.outline.stroke", 2.f);
             config::setIfEmpty("player.customwavetrail.outline.blur", 0);
+            config::setIfEmpty("player.customwavetrail.dual-color", false);
+            config::setIfEmpty("player.customwavetrail.p2.rainbow", false);
+            config::setIfEmpty("player.customwavetrail.p2.speed", 0.5f);
+            config::setIfEmpty("player.customwavetrail.p2.saturation", 100.f);
+            config::setIfEmpty("player.customwavetrail.p2.value", 100.f);
+            config::setIfEmpty("player.customwavetrail.p2.color", reverb::ui::Color{0.25f, 0.75f, 1.f, 1.f});
 
             tab->addToggle("player.customwavetrail")->handleKeybinds()->setDescription()
                ->addOptions([](auto options) {
@@ -39,8 +73,21 @@ namespace reverb::hacks::Player {
                        opt->addInputFloat("player.customwavetrail.saturation", 0.f, 100.f, "%.2f");
                        opt->addInputFloat("player.customwavetrail.value", 0.f, 100.f, "%.2f");
                    });
+                   options->addToggle("player.customwavetrail.fade")->addOptions([](auto opt) {
+                       opt->addColorComponent("player.customwavetrail.fade.color-a");
+                       opt->addColorComponent("player.customwavetrail.fade.color-b");
+                       opt->addInputFloat("player.customwavetrail.fade.speed", 0.05f, 4.f, "%.2f Hz");
+                   });
                    options->addToggle("player.customwavetrail.customcolor")->addOptions([](auto opt) {
                        opt->addColorComponent("player.customwavetrail.color");
+                   });
+                   options->addToggle("player.customwavetrail.dual-color")->addOptions([](auto opt) {
+                       opt->addToggle("player.customwavetrail.p2.rainbow")->addOptions([](auto rainbow) {
+                           rainbow->addInputFloat("player.customwavetrail.p2.speed", 0.f, FLT_MAX, "%.2f");
+                           rainbow->addInputFloat("player.customwavetrail.p2.saturation", 0.f, 100.f, "%.2f");
+                           rainbow->addInputFloat("player.customwavetrail.p2.value", 0.f, 100.f, "%.2f");
+                       });
+                       opt->addColorComponent("player.customwavetrail.p2.color");
                    });
                    options->addToggle("player.customwavetrail.outline")->addOptions([](auto opt) {
                        opt->addInputFloat("player.customwavetrail.outline.stroke", 0.f, 10.f, "%.2f");
@@ -72,11 +119,24 @@ namespace reverb::hacks::Player {
         };
 
         void updateStroke(float dt) {
-            if (config::get<"player.customwavetrail.rainbow", bool>(false)) {
+            bool const isPlayerTwo = this == s_currentStreak2;
+            bool const separateDualColor = isPlayerTwo &&
+                config::get<"player.customwavetrail.dual-color", bool>(false);
+            if (separateDualColor && config::get<"player.customwavetrail.p2.rainbow", bool>(false)) {
+                auto speed = config::get<"player.customwavetrail.p2.speed", double>(0.5f);
+                auto saturation = config::get<"player.customwavetrail.p2.saturation", double>(100.f);
+                auto value = config::get<"player.customwavetrail.p2.value", double>(100.f);
+                this->setColor(utils::getRainbowColor(speed / 10.f, saturation / 100.f, value / 100.f).toCCColor3B());
+            } else if (separateDualColor) {
+                auto color = config::get<"player.customwavetrail.p2.color", reverb::ui::Color>({0.25f, 0.75f, 1.f, 1.f});
+                this->setColor(color.toCCColor3B());
+            } else if (config::get<"player.customwavetrail.rainbow", bool>(false)) {
                 auto speed = config::get<"player.customwavetrail.speed", double>(0.5f);
                 auto saturation = config::get<"player.customwavetrail.saturation", double>(100.f);
                 auto value = config::get<"player.customwavetrail.value", double>(100.f);
                 this->setColor(utils::getRainbowColor(speed / 10.f, saturation / 100.f, value / 100.f).toCCColor3B());
+            } else if (config::get<"player.customwavetrail.fade", bool>(false)) {
+                this->setColor(getWaveTrailFadeColor().toCCColor3B());
             } else if (config::get<"player.customwavetrail.customcolor", bool>(false)) {
                 auto color = config::get<"player.customwavetrail.color", reverb::ui::Color>(reverb::ui::Colors::WHITE);
                 this->setColor(color.toCCColor3B());

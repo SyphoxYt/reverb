@@ -4,6 +4,7 @@
 #include <modules/gui/gui.hpp>
 #include <modules/gui/cocos/nodes/CCMenuItemExt.hpp>
 #include <modules/gui/components/toggle.hpp>
+#include <modules/gui/components/button.hpp>
 #include <modules/hack/hack.hpp>
 #include "SafeMode.hpp"
 
@@ -20,6 +21,12 @@
 #include <modules.hpp>
 #include <cctype>
 #include <ranges>
+#include <string>
+#include <array>
+
+namespace reverb::hacks::Labels {
+    void disablePointercrateVelocityLabels();
+}
 
 namespace reverb::hacks::Global {
     enum class SafeModeState {
@@ -51,13 +58,18 @@ namespace reverb::hacks::Global {
         // published spreadsheet does not certify Reverb as a whole.
         if (config::get<int>("labels.cheat-indicator.ruleset", 0) == 0) return 2;
 
-        static constexpr std::array<std::string_view, 23> knownDisallowed = {
-            "Noclip", "Speedhack", "TPS Bypass", "Bot", "Instant Complete",
-            "All Passable", "Autoclicker", "Click Teleport", "Jump Hack",
-            "Shipcopter", "Frame Stepper", "Hitbox Multiplier", "Force Platformer",
-            "Random Seed", "Legacy Reverse Physics", "Auto Pickup Coins",
-            "Swift Click", "Layout Mode", "Auto Kill", "Click Between Frames",
-            "Show Trajectory", "Lock Delta", "Frame Extrapolation"
+        static constexpr std::array<std::string_view, 47> knownDisallowed = {
+            "Auto Clicker", "Pause Buffering", "Physics Bypass", "Lock Delta",
+            "Coin Shower", "Frozen Animations", "Auto Pickup Coins", "Hide Pause Menu",
+            "Hide Pause Button", "Hide Endscreen Cheats", "Hide Player", "Hide Endscreen Extras",
+            "No Camera", "No Camera Zoom", "Bot", "No Dash Fire", "Speedhack", "Force Ice",
+            "No Mirror", "All Modes in Platformer", "Force Platformer", "Frame Stepper",
+            "Velocity", "Hitbox Multiplier", "Instant Complete", "Jump Hack", "Noclip",
+            "Noclip Limits", "No Collision", "All Passable", "Random Seed", "Shipcopter",
+            "Show Hitboxes", "Player on Top", "Layout Mode", "Shadow Mode", "Show Trajectory",
+            "Show Triggers", "Click Teleport", "Legacy Reverse Physics", "Real Time",
+            "No Shaders", "Free Scroll", "Force Ghost Trail", "No Hide Trigger",
+            "Instant Mirror", "Pause Countdown"
         };
 
         for (auto const& item : hack::getCheatingHacks()) {
@@ -191,45 +203,83 @@ namespace reverb::hacks::Global {
     REGISTER_HACK(SafeMode)
 
     class $hack(DisableCheats) {
-        static constexpr std::array<std::string_view, 22> s_boolCheatKeys = {
-            "player.autoclick", "player.clicktp", "bypass.instantcomplete",
-            "level.allpassable", "player.framestepper", "player.jumphack",
-            "level.autopickupcoins", "bypass.swiftclick", "player.noclip",
-            "level.forceplatformer", "global.speedhack.toggle", "global.tpsbypass.toggle",
-            "level.hitbox_multiplier", "level.layoutmode", "level.legacyreversephysics",
-            "player.shipcopter", "player.showtrajectory", "level.randomseed", "global.lockdelta",
+        // Keep this map limited to disallowed gameplay features and their
+        // Reverb equivalents; do not blanket-reset unrelated visual settings.
+        // No Shaders is included as an explicit always-disable exception.
+        static constexpr std::array<std::string_view, 44> disallowedSettings = {
+            "bypass.pausebuffering",
+            "global.tpsbypass.toggle",
+            "global.lockdelta",
+            "global.lockdelta.realtime",
+            "global.speedhack.toggle",
+            "level.platgamemodes",
+            "level.allpassable",
+            "level.autopickupcoins",
+            "level.coinshower",
+            "level.frozenanimations",
+            "level.forceice",
+            "level.forceplatformer",
+            "level.hidepause",
+            "level.hidepausebtn",
+            "level.hideendscreenextras",
+            "level.nocamera",
+            "level.nocamerazoom",
+            "level.layoutmode",
+            "level.randomseed",
+            "level.nomirror",
+            "level.layoutmode.shadowmode",
             "level.shadowmode",
-            "level.showtriggers", "level.showhitboxes"
+            "level.showhitboxes",
+            "level.showtriggers",
+            "level.hitbox_multiplier",
+            "player.autoclick",
+            "player.framestepper",
+            "player.hideplayer",
+            "player.jumphack",
+            "player.noclip",
+            "player.noclip.limits",
+            "player.nodashfire",
+            "player.ontop",
+            "player.shipcopter",
+            "player.showtrajectory",
+            "player.forceghosttrail",
+            "player.nohidetrigger",
+            "bypass.instantcomplete",
+            "player.clicktp",
+            "level.legacyreversephysics",
+            "level.noshader",
+            "creator.freescroll",
+            "level.instantmirror",
+            "level.pausecount"
         };
 
         static void turnOffActiveCheats() {
-            for (auto key : s_boolCheatKeys) {
+            // Stop the bot first: it restores the timing settings it borrowed,
+            // so the disallowed-feature pass must run after that restoration.
+            if (config::get<int>("bot.state", 0) != 0) config::set("bot.state", 0);
+
+            for (auto key : disallowedSettings) {
                 if (config::get<bool>(key, false)) config::set(key, false);
             }
-            if (config::get<int>("bot.state", 0) != 0) config::set("bot.state", 0);
+
+            // The configured wave-pulse size is allowed up to 2.1. Preserve
+            // normal trail settings and only switch off the custom trail when
+            // its requested size exceeds that limit.
+            if (config::get<bool>("player.customwavetrail", false) &&
+                config::get<double>("player.customwavetrail.scale", 1.0) > 2.1)
+                config::set("player.customwavetrail", false);
+
+            // This display preference hides the run's cheat state from the
+            // completion screen; the rules mark hiding that information as disallowed.
+            if (!config::get<bool>("labels.cheat-indicator.endscreen", true))
+                config::set("labels.cheat-indicator.endscreen", true);
+            Labels::disablePointercrateVelocityLabels();
         }
 
         void init() override {
-            config::setIfEmpty("global.disablecheats", false);
-            reverb::ui::MenuTab::find("tab.safety")->addToggle("global.disablecheats")
-                ->handleKeybinds()->setDescription()
-                ->callback([](bool enabled) {
-                    if (enabled) turnOffActiveCheats();
-                });
-        }
-
-        void lateInit() override {
-            for (auto key : s_boolCheatKeys) {
-                config::addDelegate(key, [key] {
-                    if (config::get<bool>("global.disablecheats", false) && config::get<bool>(key, false))
-                        config::set(key, false);
-                });
-            }
-            config::addDelegate("bot.state", [] {
-                if (config::get<bool>("global.disablecheats", false) && config::get<int>("bot.state", 0) != 0)
-                    config::set("bot.state", 0);
-            });
-            if (config::get<bool>("global.disablecheats", false)) turnOffActiveCheats();
+            reverb::ui::MenuTab::find("tab.safety")->addButton("global.disablecheats")
+                ->setDescription()
+                ->callback([] { turnOffActiveCheats(); });
         }
 
         [[nodiscard]] const char* getId() const override { return "Disable Cheats"; }

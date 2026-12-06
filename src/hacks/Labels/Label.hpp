@@ -52,6 +52,7 @@ namespace reverb::hacks::Labels {
 
         // Used to check if the label should call updateLayout on the parent container
         float m_lastHeight = 0.f;
+        float m_lastScale = -1.f;
         bool m_wasVisible = false;
         LabelsContainer* m_parentContainer = nullptr;
     };

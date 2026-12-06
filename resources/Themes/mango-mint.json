@@ -1,0 +1,53 @@
+{
+  "details": {
+    "author": "Trampis",
+    "name": "Mango Mint",
+    "description": "Warm mango orange balanced with fresh mint green.",
+    "layout": 0,
+    "renderer": 0,
+    "schema": 1,
+    "style": 1
+  },
+  "blur": {
+    "blurEnabled": false,
+    "blurRadius": 1.2,
+    "blurSpeed": 0.26
+  },
+  "colors": {
+    "backgroundColor": "182A28FF",
+    "borderColor": "3D655AFF",
+    "buttonActivatedColor": "FF9A42FF",
+    "buttonActiveForeground": "FFFFFFFF",
+    "buttonBackgroundColor": "264840FF",
+    "buttonDisabledColor": "1B302C70",
+    "buttonDisabledForeground": "A7C4B9FF",
+    "buttonForegroundColor": "FFFFFFFF",
+    "buttonHoveredColor": "59D4B0FF",
+    "buttonHoveredForeground": "FFFFFFFF",
+    "checkboxBackgroundColor": "19363080",
+    "checkboxCheckmarkColor": "59D4B0FF",
+    "checkboxForegroundColor": "FFFFFFFF",
+    "disabledColor": "A7C4B9FF",
+    "foregroundColor": "F7FFF9FF",
+    "searchedColor": "FFD07EFF",
+    "frameBackground": "234139FF",
+    "titleBackgroundColor": "E7833BFF",
+    "titleForegroundColor": "FFFFFFFF"
+  },
+  "other": {
+    "borderSize": 1.0,
+    "font": "Rubik",
+    "fontSize": 16.0,
+    "framePadding": 3.0,
+    "frameRounding": 4.0,
+    "horizontalInnerSpacing": 8.0,
+    "horizontalSpacing": 12.0,
+    "indentSpacing": 25.0,
+    "uiScale": 1.04,
+    "verticalInnerSpacing": 6.0,
+    "verticalSpacing": 2.0,
+    "windowMargin": 4.0,
+    "windowPadding": 4.0,
+    "windowRounding": 0.0
+  }
+}

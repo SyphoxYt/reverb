@@ -5,6 +5,7 @@
 
 #include <Geode/modify/CustomListView.hpp>
 #include <Geode/modify/LevelCell.hpp>
+#include <Geode/binding/GJGameLevel.hpp>
 
 namespace reverb::hacks::Global {
     class $hack(CompactEditorLevels) {
@@ -39,7 +40,21 @@ namespace reverb::hacks::Global {
         static CustomListView* create(
             cocos2d::CCArray* a, TableViewCellDelegate* b, float c, float d, int e, BoomListType f, float g
         ) {
-            if (f == BoomListType::Level2 && config::get<bool>("global.compacteditorlevels", false))
+            // Level2 is also used for downloaded/search results. Only change
+            // the list cell when the supplied rows are all local editor data;
+            // otherwise the compact cell's local-level loader can receive an
+            // online GJGameLevel and crash while the result list is filling.
+            bool const isLocalEditorList = a && a->count() > 0 && [&] {
+                for (unsigned int i = 0; i < a->count(); ++i) {
+                    auto* level = geode::cast::typeinfo_cast<GJGameLevel*>(a->objectAtIndex(i));
+                    if (!level || level->m_levelType != GJLevelType::Editor)
+                        return false;
+                }
+                return true;
+            }();
+
+            if (f == BoomListType::Level2 && isLocalEditorList &&
+                config::get<bool>("global.compacteditorlevels", false))
                 f = BoomListType::Level4; // Level4 = compact level view
             else if (f == BoomListType::Comment4 && config::get<bool>("global.compactprofilecomments", false))
                 f = BoomListType::Comment2; // Comment2 = compact comment view
@@ -50,7 +65,8 @@ namespace reverb::hacks::Global {
     class $modify(CompactLevelsCommentsLCHook, LevelCell) {
         void onClick(CCObject* sender) {
             // get the "view" button to work with compact mode in "my levels"
-            if (this->m_level->m_levelType == GJLevelType::Editor && config::get<bool>("global.compacteditorlevels", false))
+            if (this->m_level && this->m_level->m_levelType == GJLevelType::Editor &&
+                config::get<bool>("global.compacteditorlevels", false))
                 utils::get<cocos2d::CCDirector>()->replaceScene(
                     cocos2d::CCTransitionFade::create(0.5f, EditLevelLayer::scene(m_level))
                 );
@@ -61,7 +77,8 @@ namespace reverb::hacks::Global {
         void loadLocalLevelCell() {
             LevelCell::loadLocalLevelCell();
 
-            if (config::get<bool>("global.compacteditorlevels", false) && m_mainLayer) {
+            if (m_level && m_level->m_levelType == GJLevelType::Editor &&
+                config::get<bool>("global.compacteditorlevels", false) && m_mainLayer) {
                 m_mainLayer->setPositionY(-3.5f);
                 if (const auto localLevelName = m_mainLayer->getChildByType<cocos2d::CCLabelBMFont>(0))
                     if (std::string(localLevelName->getString()) == std::string(m_level->m_levelName))
