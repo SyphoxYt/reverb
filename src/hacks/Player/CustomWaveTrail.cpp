@@ -115,7 +115,9 @@ namespace reverb::hacks::Player {
         ADD_HOOKS_DELEGATE("player.customwavetrail")
 
         struct Fields {
-            float m_oldPulseSize = 0.f;
+            float m_unscaledPulseSize = 0.f;
+            float m_lastAppliedPulseSize = 0.f;
+            bool m_hasAppliedScale = false;
         };
 
         void updateStroke(float dt) {
@@ -142,18 +144,21 @@ namespace reverb::hacks::Player {
                 this->setColor(color.toCCColor3B());
             }
 
-            auto pulse = config::get<"player.customwavetrail.pulse", bool>(true);
-            auto scale = config::get<"player.customwavetrail.scale", double>(1.f);
+            auto const pulse = config::get<"player.customwavetrail.pulse", bool>(true);
+            auto const scale = static_cast<float>(std::clamp(
+                config::get<"player.customwavetrail.scale", double>(1.f), 0.0, 25.0
+            ));
 
-            if (pulse) {
-                auto& [oldPulseSize] = *m_fields.self();
-                if (oldPulseSize != m_pulseSize) {
-                    m_pulseSize *= scale;
-                    oldPulseSize = m_pulseSize;
-                }
-            } else {
-                m_pulseSize = scale;
-            }
+            auto& state = *m_fields.self();
+            // HardStreak updates m_pulseSize itself. Remember the pre-scale
+            // value so user edits apply on the next stroke without multiplying
+            // the already-scaled value again on each frame.
+            if (!state.m_hasAppliedScale || m_pulseSize != state.m_lastAppliedPulseSize)
+                state.m_unscaledPulseSize = m_pulseSize;
+
+            m_pulseSize = pulse ? state.m_unscaledPulseSize * scale : scale;
+            state.m_lastAppliedPulseSize = m_pulseSize;
+            state.m_hasAppliedScale = true;
 
             if (s_currentStreak == nullptr || s_currentStreak2 == nullptr) {
                 if (auto PL = utils::get<PlayLayer>()) {

@@ -1,4 +1,4 @@
-# Reverb v1.0.4
+# Reverb v1.0.5
 
 Reverb is a Geometry Dash mod by Trampis. It brings gameplay and practice tools, level and creator utilities, replay recording, interface customization, and the Reverb Life activity dashboard into one menu. It supports Geometry Dash 2.2081 with Geode 5.11.2.
 
@@ -11,7 +11,7 @@ Bug reports: message **@tramp1s** on Discord.
 - **Gameplay and practice:** Auto Deafen, Smart StartPos, optional Noclip activation by progress, death and accuracy limits, speed and timing tools, hitboxes, trajectories, player visuals, dual-player wave-trail colors with rainbow and animated two-color fade modes, configurable player-particle colors including rainbow mode, and a one-press action for Reverb controls mapped to Pointercrate-disallowed features.
 - **Level and creator tools:** Layout Mode, standalone Shadow Mode, editor helpers, trigger/object utilities, playtest controls, music synchronization, and level presentation options.
 - **Replay and run information:** input recording and playback, GDR-family files, session statistics, configurable labels with live scale/opacity layout updates, and run state displays.
-- **Interface:** ImGui and Cocos layouts, search, animated theme changes, theme-picker keyboard navigation, resolution-aware wide-screen panel sizing, automatic tab sorting after updates, settings import/export, selectable bundled or custom fonts, numeric drag controls, blur, and stretched-resolution modes.
+- **Interface:** ImGui and Cocos layouts, search, animated theme changes, theme-picker keyboard navigation, a custom theme creator with persistent name/accent/background colors, resolution-aware wide-screen panel sizing, automatic tab sorting after updates, settings import/export, selectable bundled or custom fonts, numeric drag controls, blur, and stretched-resolution modes.
 - **Reverb Life:** an in-game dashboard for playtime, levels, streaks, activity, records, themes, and local backups. Its Qt 6.8.3/QML runtime is bundled for Windows.
 
 Gameplay-altering settings are optional. Check the rules of any leaderboard or event before submitting a run.

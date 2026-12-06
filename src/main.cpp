@@ -14,6 +14,7 @@
 #include <unordered_set>
 #include <cstdlib>
 #include <filesystem>
+#include <memory>
 #include <functional>
 #include <string_view>
 #include <utility>
@@ -544,11 +545,12 @@ $on_mod(Loaded) {
         using namespace reverb::ui;
         auto tab = MenuTab::find("tab.reverb");
         tab->addLabel("reverb.pro-label");
-        auto availableThemes = ThemeManager::listAvailableThemes();
+        auto availableThemes = std::make_shared<std::vector<ThemeMeta>>(ThemeManager::listAvailableThemes());
         std::vector<std::string> themeNames = {};
-        for (auto const& theme : availableThemes) {
+        for (auto const& theme : *availableThemes) {
             themeNames.push_back(theme.name);
         }
+        ComboComponent* themeCombo = nullptr;
         if (!themeNames.empty()) {
             auto selectedTheme = std::clamp(config::get<int>("themeIndex", 0), 0, static_cast<int>(themeNames.size()) - 1);
             auto currentTheme = ThemeManager::get()->getThemeName();
@@ -557,16 +559,253 @@ $on_mod(Loaded) {
                 selectedTheme = static_cast<int>(std::distance(themeNames.begin(), currentThemeIt));
                 config::set("themeIndex", selectedTheme);
             }
-            auto themeCombo = tab->addCombo("interface.theme", "themeIndex", themeNames, selectedTheme);
+            themeCombo = tab->addCombo("interface.theme", "themeIndex", themeNames, selectedTheme);
             themeCombo->callback([availableThemes](int value) {
-                if (value < 0 || value >= static_cast<int>(availableThemes.size())) return;
-                if (!ThemeManager::get()->loadTheme(availableThemes[value].path)) return;
+                if (value < 0 || value >= static_cast<int>(availableThemes->size())) return;
+                if (!ThemeManager::get()->loadTheme((*availableThemes)[value].path)) return;
                 config::set("themeIndex", value);
                 config::save();
                 config::setTemp("uiScale", ThemeManager::get()->getUIScale() / 1.04f);
                 ThemeManager::get()->saveTheme();
             });
         }
+
+        auto refreshThemeDropdown = [availableThemes, themeCombo] {
+            *availableThemes = ThemeManager::listAvailableThemes();
+            std::vector<std::string> names;
+            int selected = 0;
+            for (int i = 0; i < static_cast<int>(availableThemes->size()); ++i) {
+                names.push_back((*availableThemes)[i].name);
+                if ((*availableThemes)[i].name == ThemeManager::get()->getThemeName()) selected = i;
+            }
+            if (themeCombo) {
+                themeCombo->setItems(names);
+                themeCombo->setValue(selected);
+            }
+            config::set("themeIndex", selected);
+            config::save();
+        };
+
+        // Custom palettes live in the mod's config folder, so Geode keeps them
+        // across updates without changing the shipped theme assets.
+        config::setIfEmpty<bool>("reverb.custom-theme", false);
+        auto customTheme = tab->addToggle("reverb.custom-theme");
+        customTheme->setDescription("Open the settings arrow to name and create a custom theme.");
+        customTheme->addOptions([availableThemes, themeCombo, refreshThemeDropdown](auto options) {
+            config::setIfEmpty<std::string>("reverb.custom-theme-name", "My Theme");
+            config::setIfEmpty("reverb.custom-theme-accent", Color{0.95f, 0.35f, 0.22f});
+            config::setIfEmpty("reverb.custom-theme-background", Color{0.08f, 0.14f, 0.22f});
+            auto customThemeName = options->addInputText("reverb.custom-theme-name", "reverb.custom-theme-name");
+            customThemeName->setDescription("Enter the name that will appear in the theme list.");
+            auto customAccent = options->addColorComponent("reverb.custom-theme-accent", "reverb.custom-theme-accent");
+            customAccent->setDescription("Choose the color for panel headers and controls.");
+            auto customBackground = options->addColorComponent("reverb.custom-theme-background", "reverb.custom-theme-background");
+            customBackground->setDescription("Choose the panels' main background color.");
+            options->addButton("reverb.create-custom-theme")->callback([availableThemes, themeCombo, refreshThemeDropdown, customThemeName, customAccent, customBackground] {
+            auto name = customThemeName->getValue();
+            auto first = name.find_first_not_of(" \t\r\n");
+            auto last = name.find_last_not_of(" \t\r\n");
+            if (first == std::string::npos) {
+                geode::Notification::create("Enter a name for the custom theme", geode::NotificationIcon::Warning)->show();
+                return;
+            }
+            name = name.substr(first, last - first + 1);
+
+            std::string slug;
+            bool previousDash = false;
+            for (unsigned char ch : name) {
+                if (std::isalnum(ch)) {
+                    slug.push_back(static_cast<char>(std::tolower(ch)));
+                    previousDash = false;
+                } else if (!slug.empty() && !previousDash) {
+                    slug.push_back('-');
+                    previousDash = true;
+                }
+            }
+            while (!slug.empty() && slug.back() == '-') slug.pop_back();
+            if (slug.empty()) slug = "custom-theme";
+
+            auto themeDir = geode::Mod::get()->getConfigDir() / "themes";
+            std::error_code ec;
+            std::filesystem::create_directories(themeDir, ec);
+            if (ec) {
+                geode::Notification::create("Could not create the custom themes folder", geode::NotificationIcon::Error)->show();
+                return;
+            }
+            auto path = themeDir / (slug + ".json");
+            for (unsigned suffix = 2; std::filesystem::exists(path, ec); ++suffix)
+                path = themeDir / fmt::format("{}-{}.json", slug, suffix);
+
+            auto* manager = ThemeManager::get();
+            manager->saveTheme();
+            manager->setThemeName(name);
+            manager->setThemeDescription("Custom color palette");
+            manager->applyAccentColor(customAccent->getValue());
+            manager->applyBackgroundColor(customBackground->getValue());
+            manager->saveTheme(path);
+            auto saved = ThemeManager::checkTheme(path);
+            if (!saved) {
+                manager->loadTheme(geode::Mod::get()->getSaveDir() / "theme.json");
+                geode::Notification::create("Could not save the custom theme", geode::NotificationIcon::Error)->show();
+                return;
+            }
+
+            // Restore the active palette; adding a preset should not switch it.
+            manager->loadTheme(geode::Mod::get()->getSaveDir() / "theme.json");
+            refreshThemeDropdown();
+            geode::Notification::create(fmt::format("Added '{}' to Themes", name), geode::NotificationIcon::Info)->show();
+            })->setDescription("Save this name and color pair as a theme. It will appear in the theme dropdown.");
+
+            // User-created themes are stored separately from the built-in
+            // palette files, so management actions can never alter bundled themes.
+            config::setIfEmpty<bool>("reverb.manage-themes", false);
+            auto manageThemes = options->addToggle("reverb.manage-themes");
+            manageThemes->setDescription("Choose a saved custom theme to rename, recolor, or delete it.");
+            manageThemes->addOptions([refreshThemeDropdown](auto manageOptions) {
+                auto themeDir = geode::Mod::get()->getConfigDir() / "themes";
+                auto manageableThemes = std::make_shared<std::vector<ThemeMeta>>();
+                auto refreshManageList = [manageableThemes, themeDir] {
+                    *manageableThemes = ThemeManager::listAvailableThemes();
+                    std::erase_if(*manageableThemes, [themeDir](ThemeMeta const& theme) {
+                        return theme.path.parent_path() != themeDir;
+                    });
+                };
+                refreshManageList();
+
+                std::vector<std::string> manageNames;
+                for (auto const& theme : *manageableThemes) manageNames.push_back(theme.name);
+                if (manageNames.empty()) manageNames.push_back("No custom themes yet");
+                auto manageCombo = manageOptions->addCombo("reverb.manage-theme-selection", "reverb.manage-theme-selection", manageNames,
+                    std::clamp(config::get<int>("reverb.manage-theme-index", 0), 0, static_cast<int>(manageNames.size()) - 1));
+                manageCombo->setDescription("Select one of your saved custom themes.");
+
+                config::setIfEmpty<std::string>("reverb.manage-theme-name", "");
+                config::setIfEmpty("reverb.manage-theme-accent", Color{0.95f, 0.35f, 0.22f});
+                config::setIfEmpty("reverb.manage-theme-background", Color{0.08f, 0.14f, 0.22f});
+                auto manageName = manageOptions->addInputText("reverb.manage-theme-name", "reverb.manage-theme-name");
+                auto manageAccent = manageOptions->addColorComponent("reverb.manage-theme-accent", "reverb.manage-theme-accent");
+                auto manageBackground = manageOptions->addColorComponent("reverb.manage-theme-background", "reverb.manage-theme-background");
+
+                auto loadSelectedFields = [manageableThemes, manageCombo, manageName, manageAccent, manageBackground](int index) {
+                    if (index < 0 || index >= static_cast<int>(manageableThemes->size())) return;
+                    auto const& theme = (*manageableThemes)[index];
+                    manageName->setValue(theme.name);
+                    manageAccent->setValue(theme.accentColor);
+                    manageBackground->setValue(theme.mainColor);
+                    config::set("reverb.manage-theme-index", index);
+                };
+                manageCombo->callback(loadSelectedFields);
+                if (!manageableThemes->empty())
+                    loadSelectedFields(manageCombo->getValue());
+
+                manageOptions->addButton("reverb.save-managed-theme")->callback(
+                    [manageableThemes, manageCombo, manageName, manageAccent, manageBackground, refreshManageList, refreshThemeDropdown] {
+                        auto index = manageCombo->getValue();
+                        if (index < 0 || index >= static_cast<int>(manageableThemes->size())) {
+                            geode::Notification::create("Create a custom theme before managing one", geode::NotificationIcon::Warning)->show();
+                            return;
+                        }
+                        auto name = manageName->getValue();
+                        auto first = name.find_first_not_of(" \t\r\n");
+                        auto last = name.find_last_not_of(" \t\r\n");
+                        if (first == std::string::npos) {
+                            geode::Notification::create("Enter a name for the custom theme", geode::NotificationIcon::Warning)->show();
+                            return;
+                        }
+                        name = name.substr(first, last - first + 1);
+
+                        auto selected = (*manageableThemes)[index];
+                        auto* manager = ThemeManager::get();
+                        bool const wasActive = manager->getThemeName() == selected.name &&
+                            manager->getBackgroundColor().toString() == selected.mainColor.toString() &&
+                            manager->getTitleBackgroundColor().toString() == selected.accentColor.toString();
+                        auto savedCurrent = geode::Mod::get()->getSaveDir() / "theme.json";
+                        manager->saveTheme();
+                        if (!manager->loadTheme(selected.path)) {
+                            manager->loadTheme(savedCurrent);
+                            geode::Notification::create("Could not open the selected custom theme", geode::NotificationIcon::Error)->show();
+                            return;
+                        }
+                        manager->setThemeName(name);
+                        manager->setThemeDescription("Custom color palette");
+                        manager->applyAccentColor(manageAccent->getValue());
+                        manager->applyBackgroundColor(manageBackground->getValue());
+                        manager->saveTheme(selected.path);
+                        if (!ThemeManager::checkTheme(selected.path)) {
+                            manager->loadTheme(savedCurrent);
+                            geode::Notification::create("Could not save the selected custom theme", geode::NotificationIcon::Error)->show();
+                            return;
+                        }
+
+                        if (wasActive) {
+                            manager->loadTheme(selected.path);
+                            manager->saveTheme();
+                        } else {
+                            manager->loadTheme(savedCurrent);
+                        }
+                        refreshManageList();
+                        std::vector<std::string> names;
+                        auto newIndex = 0;
+                        for (int i = 0; i < static_cast<int>(manageableThemes->size()); ++i) {
+                            names.push_back((*manageableThemes)[i].name);
+                            if ((*manageableThemes)[i].path == selected.path) newIndex = i;
+                        }
+                        if (names.empty()) names.push_back("No custom themes yet");
+                        manageCombo->setItems(names);
+                        manageCombo->setValue(newIndex);
+                        config::set("reverb.manage-theme-index", newIndex);
+                        refreshThemeDropdown();
+                        geode::Notification::create(fmt::format("Saved custom theme '{}'", name), geode::NotificationIcon::Info)->show();
+                    }
+                )->setDescription();
+
+                manageOptions->addButton("reverb.delete-managed-theme")->callback(
+                    [manageableThemes, manageCombo, manageName, manageAccent, manageBackground, refreshManageList, refreshThemeDropdown] {
+                        auto index = manageCombo->getValue();
+                        if (index < 0 || index >= static_cast<int>(manageableThemes->size())) {
+                            geode::Notification::create("There are no custom themes to delete", geode::NotificationIcon::Warning)->show();
+                            return;
+                        }
+                        auto selected = (*manageableThemes)[index];
+                        auto* manager = ThemeManager::get();
+                        bool const wasActive = manager->getThemeName() == selected.name &&
+                            manager->getBackgroundColor().toString() == selected.mainColor.toString() &&
+                            manager->getTitleBackgroundColor().toString() == selected.accentColor.toString();
+                        std::error_code ec;
+                        if (!std::filesystem::remove(selected.path, ec) || ec) {
+                            geode::Notification::create("Could not delete the selected custom theme", geode::NotificationIcon::Error)->show();
+                            return;
+                        }
+                        if (wasActive) {
+                            auto allThemes = ThemeManager::listAvailableThemes();
+                            auto fallback = std::ranges::find_if(allThemes, [](ThemeMeta const& theme) {
+                                return theme.path.filename() == "signal-tide.json";
+                            });
+                            if (fallback != allThemes.end() && manager->loadTheme(fallback->path)) manager->saveTheme();
+                        }
+                        refreshManageList();
+                        std::vector<std::string> names;
+                        for (auto const& theme : *manageableThemes) names.push_back(theme.name);
+                        if (names.empty()) names.push_back("No custom themes yet");
+                        auto newIndex = std::min(index, static_cast<int>(manageableThemes->size()) - 1);
+                        manageCombo->setItems(names);
+                        manageCombo->setValue(std::max(newIndex, 0));
+                        config::set("reverb.manage-theme-index", std::max(newIndex, 0));
+                        if (!manageableThemes->empty()) {
+                            auto const& next = (*manageableThemes)[std::max(newIndex, 0)];
+                            manageName->setValue(next.name);
+                            manageAccent->setValue(next.accentColor);
+                            manageBackground->setValue(next.mainColor);
+                        } else {
+                            manageName->setValue("");
+                        }
+                        refreshThemeDropdown();
+                        config::save();
+                        geode::Notification::create(fmt::format("Deleted custom theme '{}'", selected.name), geode::NotificationIcon::Info)->show();
+                    }
+                )->setDescription();
+            });
+        });
 
         auto autoFocus = config::get<bool>("interface.search-auto-focus", false);
         auto searchInput = tab->addInputText("interface.search", "search");
@@ -604,15 +843,16 @@ $on_mod(Loaded) {
             }
             geode::Notification::create("Tabs returned to the default layout", geode::NotificationIcon::Info)->show();
         })->setDescription()->setFlags(ComponentFlags::DisableCocos);
-        tab->addButton("reverb.reset-theme")->callback([availableThemes = ThemeManager::listAvailableThemes()] {
-            auto it = std::ranges::find_if(availableThemes, [](ThemeMeta const& theme) {
+        tab->addButton("reverb.reset-theme")->callback([availableThemes, themeCombo] {
+            auto it = std::ranges::find_if(*availableThemes, [](ThemeMeta const& theme) {
                 return theme.path.filename() == "signal-tide.json";
             });
-            if (it == availableThemes.end()) return;
-            auto index = static_cast<int>(std::distance(availableThemes.begin(), it));
+            if (it == availableThemes->end()) return;
+            auto index = static_cast<int>(std::distance(availableThemes->begin(), it));
             if (!ThemeManager::get()->loadTheme(it->path)) return;
             config::set("themeIndex", index);
             ThemeManager::get()->saveTheme();
+            if (themeCombo) themeCombo->setValue(index);
         })->setDescription();
 
         auto profileName = tab->addInputText("reverb.profile-name", "profileName");

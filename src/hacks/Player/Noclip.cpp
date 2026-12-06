@@ -15,7 +15,6 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 #include <algorithm>
-#include <limits>
 #include <vector>
 
 namespace reverb::hacks::Player {
@@ -190,51 +189,22 @@ namespace reverb::hacks::Player {
             bool m_wouldDieFrame = false;
             bool m_deadLastFrame = false;
             bool m_progressNoclipActivated = false;
-            bool m_loggedNoclipCollision = false;
             float m_tintTimer = 0.f;
             float m_tintOpacity = 0.f;
             size_t m_deadFrames = 0;
             std::vector<NoclipDeathInterval> m_deathIntervals;
         };
 
-        // A collision hook that runs after another mod can only observe the
-        // death after that mod has already forwarded it. Give this one method
-        // the earliest Geode priority so Noclip can stop the original death
-        // before any other PlayLayer::destroyPlayer wrapper runs.
-        static void onModify(auto& self) {
-            auto result = self.setHookPriority(
-                "PlayLayer::destroyPlayer", std::numeric_limits<int32_t>::min() + 1
-            );
-            if (!result)
-                geode::log::error("Could not prioritize the Noclip collision hook: {}", result.unwrapErr());
-        }
+        ENABLE_SAFE_HOOKS_ALL()
 
         void destroyPlayer(PlayerObject* player, GameObject* object) override {
+            if (object == m_anticheatSpike)
+                return PlayLayer::destroyPlayer(player, object);
+
             auto fields = m_fields.self();
             bool noclipActive = config::get<bool>("player.noclip", false);
-            if (!noclipActive || !player) return PlayLayer::destroyPlayer(player, object);
+            if (!noclipActive) return PlayLayer::destroyPlayer(player, object);
 
-            bool const isPlayer2 = player->isPlayer2();
-            bool const player1 = !isPlayer2 && config::get<bool>("player.noclip.p1", true);
-            bool const player2 = isPlayer2 && config::get<bool>("player.noclip.p2", true);
-            bool const progressGate = config::get<bool>("player.noclip.progress-enable.toggle", false);
-            bool const limitsEnabled = config::get<bool>("player.noclip.limits", false);
-            if (!fields->m_loggedNoclipCollision) {
-                fields->m_loggedNoclipCollision = true;
-                geode::log::info(
-                    "Noclip check: role={}, targetP1={}, targetP2={}, p1Match={}, p2Match={}, progressGate={}, progress={:.2f}%, limits={}, deaths={}, accuracy={:.2f}%.",
-                    isPlayer2 ? "P2" : "P1",
-                    player1,
-                    player2,
-                    player == m_player1,
-                    player == m_player2,
-                    progressGate,
-                    config::get<double>("player.noclip.progress-enable", 5.0),
-                    limitsEnabled,
-                    config::getTemp<int>("noclipDeaths", 0),
-                    config::getTemp<double>("noclipAccuracy", 100.0)
-                );
-            }
             // This optional gate makes Noclip start only after the selected
             // progress point. Keep it active for the rest of this attempt;
             // resetLevel clears it so every new attempt starts fresh.
@@ -273,6 +243,8 @@ namespace reverb::hacks::Player {
                 }
             }
 
+            bool player1 = config::get<bool>("player.noclip.p1", true) && player == m_player1;
+            bool player2 = config::get<bool>("player.noclip.p2", true) && player == m_player2;
             if (player1 || player2) {
                 fields->m_wouldDieFrame = true;
                 fields->m_wouldDie = true;
@@ -336,7 +308,6 @@ namespace reverb::hacks::Player {
             fields->m_deadLastFrame = false;
             fields->m_deadFrames = 0;
             fields->m_progressNoclipActivated = false;
-            fields->m_loggedNoclipCollision = false;
             fields->m_deathIntervals.clear();
             if (fields->m_noclipTint != nullptr) {
                 fields->m_noclipTint->setOpacity(0);
