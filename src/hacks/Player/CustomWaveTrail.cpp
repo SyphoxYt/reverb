@@ -301,6 +301,7 @@ namespace reverb::hacks::Player {
                     m_hasGlow = state.originalHasGlow;
                     m_hasCustomGlowColor = state.originalHasCustomGlowColor;
                     m_glowColor = state.originalGlowColor;
+                    setGlowColor(state.originalGlowColor);
                     updatePlayerGlow();
                     state.customGlowApplied = false;
                     state.savedOriginal = false;
@@ -326,9 +327,11 @@ namespace reverb::hacks::Player {
             m_hasCustomGlowColor = true;
             m_glowColor = color;
 
-            if (!state.customGlowApplied || glowWasDisabled)
+            if (!state.customGlowApplied || glowWasDisabled) {
+                setGlowColor(color);
                 updatePlayerGlow();
-            else if (colorChanged && state.elapsedSinceGlowRefresh >= (1.f / 30.f)) {
+            } else if (colorChanged && state.elapsedSinceGlowRefresh >= (1.f / 30.f)) {
+                setGlowColor(color);
                 updateGlowColor();
                 state.lastGlowColor = color;
                 state.elapsedSinceGlowRefresh = 0.f;

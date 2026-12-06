@@ -12,6 +12,7 @@
 ### Fixed
 - Fixed Mega Hack speed import treating a 1.00 speed value as 0.01.
 - Added type checks during import so a mismatched external value cannot overwrite an incompatible Reverb setting.
+- Custom Glow now sends each selected solid, fade, or rainbow color through Geometry Dash’s player glow color update path, so the visible glow follows the animation.
 - Removed the unrelated wave-trail polygon drawing path from Custom Glow; its settings now drive the native player glow directly.
 - Added readable labels for Custom Glow controls and No Pulse’s orb-size field.
 
