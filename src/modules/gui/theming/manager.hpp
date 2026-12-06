@@ -49,6 +49,8 @@ namespace reverb::ui {
         /// @brief Loads a theme from JSON file
         /// @return True if load was successful, or False in case an error happened
         bool loadTheme(const std::filesystem::path& path);
+        [[nodiscard]] ThemePalette getPalette() const;
+        void setPalette(ThemePalette const& palette);
 
         /// @brief Saves current theme settings to a JSON file
         void saveTheme(const std::filesystem::path& path) const;

@@ -63,15 +63,16 @@ namespace reverb::ui::imgui::themes {
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.04f, 0.04f, 0.04f, 0.5f));
 
         auto availWidth = ImGui::GetContentRegionAvail().x;
-        auto const arrowWidth = availWidth * 0.1f;
-        auto buttonSize = ImVec2(availWidth - arrowWidth, 0);
+        auto const arrowWidth = std::max(21.f * scale, availWidth * 0.16f);
+        auto const settingsGap = 4.f * scale;
+        auto buttonSize = ImVec2(availWidth - arrowWidth - settingsGap, 0);
         auto arrowSize = ImVec2(arrowWidth, 0);
 
         bool toggled = ImGui::Button(label.c_str(), buttonSize);
         if (toggled) value = !value;
         postDraw();
 
-        ImGui::SameLine(0, 0);
+        ImGui::SameLine(0, settingsGap);
 
         ImGui::PopStyleVar(2);
         bool openPopup = ImGui::Button(fmt::format("##open_{}", label).c_str(), arrowSize);

@@ -1,0 +1,53 @@
+{
+  "details": {
+    "author": "Trampis",
+    "name": "Verdant Circuit",
+    "description": "Forest green with luminous mint and lime accents.",
+    "layout": 0,
+    "renderer": 0,
+    "schema": 1,
+    "style": 1
+  },
+  "blur": {
+    "blurEnabled": false,
+    "blurRadius": 1.2,
+    "blurSpeed": 0.26
+  },
+  "colors": {
+    "backgroundColor": "172A25FF",
+    "borderColor": "365348FF",
+    "buttonActivatedColor": "54D7A0FF",
+    "buttonActiveForeground": "FFFFFFFF",
+    "buttonBackgroundColor": "315244FF",
+    "buttonDisabledColor": "172A2570",
+    "buttonDisabledForeground": "A0A8B0FF",
+    "buttonForegroundColor": "FFFFFFFF",
+    "buttonHoveredColor": "9BE66DFF",
+    "buttonHoveredForeground": "FFFFFFFF",
+    "checkboxBackgroundColor": "172A25C0",
+    "checkboxCheckmarkColor": "9BE66DFF",
+    "checkboxForegroundColor": "FFFFFFFF",
+    "disabledColor": "A0A8B0FF",
+    "foregroundColor": "FFFFFFFF",
+    "searchedColor": "B3F5CFFF",
+    "frameBackground": "263F36FF",
+    "titleBackgroundColor": "54D7A0FF",
+    "titleForegroundColor": "FFFFFFFF"
+  },
+  "other": {
+    "borderSize": 1.0,
+    "font": "Rubik",
+    "fontSize": 16.0,
+    "framePadding": 3.0,
+    "frameRounding": 4.0,
+    "horizontalInnerSpacing": 8.0,
+    "horizontalSpacing": 12.0,
+    "indentSpacing": 25.0,
+    "uiScale": 1.04,
+    "verticalInnerSpacing": 6.0,
+    "verticalSpacing": 2.0,
+    "windowMargin": 4.0,
+    "windowPadding": 4.0,
+    "windowRounding": 0.0
+  }
+}

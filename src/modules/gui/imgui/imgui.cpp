@@ -4,6 +4,7 @@
 #include <utils.hpp>
 #include <misc/cpp/imgui_stdlib.h>
 #include <algorithm>
+#include <cmath>
 #include <modules/config/config.hpp>
 #include <modules/gui/gui.hpp>
 #include <modules/gui/components/base-component.hpp>
@@ -18,6 +19,33 @@
 #include "layouts/panel.hpp"
 #include "layouts/sidebar.hpp"
 #include "layouts/tabbed.hpp"
+
+namespace {
+    reverb::ui::ThemePalette blendPalette(
+        reverb::ui::ThemePalette const& from,
+        reverb::ui::ThemePalette const& to,
+        float amount
+    ) {
+        reverb::ui::ThemePalette result;
+        amount = std::clamp(amount, 0.f, 1.f);
+        for (size_t i = 0; i < result.colors.size(); ++i) {
+            auto const& a = from.colors[i];
+            auto const& b = to.colors[i];
+            result.colors[i] = reverb::ui::Color(
+                a.r + (b.r - a.r) * amount,
+                a.g + (b.g - a.g) * amount,
+                a.b + (b.b - a.b) * amount,
+                a.a + (b.a - a.a) * amount
+            );
+        }
+        return result;
+    }
+
+    float smoothStep(float value) {
+        value = std::clamp(value, 0.f, 1.f);
+        return value * value * (3.f - 2.f * value);
+    }
+}
 
 #ifdef REVERB_DEBUG_BUILD
 #include <modules/debug/benchmark.hpp>
@@ -413,16 +441,100 @@ namespace reverb::ui::imgui {
             geode::log::error("beginWindow called without initialized theme");
             return false;
         }
+        if (m_themeTransitionActive) {
+            constexpr float duration = 0.72f;
+            auto const elapsed = std::chrono::duration<float>(
+                std::chrono::steady_clock::now() - m_themeTransitionStart
+            ).count();
+            if (elapsed >= duration) {
+                m_themeTransitionActive = false;
+                ThemeManager::get()->setPalette(m_themeTransitionTo);
+            } else {
+                auto const progress = smoothStep(elapsed / duration);
+                auto const displayWidth = ImGui::GetIO().DisplaySize.x;
+                auto const sweepWidth = std::max(100.f, displayWidth * 0.14f);
+                auto const front = -sweepWidth + (displayWidth + sweepWidth * 2.f) * progress;
+                auto const knownBounds = m_windowHorizontalBounds.find(title);
+                auto const windowLeft = knownBounds != m_windowHorizontalBounds.end()
+                    ? knownBounds->second.first : ImGui::GetWindowPos().x;
+                auto const windowWidth = knownBounds != m_windowHorizontalBounds.end()
+                    ? knownBounds->second.second : ImGui::GetWindowSize().x;
+                auto const localProgress = smoothStep(
+                    (front - windowLeft + sweepWidth * 0.5f) /
+                    std::max(windowWidth + sweepWidth, 1.f)
+                );
+                ThemeManager::get()->setPalette(
+                    blendPalette(m_themeTransitionFrom, m_themeTransitionTo, localProgress)
+                );
+            }
+            // Components read ThemeManager colors; ImGui reads the style copy.
+            // Update both before opening this panel so they cross the sweep as one.
+            m_theme->update();
+        }
+        m_transitionWindowTitle = title;
         return m_theme->beginWindow(title);
     }
 
     void ImGuiRenderer::endWindow() const {
         if (!m_theme) return;
+        bool restoreThemeStyle = false;
+
+        if (m_themeTransitionActive) {
+            constexpr float duration = 0.72f;
+            float const elapsed = std::chrono::duration<float>(
+                std::chrono::steady_clock::now() - m_themeTransitionStart
+            ).count();
+            if (elapsed >= duration) {
+                m_themeTransitionActive = false;
+                ThemeManager::get()->setPalette(m_themeTransitionTo);
+                restoreThemeStyle = true;
+            } else {
+                // This narrow highlight marks the same front as the palette
+                // transition without tinting controls across the whole panel.
+                float const progress = smoothStep(elapsed / duration);
+                float const screenWidth = ImGui::GetIO().DisplaySize.x;
+                float const sweepWidth = std::max(100.f, screenWidth * 0.14f);
+                float const front = -sweepWidth + (screenWidth + sweepWidth * 2.f) * progress;
+                float const pulse = std::sin(progress * 3.14159265f);
+                auto const scale = std::max(ThemeManager::get()->getGlobalScale(), 0.5f);
+                auto const pos = ImGui::GetWindowPos();
+                auto const size = ImGui::GetWindowSize();
+                float const width = std::max(24.f * scale, sweepWidth * 0.34f);
+                float const left = front - width * 0.5f;
+                auto color = static_cast<ImVec4>(m_themeTransitionTo.colors[6]);
+                color.w = pulse * ImGui::GetStyle().Alpha * 0.12f;
+                auto edge = color;
+                edge.w = 0.f;
+                auto* draw = ImGui::GetWindowDrawList();
+                float const top = pos.y + 1.f;
+                float const bottom = pos.y + size.y - 1.f;
+                draw->AddRectFilledMultiColor(ImVec2(left, top), ImVec2(left + width, bottom),
+                    ImGui::GetColorU32(edge), ImGui::GetColorU32(color),
+                    ImGui::GetColorU32(color), ImGui::GetColorU32(edge));
+            }
+        }
+        auto const windowPos = ImGui::GetWindowPos();
+        auto const windowSize = ImGui::GetWindowSize();
+        if (!m_transitionWindowTitle.empty()) {
+            m_windowHorizontalBounds[m_transitionWindowTitle] = { windowPos.x, windowSize.x };
+            m_transitionWindowTitle.clear();
+        }
         m_theme->endWindow();
+        if (m_themeTransitionActive || restoreThemeStyle) {
+            ThemeManager::get()->setPalette(m_themeTransitionTo);
+            m_theme->update();
+        }
     }
 
     void ImGuiRenderer::reload() const {
         ImGuiCocos::get().reload();
+    }
+
+    void ImGuiRenderer::playThemeSwitchAnimation(ThemePalette from, ThemePalette to) {
+        m_themeTransitionStart = std::chrono::steady_clock::now();
+        m_themeTransitionFrom = std::move(from);
+        m_themeTransitionTo = std::move(to);
+        m_themeTransitionActive = true;
     }
 
     void ImGuiRenderer::queueAfterDrawing(Function<void()>&& func) {

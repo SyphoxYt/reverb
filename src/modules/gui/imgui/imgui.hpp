@@ -3,6 +3,9 @@
 #include <modules/gui/gui.hpp>
 #include "components/theme.hpp"
 #include "layouts/layout.hpp"
+#include <chrono>
+#include <unordered_map>
+#include <modules/gui/color.hpp>
 
 class ImFont;
 
@@ -72,6 +75,7 @@ namespace reverb::ui::imgui {
         bool beginWindow(std::string const& title) const;
         void endWindow() const;
         void reload() const;
+        void playThemeSwitchAnimation(ThemePalette from, ThemePalette to);
 
         FontManager& getFontManager() { return m_fontManager; }
 
@@ -96,5 +100,11 @@ namespace reverb::ui::imgui {
         LayoutMode m_queuedMode = LayoutMode::Tabbed;
         std::vector<Function<void()>> m_runAfterDrawingQueue;
         std::vector<Popup> m_popups;
+        mutable std::chrono::steady_clock::time_point m_themeTransitionStart{};
+        mutable bool m_themeTransitionActive = false;
+        mutable ThemePalette m_themeTransitionFrom{};
+        mutable ThemePalette m_themeTransitionTo{};
+        mutable std::unordered_map<std::string, std::pair<float, float>> m_windowHorizontalBounds;
+        mutable std::string m_transitionWindowTitle;
     };
 }

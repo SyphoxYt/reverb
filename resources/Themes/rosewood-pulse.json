@@ -1,0 +1,53 @@
+{
+  "details": {
+    "author": "Trampis",
+    "name": "Rosewood Pulse",
+    "description": "Deep rosewood, vivid magenta, and soft blush.",
+    "layout": 0,
+    "renderer": 0,
+    "schema": 1,
+    "style": 1
+  },
+  "blur": {
+    "blurEnabled": false,
+    "blurRadius": 1.2,
+    "blurSpeed": 0.26
+  },
+  "colors": {
+    "backgroundColor": "2D1C2AFF",
+    "borderColor": "57354FFF",
+    "buttonActivatedColor": "EC67A8FF",
+    "buttonActiveForeground": "FFFFFFFF",
+    "buttonBackgroundColor": "542D50FF",
+    "buttonDisabledColor": "2D1C2A70",
+    "buttonDisabledForeground": "A0A8B0FF",
+    "buttonForegroundColor": "FFFFFFFF",
+    "buttonHoveredColor": "F18BC0FF",
+    "buttonHoveredForeground": "FFFFFFFF",
+    "checkboxBackgroundColor": "2D1C2AC0",
+    "checkboxCheckmarkColor": "F18BC0FF",
+    "checkboxForegroundColor": "FFFFFFFF",
+    "disabledColor": "A0A8B0FF",
+    "foregroundColor": "FFFFFFFF",
+    "searchedColor": "FFC0DEFF",
+    "frameBackground": "43273FFF",
+    "titleBackgroundColor": "EC67A8FF",
+    "titleForegroundColor": "FFFFFFFF"
+  },
+  "other": {
+    "borderSize": 1.0,
+    "font": "Rubik",
+    "fontSize": 16.0,
+    "framePadding": 3.0,
+    "frameRounding": 4.0,
+    "horizontalInnerSpacing": 8.0,
+    "horizontalSpacing": 12.0,
+    "indentSpacing": 25.0,
+    "uiScale": 1.04,
+    "verticalInnerSpacing": 6.0,
+    "verticalSpacing": 2.0,
+    "windowMargin": 4.0,
+    "windowPadding": 4.0,
+    "windowRounding": 0.0
+  }
+}

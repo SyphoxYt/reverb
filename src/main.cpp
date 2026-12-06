@@ -731,6 +731,9 @@ $on_mod(Loaded) {
         // The theme owns scale persistence; seed this temporary drag input
         // from the loaded theme so it never starts at the generic zero value.
         config::setTemp("uiScale", ThemeManager::get()->getUIScale() / 1.04f);
+        // This control is session-backed (the theme file owns persistence),
+        // so initialize its temporary value from the active theme.
+        config::setTemp("fontSize", ThemeManager::get()->getFontSize());
         tab->addInputFloat("interface.ui-scale", "uiScale", 0.75f / 1.04f, 2.f / 1.04f, "x%.2f")
            ->callback([](float value) {
                ThemeManager::get()->setUIScale(value * 1.04f);

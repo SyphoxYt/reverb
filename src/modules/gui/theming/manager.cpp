@@ -179,6 +179,8 @@ namespace reverb::ui {
         bool wasInitialized = engine.isInitialized();
         auto activeRenderer = m_renderer;
         auto activeLayout = m_layoutMode;
+        float const previousFontSize = m_fontSize;
+        auto const previousPalette = getPalette();
         setDefaults();
         m_schemaVersion = schemaResult.unwrap();
 
@@ -217,7 +219,10 @@ namespace reverb::ui {
         try_assign(fontSize, other, "fontSize");
         fontSize = std::clamp(fontSize, 10.f, 64.f);
         this->setFontSize(fontSize);
-        if (auto imgui = imgui::ImGuiRenderer::get()) imgui->reload();
+        config::setTemp("fontSize", fontSize);
+        if (auto imgui = imgui::ImGuiRenderer::get();
+            imgui && std::abs(previousFontSize - fontSize) > 0.001f)
+            imgui->reload();
 
         try_assign(m_borderSize, other, "borderSize");
         try_assign(m_framePadding, other, "framePadding");
@@ -282,7 +287,45 @@ namespace reverb::ui {
 
         applyValues(config::getTempStorage(), true);
         this->setBlurEnabled(m_enableBlur);
+        if (wasInitialized) {
+            if (auto renderer = imgui::ImGuiRenderer::get())
+                renderer->playThemeSwitchAnimation(previousPalette, getPalette());
+        }
         return true;
+    }
+
+    ThemePalette ThemeManager::getPalette() const {
+        return ThemePalette{{
+            m_backgroundColor, m_frameBackground, m_foregroundColor, m_disabledColor,
+            m_searchedColor, m_borderColor, m_titleBackgroundColor, m_titleForegroundColor,
+            m_checkboxBackgroundColor, m_checkboxCheckmarkColor, m_checkboxForegroundColor,
+            m_buttonBackgroundColor, m_buttonForegroundColor, m_buttonDisabledColor,
+            m_buttonDisabledForeground, m_buttonHoveredColor, m_buttonHoveredForeground,
+            m_buttonActivatedColor, m_buttonActiveForeground
+        }};
+    }
+
+    void ThemeManager::setPalette(ThemePalette const& palette) {
+        auto const& c = palette.colors;
+        m_backgroundColor = c[0];
+        m_frameBackground = c[1];
+        m_foregroundColor = c[2];
+        m_disabledColor = c[3];
+        m_searchedColor = c[4];
+        m_borderColor = c[5];
+        m_titleBackgroundColor = c[6];
+        m_titleForegroundColor = c[7];
+        m_checkboxBackgroundColor = c[8];
+        m_checkboxCheckmarkColor = c[9];
+        m_checkboxForegroundColor = c[10];
+        m_buttonBackgroundColor = c[11];
+        m_buttonForegroundColor = c[12];
+        m_buttonDisabledColor = c[13];
+        m_buttonDisabledForeground = c[14];
+        m_buttonHoveredColor = c[15];
+        m_buttonHoveredForeground = c[16];
+        m_buttonActivatedColor = c[17];
+        m_buttonActiveForeground = c[18];
     }
 
     void ThemeManager::saveTheme(std::filesystem::path const& path) const {
@@ -536,7 +579,7 @@ namespace reverb::ui {
     }
 
     void ThemeManager::setFontSize(float value) {
-        m_fontSize = value;
+        m_fontSize = std::clamp(value, 10.f, 64.f);
     }
 
     void ThemeManager::setBlurEnabled(bool value) {

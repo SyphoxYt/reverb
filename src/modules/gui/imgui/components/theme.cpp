@@ -510,6 +510,7 @@ namespace reverb::ui::imgui {
         auto value = inputFloat->getValue();
         auto title = i18n::get(inputFloat->getTitle());
         bool const isScaleControl = inputFloat->getId() == "uiScale";
+        bool const isFontSizeControl = inputFloat->getId() == "fontSize";
         bool const isMultiplierControl = inputFloat->getId() == "global.speedhack" ||
             inputFloat->getId() == "global.audiospeed";
         static bool editingScale = false;
@@ -553,6 +554,7 @@ namespace reverb::ui::imgui {
             inputFloat->setValue(value);
             inputFloat->triggerCallback(value);
             if (isScaleControl) config::setTemp("interface.ui-scale.pending-save", true);
+            if (isFontSizeControl) config::setTemp("interface.font-size.pending-reload", true);
         }
 
         bool const itemActive = ImGui::IsItemActive();
@@ -564,6 +566,17 @@ namespace reverb::ui::imgui {
                 ThemeManager::get()->saveTheme();
                 config::setTemp("interface.ui-scale.pending-save", false);
             }
+        }
+        // Rebuild ImGui's font atlas after the drag/edit completes, rather
+        // than once per mouse movement. The queued reload is safe after the
+        // current draw call and the theme write keeps the choice across runs.
+        if (isFontSizeControl && !itemActive &&
+            config::getTemp<bool>("interface.font-size.pending-reload", false)) {
+            config::setTemp("interface.font-size.pending-reload", false);
+            ThemeManager::get()->saveTheme();
+            Engine::queueAfterDrawing([] {
+                if (auto renderer = ImGuiRenderer::get()) renderer->reload();
+            });
         }
         if (drawCompactValue) {
             auto const min = ImGui::GetItemRectMin();

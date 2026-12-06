@@ -2,6 +2,7 @@
 #include <modules/gui/namespace.hpp>
 
 #include <string>
+#include <array>
 #include <Geode/cocos/include/ccTypes.h>
 
 struct ImVec4;
@@ -131,6 +132,10 @@ namespace reverb::ui {
 
         [[nodiscard]] Color darken(float factor) const;
         [[nodiscard]] Color lighten(float factor) const;
+    };
+
+    struct ThemePalette {
+        std::array<Color, 19> colors{};
     };
 
     namespace Colors {

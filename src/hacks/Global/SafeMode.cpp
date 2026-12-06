@@ -38,7 +38,12 @@ namespace reverb::hacks::Global {
     int getCheatIndicatorStatus() {
         bool const active = config::getTemp("hasCheats", false);
         bool const tripped = config::getTemp("trippedSafeMode", false);
-        if (!active) return tripped ? 1 : 0;
+        bool const noclipActive = config::get<bool>("player.noclip", false);
+        int const noclipDeaths = config::getTemp<int>("noclipDeaths", 0);
+        // Noclip is amber while enabled but still clean; the first recorded
+        // failed attempt changes it to the normal red cheating state.
+        if (noclipActive && noclipDeaths > 0) return 2;
+        if (!active) return (tripped || noclipActive) ? 1 : 0;
 
         // The default keeps the existing behavior. Pointercrate Reference is
         // deliberately conservative: known gameplay-changing toggles are red;
@@ -311,7 +316,7 @@ namespace reverb::hacks::Global {
 
     #define NormalColor reverb::ui::Colors::GREEN
     #define CheatingColor reverb::ui::Colors::RED
-    #define TrippedColor reverb::ui::Color { 0.72f, 0.37f, 0.f }
+    #define TrippedColor reverb::ui::Color { 1.f, 0.48f, 0.08f }
 
     static CCMenuItemSpriteExtra* createCI() {
         auto ci = cocos2d::CCLabelBMFont::create(".", "bigFont.fnt");

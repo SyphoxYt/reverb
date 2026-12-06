@@ -47,7 +47,7 @@ namespace reverb::hacks::Labels {
 
         // Cheating - Red, Tripped - Orange, Normal - Green
         auto color = indicatorStatus == 2 ? reverb::ui::Colors::RED : (indicatorStatus == 1 || hasTripped)
-                                ? reverb::ui::Color{0.72f, 0.37f, 0.f}
+                                ? reverb::ui::Color{1.f, 0.48f, 0.08f}
                                 : reverb::ui::Colors::GREEN;
         label->setColor(color.toCCColor3B());
     }

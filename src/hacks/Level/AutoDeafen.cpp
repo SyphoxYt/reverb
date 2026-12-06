@@ -273,6 +273,15 @@ namespace reverb::hacks::Level {
             config::setIfEmpty("level.autodeafen.death-limit-percent", 50.f);
             config::setIfEmpty("level.autodeafen.include-practice", false);
             config::setIfEmpty("level.autodeafen.startpos.enabled", false);
+            // This delegate runs before the toggle hooks are disabled, so a
+            // live deafen state can always be undone when the master switch
+            // is turned off mid-attempt.
+            config::addDelegate("level.autodeafen.toggle", [] {
+                if (!config::get<bool>("level.autodeafen.toggle", false) && s_isDeafened) {
+                    s_isDeafened = false;
+                    triggerDeafenShortcut();
+                }
+            }, true);
             for (int index = 0; index < kStartPosRuleCount; ++index) {
                 config::setIfEmpty(startPosRuleConfig(index, "enabled"), false);
                 config::setIfEmpty(startPosRuleConfig(index, "start"), static_cast<float>(index * 10));
@@ -423,18 +432,37 @@ namespace reverb::hacks::Level {
         void postUpdate(float dt) override {
             PlayLayer::postUpdate(dt);
             bool const allowPractice = config::get<bool>("level.autodeafen.include-practice", false);
-            bool const mayTrigger = !s_isDeafened && (!m_isPracticeMode || allowPractice) && !m_hasCompletedLevel;
+            bool const enabled = config::get<bool>("level.autodeafen.toggle", false);
+            if (!enabled && s_isDeafened) {
+                s_isDeafened = false;
+                triggerDeafenShortcut();
+            }
+            bool const useDeathLimit = config::get<bool>("level.autodeafen.death-limit-enabled", false);
+            int const maxDeaths = std::clamp(config::get<int>("level.autodeafen.max-deaths", 0), 0, 999);
+            bool const withinDeathLimit = s_deathsThisLevel <= maxDeaths;
+            bool const noclipActive = config::get<bool>("player.noclip", false);
+
+            // A configured cap applies to every Auto Deafen route. Noclip does
+            // not produce ordinary player deaths, so it must have this cap
+            // enabled and use the per-attempt count reported by Noclip.cpp.
+            bool const deathEligible = (!useDeathLimit || withinDeathLimit) &&
+                (!noclipActive || (useDeathLimit && withinDeathLimit));
+            bool const mayTrigger = enabled && deathEligible && !s_isDeafened &&
+                (!m_isPracticeMode || allowPractice) && !m_hasCompletedLevel;
             if (mayTrigger) {
                 auto threshold = configuredStartPosThreshold(this);
+                if (!threshold) return;
                 double const percent = this->getCurrentPercent();
-                bool const standardTrigger = threshold && percent >= *threshold;
-                bool const useDeathLimit = config::get<bool>("level.autodeafen.death-limit-enabled", false);
-                int const maxDeaths = std::clamp(config::get<int>("level.autodeafen.max-deaths", 0), 0, 999);
+                bool const standardTrigger = percent >= *threshold;
                 double const deathLimitPercent = std::clamp(
                     static_cast<double>(config::get<float>("level.autodeafen.death-limit-percent", 50.f)),
                     1.0, 99.0
                 );
-                bool const deathLimitedTrigger = useDeathLimit && s_deathsThisLevel <= maxDeaths && percent >= deathLimitPercent;
+                // StartPos rules define the earliest valid progress point for
+                // that run. The separate death-limit percentage may delay it,
+                // but must never bypass a matching StartPos rule.
+                bool const deathLimitedTrigger = useDeathLimit &&
+                    percent >= std::max(*threshold, deathLimitPercent);
                 if (standardTrigger || deathLimitedTrigger) {
                     s_isDeafened = true;
                     triggerDeafenShortcut();

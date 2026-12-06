@@ -1,5 +1,23 @@
 # Reverb — Changelog
 
+## v1.0.2 — Auto Deafen and interface fixes
+
+### Interface polish
+- Animate built-in and imported theme changes with a short, palette-colored sweep across each open menu header.
+- Keep checkbox hover colors unchanged and give the settings triangle its own wider hit area and gap.
+
+### Fixed
+- Auto Deafen now respects its master toggle and restores the configured deafen chord if switched off during a level.
+- The Death Limit now gates the regular percentage trigger as well as its custom trigger, so exceeding the configured failed-attempt maximum cannot still deafen the player.
+- Noclip requires Auto Deafen's Death Limit to be enabled and the current level's Noclip failed-attempt count to remain within the configured maximum.
+- StartPos rules now gate both Auto Deafen trigger paths. The custom Death Limit percentage can delay a matching StartPos rule but cannot bypass it or fire when no enabled rule matches.
+- Font size initializes from the active theme, updates the ImGui font atlas after editing, and saves the chosen size to the theme.
+- The Cheat Indicator shows orange for enabled Noclip before any failed attempt, then red after a Noclip failed attempt is recorded.
+- Translation validation now safely handles semicolons and other list characters in localized text.
+
+### Added
+- Added five built-in palettes: Amber Current, Arctic Signal, Rosewood Pulse, Verdant Circuit, and Solar Neon.
+
 ## v1.0.1 — Menu and performance update
 
 ### Menu organization
