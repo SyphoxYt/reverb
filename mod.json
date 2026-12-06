@@ -6,7 +6,7 @@
     "android": "2.2081",
     "ios": "2.2081"
   },
-  "version": "v1.0.6",
+  "version": "v1.0.7",
   "id": "reverb.mod",
   "name": "Reverb",
   "links": {
@@ -27,7 +27,7 @@
   "developers": [
     "Trampis"
   ],
-  "description": "Reverb v1.0.6 - gameplay and UI tools",
+  "description": "Reverb v1.0.7 - gameplay and UI tools",
   "issues": {
     "info": "For bug reports, message @tramp1s on Discord.",
     "url": "https://github.com/SyphoxYt/reverb/issues"

@@ -275,7 +275,7 @@ namespace reverb::ui {
             });
             else if (title == "tab.player") tab.sortComponents({
                 "level.accuratepercentage", "player.ballrotation", "player.classicparticles", "level.legacypulse",
-                "level.legacytrail", "player.legacywavetrail", "player.customwavetrail", "level.coinshower",
+                "level.legacytrail", "player.legacywavetrail", "player.customwavetrail", "player.customglow", "level.coinshower",
                 "level.frozenanimations", "level.hidepausebtn", "level.hidepause", "player.hideplayer",
                 "player.iconrandomiser", "level.nocamera", "level.nocircleeffect", "player.nodashfire",
                 "player.nodeatheffect", "level.nodonotflip", "player.noghosttrail", "level.noglow", "level.nomirror",
@@ -285,7 +285,7 @@ namespace reverb::ui {
                 "player.nowavetrailbehind", "player.notrailbehindwave", "player.nowavetrail", "player.ontop",
                 "player.solidwavetrail", "player.trailcutting", "player.wavetrailondeath", "player.forceghosttrail",
                 "player.nohidetrigger", "player.noplatformersquish", "player.novehicleparticles",
-                "player.nowavepulse", "player.pause-icon-changer", "player.mutelevelaudioondeath", "player.muterewardssfx"
+                "player.pause-icon-changer", "player.mutelevelaudioondeath", "player.muterewardssfx"
             });
             else if (title == "tab.level") tab.sortComponents({
                 "level.zeropercentpractice", "bypass.pausebuffering", "level.platgamemodes", "player.autoclick",

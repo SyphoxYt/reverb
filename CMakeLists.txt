@@ -12,7 +12,7 @@ else()
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(Reverb VERSION 1.0.6 LANGUAGES CXX)
+project(Reverb VERSION 1.0.7 LANGUAGES CXX)
 
 # Sources
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)

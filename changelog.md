@@ -1,3 +1,22 @@
+## v1.0.7 — Glow controls, imports, and theme polish
+
+### Added
+- Added a standalone Custom Glow module directly below Custom Wave Trail. Player 1 and Player 2 can use separate colors, animated two-color fades, and rainbow settings, or share Player 1's appearance with Sync Players.
+- Added an orb-size multiplier inside No Pulse settings; the default remains 1.00x so existing orb sizing is unchanged.
+
+### Changed
+- New custom themes now become the active theme immediately after creation and remain selected after restart. The creator row is labeled “Custom Themes.”
+- Expanded Mega Hack v9 settings import to read the selected profile, more numeric and boolean settings, integer values, and supported string values. Imported profile toggles now turn off mapped Reverb options that are absent from that source profile.
+- Removed the separate No Wave Pulse option from the Cosmetic list.
+
+### Fixed
+- Fixed Mega Hack speed import treating a 1.00 speed value as 0.01.
+- Added type checks during import so a mismatched external value cannot overwrite an incompatible Reverb setting.
+- Removed the unrelated wave-trail polygon drawing path from Custom Glow; its settings now drive the native player glow directly.
+- Added readable labels for Custom Glow controls and No Pulse’s orb-size field.
+
+### Compatibility note
+- Discord does not provide a supported public command for another app to toggle Streamer Mode at a game-progress threshold. Its documented automatic mode is tied to OBS/XSplit detection, so Reverb does not change Discord's private settings or simulate a keybind.
 # Reverb — Changelog
 
 ## v1.0.6 — StartPos, labels, and theme management

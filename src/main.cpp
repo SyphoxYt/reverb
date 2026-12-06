@@ -266,19 +266,29 @@ static size_t importMenuSettings(MenuSettingsSource const& source) {
         return imported;
     }
 
-    // Mega Hack v9 separates its values by type and stores enabled features in
-    // the DEFAULT profile. Map only features with a clear Reverb equivalent.
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 6> numericMap = {{
+    // Mega Hack v9 stores typed values in separate buckets. Import only options
+    // with an equivalent Reverb setting, so unknown IDs remain untouched.
+    static const std::vector<std::pair<std::string_view, std::string_view>> numericMap = {
         {"DISPLAY/FPS/SPINNER", "global.fpsbypass"},
         {"DISPLAY/PHYSICS_BYPASS/SPINNER", "global.tpsbypass"},
         {"SPEEDHACK/LAYOUT/SPINNER", "global.speedhack"},
         {"LEVEL/AUTO_DEAFEN/DROPDOWN/DEAFEN_AT", "level.autodeafen"},
         {"STATUS/COSMETIC/SCALE", "labels.cheat-indicator.scale"},
-        {"STATUS/COSMETIC/OPACITY", "labels.cheat-indicator.opacity"}
-    }};
+        {"STATUS/COSMETIC/OPACITY", "labels.cheat-indicator.opacity"},
+        {"LEVEL/AUTO_DEAFEN/DROPDOWN/UNDEAFEN_AT", "level.autodeafen.undeafen"},
+        {"LEVEL/NOCLIP_LIMITS/DROPDOWN/ACCURACY_LIMIT", "player.noclip.acclimit"},
+        {"LEVEL/RESPAWN_TIME/DROPDOWN/SPINNER", "player.respawndelay"},
+        {"LEVEL/AUTO_MUSIC_SYNC/DROPDOWN/THRESHOLD", "level.automusicsync.threshold"},
+        {"UNIVERSAL/PITCH_SHIFTER/DROPDOWN/PITCH", "global.pitchshift"},
+        {"UNIVERSAL/TRANSITION_CUSTOMISER/DROPDOWN/DURATION", "global.transitionspeed"},
+        {"LEVEL/SHOW_HITBOXES/DROPDOWN/STROKE_SIZE", "level.showhitboxes.bordersize"},
+        {"LEVEL/SHOW_HITBOXES/DROPDOWN/OPACITY", "level.showhitboxes.fillalpha"},
+        {"LEVEL/SHOW_TRAJECTORY/DROPDOWN/THICKNESS", "player.showtrajectory.thickness"},
+        {"COSMETIC/TRAIL_CUTTING/DROPDOWN/RATE", "player.trailcutting.rate"}
+    };
     auto apply = [&](std::string_view target, matjson::Value value) {
         auto& storage = config::getStorage();
-        if (!storage.contains(target)) return false;
+        if (!storage.contains(target) || storage[target].type() != value.type()) return false;
         auto key = std::string(target);
         storage.set(key, std::move(value));
         config::executeCallbacks(key);
@@ -295,14 +305,15 @@ static size_t importMenuSettings(MenuSettingsSource const& source) {
         auto value = entry.as<double>();
         if (value.isErr()) continue;
         auto number = std::clamp(value.unwrap(), 0.0, 100000.0);
-        if (mapped->second == "global.speedhack") number = std::clamp(number / 100.0, 0.0001, 1000.0);
-        else if (mapped->second == "level.autodeafen") number = std::clamp(number, 1.0, 99.0);
+        if (mapped->second == "global.speedhack") number = std::clamp(number, 0.0001, 1000.0);
+        else if (mapped->second == "level.autodeafen" || mapped->second == "level.autodeafen.undeafen") number = std::clamp(number, 0.0, 100.0);
+        else if (mapped->second == "player.noclip.acclimit") number = std::clamp(number, 0.0, 100.0);
         else if (mapped->second == "labels.cheat-indicator.scale") number = std::clamp(number, 0.1, 2.0);
         else if (mapped->second == "labels.cheat-indicator.opacity") number = std::clamp(number, 0.0, 1.0);
         apply(mapped->second, matjson::Value(number));
     }
 
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 16> profileMap = {{
+    static const std::vector<std::pair<std::string_view, std::string_view>> profileMap = {
         {"COSMETIC/HACK_NO_END_SHAKE", "level.noendshake"},
         {"COSMETIC/HACK_WAVE_TRAIL_ON_DEATH", "player.wavetrailondeath"},
         {"COSMETIC/HACK_NO_WAVE_TRAIL_BEHIND", "player.nowavetrailbehind"},
@@ -315,35 +326,90 @@ static size_t importMenuSettings(MenuSettingsSource const& source) {
         {"COSMETIC/HACK_SOLID_WAVE_TRAIL", "player.solidwavetrail"},
         {"DISPLAY/HACK_FRAME_EXTRAPOLATION", "global.frame-extrapolation"},
         {"LEVEL/SMART_STARTPOS/HACK_SMART_STARTPOS", "level.smartstartpos"},
-        {"LEVEL/RANDOM_SEED/DROPDOWN/HACK_LOCK_VARIANCE", "level.randomseed.constantseed"},
+        {"LEVEL/RANDOM_SEED/DROPDOWN/HACK_LOCK_VARIANCE", "level.randomseed"},
         {"LEVEL/SHOW_HITBOXES_ON_DEATH/HACK_SHOW_HITBOXES_ON_DEATH", "level.showhitboxes.ondeath"},
         {"LEVEL/STARTPOS_SWITCHER/HACK_STARTPOS_SWITCHER", "level.startpos_switcher"},
-        {"UNIVERSAL/HACK_FAST_CHESTS", "bypass.fastchests"}
-    }};
-    auto const& profile = json["PROFILES"]["DEFAULT"];
+        {"UNIVERSAL/HACK_FAST_CHESTS", "bypass.fastchests"},
+        {"COSMETIC/HACK_NO_GLOW", "level.noglow"},
+        {"COSMETIC/HACK_NO_RESPAWN_FLASH", "player.norespawnflash"},
+        {"CREATOR/HACK_NO_C_MARK", "creator.nodeathx"},
+        {"CREATOR/HACK_VERIFY_HACK", "creator.verifyhack"},
+        {"LEVEL/HACK_PRACTICE_BUG_FIX", "level.practicefix"},
+        {"LEVEL/HACK_PRACTICE_MUSIC", "bypass.practicemusic"},
+        {"SPEEDHACK/HACK_SPEEDHACK_AUDIO", "global.audiospeed.toggle"},
+        {"UNIVERSAL/HACK_ALLOW_LOW_VOLUME", "bypass.allowlowvolume"},
+        {"UNIVERSAL/HACK_NO_TRANSITION", "global.notransition"}
+    };
+    auto activeNameResult = json["PROFILE"].asString();
+    std::string activeName = activeNameResult.isOk() ? activeNameResult.unwrap() : "DEFAULT";
+    auto const& profile = json["PROFILES"][activeName];
     std::unordered_set<std::string> enabled;
     if (profile.isArray()) for (auto const& value : profile) {
         auto path = value.asString();
         if (path.isOk()) enabled.emplace(path.unwrap());
     }
+    // Profiles are snapshots, so clear mapped features first; otherwise a
+    // previously enabled Reverb option would remain on when absent in source.
+    for (auto const& [_, target] : profileMap) apply(target, matjson::Value(false));
+    apply("level.randomseed.constantseed", matjson::Value(false));
     for (auto const& [path, target] : profileMap) {
         if (!enabled.contains(std::string(path))) continue;
-        if (target == "level.randomseed.constantseed") apply("level.randomseed", matjson::Value(true));
         apply(target, matjson::Value(true));
+        if (path == "LEVEL/RANDOM_SEED/DROPDOWN/HACK_LOCK_VARIANCE")
+            apply("level.randomseed.constantseed", matjson::Value(true));
     }
 
     // Import explicit boolean options when the local config has the same key.
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 3> booleanMap = {{
+    static const std::vector<std::pair<std::string_view, std::string_view>> booleanMap = {
         {"LEVEL/NOCLIP/DROPDOWN/PLAYER_1", "player.noclip.p1"},
         {"LEVEL/NOCLIP/DROPDOWN/PLAYER_2", "player.noclip.p2"},
-        {"LEVEL/NOCLIP/DROPDOWN/TINT/CHECKBOX", "player.noclip.tint"}
-    }};
+        {"LEVEL/NOCLIP/DROPDOWN/TINT/CHECKBOX", "player.noclip.tint"},
+        {"LEVEL/AUTO_DEAFEN/DROPDOWN/DEAFEN_IN_PRACTICE", "level.autodeafen.include-practice"},
+        {"LEVEL/AUTO_DEAFEN/DROPDOWN/DEAFEN_WITH_STARTPOS", "level.autodeafen.startpos.enabled"},
+        {"LEVEL/AUTO_DEAFEN/DROPDOWN/UNDEAFEN_ON_PAUSE", "level.autodeafen.undeafen-pause"},
+        {"LEVEL/NOCLIP_LIMITS/DROPDOWN/ACCURACY_LIMIT_ON", "player.noclip.limits.accuracy"},
+        {"LEVEL/NOCLIP_LIMITS/DROPDOWN/DEATH_LIMIT_ON", "player.noclip.limits.deaths"},
+        {"LEVEL/NO_COLLISION/DROPDOWN/HAZARDS", "level.allpassable.hazards"},
+        {"LEVEL/NO_COLLISION/DROPDOWN/SLOPES", "level.allpassable.slopes"},
+        {"LEVEL/NO_COLLISION/DROPDOWN/SOLIDS", "level.allpassable.solids"},
+        {"LEVEL/NO_COLLISION/DROPDOWN/SPECIALS", "level.allpassable.other"}
+    };
     auto const& booleans = json["V_BOOL"];
     if (booleans.isObject()) for (auto const& entry : booleans) {
         auto key = entry.getKey();
         if (!key || entry.type() != matjson::Type::Bool) continue;
         auto mapped = std::find_if(booleanMap.begin(), booleanMap.end(), [&](auto const& item) { return item.first == *key; });
         if (mapped != booleanMap.end()) apply(mapped->second, entry);
+    }
+
+    static const std::vector<std::pair<std::string_view, std::string_view>> integerMap = {
+        {"LEVEL/NOCLIP_LIMITS/DROPDOWN/DEATHS_LIMIT", "player.noclip.deathlimit"},
+        {"LEVEL/RANDOM_SEED/DROPDOWN/SEED", "level.randomseed.seed"},
+        {"LEVEL/AUTO_MUSIC_SYNC/DROPDOWN/THRESHOLD", "level.automusicsync.threshold"},
+        {"LEVEL/SHOW_HITBOXES_TRAIL/DROPDOWN/MAX_DRAW", "level.showhitboxes.traillength"}
+    };
+    auto const& integers = json["V_INT"];
+    if (integers.isObject()) for (auto const& entry : integers) {
+        auto key = entry.getKey();
+        if (!key || entry.type() != matjson::Type::Number) continue;
+        auto mapped = std::find_if(integerMap.begin(), integerMap.end(), [&](auto const& item) { return item.first == *key; });
+        if (mapped == integerMap.end()) continue;
+        auto value = entry.as<int>();
+        if (value.isErr()) continue;
+        int number = std::clamp(value.unwrap(), 0, 100000);
+        if (mapped->second == "player.noclip.deathlimit") number = std::clamp(number, 0, 1000);
+        apply(mapped->second, matjson::Value(number));
+    }
+
+    static const std::vector<std::pair<std::string_view, std::string_view>> stringMap = {
+        {"STATUS/MESSAGE/DROPDOWN/MESSAGE", "labels.message"}
+    };
+    auto const& strings = json["V_STRING"];
+    if (strings.isObject()) for (auto const& entry : strings) {
+        auto key = entry.getKey();
+        if (!key || entry.type() != matjson::Type::String) continue;
+        auto mapped = std::find_if(stringMap.begin(), stringMap.end(), [&](auto const& item) { return item.first == *key; });
+        if (mapped != stringMap.end()) apply(mapped->second, entry);
     }
     return imported;
 }
@@ -649,8 +715,9 @@ $on_mod(Loaded) {
                 return;
             }
 
-            // Restore the active palette; adding a preset should not switch it.
-            manager->loadTheme(geode::Mod::get()->getSaveDir() / "theme.json");
+            // Make the new palette active and persist it as the selected theme.
+            manager->loadTheme(path);
+            manager->saveTheme();
             refreshThemeDropdown();
             geode::Notification::create(fmt::format("Added '{}' to Themes", name), geode::NotificationIcon::Info)->show();
             })->setDescription("Save this name and color pair as a theme. It will appear in the theme dropdown.");

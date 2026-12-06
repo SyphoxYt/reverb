@@ -6,19 +6,6 @@
 #include <Geode/modify/HardStreak.hpp>
 
 namespace reverb::hacks::Player {
-    class $hack(NoWavePulse) {
-        void init() override {
-            reverb::ui::MenuTab::find("tab.player")
-                ->addToggle("player.nowavepulse")
-                ->handleKeybinds()
-                ->setDescription();
-        }
-
-        [[nodiscard]] const char* getId() const override { return "No Wave Pulse"; }
-    };
-
-    REGISTER_HACK(NoWavePulse)
-
     class $hack(NoWaveTrail) {
         void init() override {
             config::setIfEmpty("player.nowavetrail", false);
@@ -53,15 +40,6 @@ namespace reverb::hacks::Player {
         [[nodiscard]] const char* getId() const override { return "Trail Cutting"; }
     };
     REGISTER_HACK(TrailCutting)
-
-    class $modify(NoWavePulseHook, HardStreak) {
-        ALL_DELEGATES_AND_SAFE_PRIO("player.nowavepulse")
-
-        void updateStroke(float dt) {
-            m_pulseSize = 1.0f;
-            HardStreak::updateStroke(dt);
-        }
-    };
 
     class $modify(NoWaveTrailHook, HardStreak) {
         ENABLE_SAFE_HOOKS_ALL()
