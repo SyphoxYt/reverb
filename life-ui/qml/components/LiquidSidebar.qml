@@ -1,4 +1,4 @@
-﻿import QtQuick
+import QtQuick
 import QtQuick.Layouts
 import Reverb.Life
 
@@ -92,7 +92,7 @@ Item {
                             font.letterSpacing: 1.0
                         }
                         Text {
-                            text: "LIFE  v1.0.2"
+                            text: "LIFE  v1.0.3"
                             color: LiquidTheme.accentCyan
                             font.family: LiquidTheme.bodyFont
                             font.pixelSize: 11

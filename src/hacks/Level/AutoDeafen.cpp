@@ -32,6 +32,7 @@ namespace reverb::hacks::Level {
         bool s_isDeafened = false;
         int s_deathsThisLevel = 0;
         bool s_countedDeathThisAttempt = false;
+        bool s_blockDeafenUntilAttemptReset = false;
         bool s_isCapturingChord = false;
         bool s_chordCaptureListenerAdded = false;
         std::vector<keybinds::Keys> s_recordedChord;
@@ -259,6 +260,14 @@ namespace reverb::hacks::Level {
     }
 
     void countAutoDeafenNoclipDeath() {
+        if (s_isDeafened) {
+            // Only latch after Auto Deafen was actually active. A Noclip
+            // contact before the configured percentage must not prevent the
+            // feature from activating later in this attempt.
+            s_blockDeafenUntilAttemptReset = true;
+            s_isDeafened = false;
+            triggerDeafenShortcut();
+        }
         if (s_countedDeathThisAttempt) return;
         ++s_deathsThisLevel;
         s_countedDeathThisAttempt = true;
@@ -409,22 +418,25 @@ namespace reverb::hacks::Level {
             s_isDeafened = false;
             s_deathsThisLevel = 0;
             s_countedDeathThisAttempt = false;
+            s_blockDeafenUntilAttemptReset = false;
             return PlayLayer::init(level, useReplay, dontCreateObjects);
         }
 
         void destroyPlayer(PlayerObject* player, GameObject* cause) override {
+            bool const fatalDeath = player && !m_hasCompletedLevel;
+            // Handle the collision before Geometry Dash starts its death
+            // animation/retry flow. Do not gate this on the per-attempt
+            // counter: noclip can set that counter before a later real death.
+            if (fatalDeath && s_isDeafened) {
+                s_blockDeafenUntilAttemptReset = true;
+                s_isDeafened = false;
+                triggerDeafenShortcut();
+            }
+
             if (!config::get<bool>("player.noclip", false) && !m_hasCompletedLevel &&
                 !s_countedDeathThisAttempt && player) {
                 ++s_deathsThisLevel;
                 s_countedDeathThisAttempt = true;
-
-                // Restore the configured mute/deafen chord as soon as the
-                // failed attempt is registered, not later when resetLevel
-                // begins the next attempt from 0%.
-                if (s_isDeafened) {
-                    s_isDeafened = false;
-                    triggerDeafenShortcut();
-                }
             }
             PlayLayer::destroyPlayer(player, cause);
         }
@@ -448,6 +460,7 @@ namespace reverb::hacks::Level {
             bool const deathEligible = (!useDeathLimit || withinDeathLimit) &&
                 (!noclipActive || (useDeathLimit && withinDeathLimit));
             bool const mayTrigger = enabled && deathEligible && !s_isDeafened &&
+                !s_blockDeafenUntilAttemptReset &&
                 (!m_isPracticeMode || allowPractice) && !m_hasCompletedLevel;
             if (mayTrigger) {
                 auto threshold = configuredStartPosThreshold(this);
@@ -477,6 +490,7 @@ namespace reverb::hacks::Level {
             }
             PlayLayer::resetLevel();
             s_countedDeathThisAttempt = false;
+            s_blockDeafenUntilAttemptReset = false;
         }
 
         void onQuit() {

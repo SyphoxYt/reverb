@@ -12,6 +12,7 @@
 #include <modules/labels/variables.hpp>
 #include <unordered_map>
 #include <string>
+#include <cctype>
 
 #include <modules/gui/components/button.hpp>
 #include <modules/gui/components/color.hpp>
@@ -382,6 +383,8 @@ namespace reverb::ui::imgui {
         if (value >= items.size()) value = std::clamp(value, 0, static_cast<int>(items.size() - 1));
         auto preview = value < items.size() ? items[value] : "";
         bool themePicker = combo->getId() == "themeIndex";
+        static int themeKeyboardTarget = -1;
+        static bool themeKeyboardTargetNeedsScroll = false;
         auto uiScale = ThemeManager::get()->getGlobalScale();
         if (themePicker) {
             // Theme rows are deliberately scaled with the selected interface
@@ -394,14 +397,84 @@ namespace reverb::ui::imgui {
         auto comboFlags = themePicker ? ImGuiComboFlags_HeightLarge : ImGuiComboFlags_None;
         if (ImGui::BeginCombo(fmt::format("##{}", title).c_str(), preview.c_str(), comboFlags)) {
             static const std::vector<ThemeMeta> themePreviews = ThemeManager::listAvailableThemes();
+            if (themePicker) {
+                // The visible theme names are custom-drawn over hidden Selectable
+                // IDs, so ImGui's built-in list type-to-select cannot inspect them.
+                // Keep a short prefix here and cycle repeated letters from the
+                // currently selected theme, which makes N, N, N browse N themes.
+                static std::string typedPrefix;
+                static double lastTypeTime = 0.0;
+                static int lastTypedLetter = 0;
+                auto const now = ImGui::GetTime();
+                if (ImGui::IsWindowAppearing()) {
+                    themeKeyboardTarget = value;
+                    themeKeyboardTargetNeedsScroll = false;
+                    typedPrefix.clear();
+                    lastTypedLetter = 0;
+                }
+                if (now - lastTypeTime > 0.85) {
+                    typedPrefix.clear();
+                    lastTypedLetter = 0;
+                }
+
+                auto& input = ImGui::GetIO().InputQueueCharacters;
+                int matched = -1;
+                bool cycleRepeatedLetter = false;
+                for (int c = 0; c < input.Size; ++c) {
+                    auto const codepoint = input[c];
+                    if (codepoint > 0x7f || !std::isalpha(static_cast<unsigned char>(codepoint))) continue;
+                    auto const letter = std::tolower(static_cast<unsigned char>(codepoint));
+                    cycleRepeatedLetter = typedPrefix.size() == 1 &&
+                        typedPrefix.front() == letter && lastTypedLetter == letter &&
+                        now - lastTypeTime <= 0.85;
+                    if (cycleRepeatedLetter) {
+                        typedPrefix.assign(1, static_cast<char>(letter));
+                    } else {
+                        typedPrefix.push_back(static_cast<char>(letter));
+                    }
+                    lastTypedLetter = letter;
+                    lastTypeTime = now;
+
+                    auto const count = static_cast<int>(items.size());
+                    int const start = cycleRepeatedLetter && count > 0
+                        ? ((themeKeyboardTarget >= 0 ? themeKeyboardTarget : value) + 1) % count : 0;
+                    for (int offset = 0; offset < count; ++offset) {
+                        auto const index = (start + offset) % count;
+                        auto const& item = items[index];
+                        if (item.size() < typedPrefix.size()) continue;
+                        bool prefixMatches = true;
+                        for (size_t j = 0; j < typedPrefix.size(); ++j) {
+                            auto const itemChar = std::tolower(static_cast<unsigned char>(item[j]));
+                            if (itemChar != typedPrefix[j]) {
+                                prefixMatches = false;
+                                break;
+                            }
+                        }
+                        if (prefixMatches) {
+                            matched = index;
+                            break;
+                        }
+                    }
+                }
+                if (matched >= 0 && matched != themeKeyboardTarget) {
+                    themeKeyboardTarget = matched;
+                    themeKeyboardTargetNeedsScroll = true;
+                }
+            }
             for (int n = 0; n < items.size(); n++) {
                 bool const is_selected = (value == n);
+                bool const is_keyboard_target = themePicker && themeKeyboardTarget == n;
                 bool clicked = false;
                 if (themePicker) {
                     auto rowStart = ImGui::GetCursorScreenPos();
                     auto rowHeight = ImGui::GetTextLineHeight() + 12.f * uiScale;
                     auto rowWidth = ImGui::GetContentRegionAvail().x;
-                    clicked = ImGui::Selectable(fmt::format("##theme-row-{}", n).c_str(), is_selected, 0, ImVec2(rowWidth, rowHeight));
+                    clicked = ImGui::Selectable(fmt::format("##theme-row-{}", n).c_str(),
+                        is_selected || is_keyboard_target, 0, ImVec2(rowWidth, rowHeight));
+                    if (is_keyboard_target && themeKeyboardTargetNeedsScroll) {
+                        ImGui::SetScrollHereY(0.5f);
+                        themeKeyboardTargetNeedsScroll = false;
+                    }
                     auto* draw = ImGui::GetWindowDrawList();
                     auto main = n < static_cast<int>(themePreviews.size()) ? static_cast<ImU32>(themePreviews[n].mainColor) : IM_COL32(17, 27, 48, 255);
                     auto accent = n < static_cast<int>(themePreviews.size()) ? static_cast<ImU32>(themePreviews[n].accentColor) : IM_COL32(70, 170, 255, 255);
@@ -425,9 +498,10 @@ namespace reverb::ui::imgui {
                 if (clicked) {
                     combo->setValue(n);
                     combo->triggerCallback(n);
+                    if (themePicker) themeKeyboardTarget = n;
                 }
 
-                if (is_selected) ImGui::SetItemDefaultFocus();
+                if (is_selected || is_keyboard_target) ImGui::SetItemDefaultFocus();
             }
             ImGui::EndCombo();
         }

@@ -1,9 +1,20 @@
 # Reverb — Changelog
 
+## v1.0.3 — Immediate Auto Deafen reset and theme navigation
+
+### Fixed
+- Restore the configured deafen chord in the fatal collision hook itself, so it is sent on the spike/hazard touch in the current attempt instead of waiting for the death animation or next attempt.
+- Keep immediate undeafen independent from Noclip and the attempt death-count guard; those checks only control counting and must not suppress a real collision reset.
+- After a death clears an active Auto Deafen, latch it off until the attempt resets so the progress threshold cannot immediately reapply the chord. Contacts before Auto Deafen activates do not set the latch.
+
+### Added
+- Type a letter while the Theme dropdown is open to jump to the first theme starting with it. Press the same letter again to cycle through the next matching themes; short multi-letter prefixes also work.
+- Added Neon Harbor, Frosted Berry, Canyon Flare, Deep Forest, Starship Blue, Ruby Circuit, Lavender Static, and Citrus Wave palettes. Signal Tide remains first and remains the default.
+
 ## v1.0.2 — Auto Deafen and interface fixes
 
 ### Interface polish
-- Animate built-in and imported theme changes with a short, palette-colored sweep across each open menu header.
+- Blend each menu panel from its previous colors to the new theme as the animated sweep crosses it; the theme change now follows the sweep instead of appearing all at once.
 - Keep checkbox hover colors unchanged and give the settings triangle its own wider hit area and gap.
 
 ### Fixed
@@ -13,10 +24,12 @@
 - StartPos rules now gate both Auto Deafen trigger paths. The custom Death Limit percentage can delay a matching StartPos rule but cannot bypass it or fire when no enabled rule matches.
 - Font size initializes from the active theme, updates the ImGui font atlas after editing, and saves the chosen size to the theme.
 - The Cheat Indicator shows orange for enabled Noclip before any failed attempt, then red after a Noclip failed attempt is recorded.
+- Auto Deafen now restores the configured deafen chord as soon as a Noclip death is recorded, without waiting for the next attempt to start.
+- Auto Deafen also restores the chord at the fatal collision hook itself, before the death animation and retry flow; this no longer depends on the per-attempt death counter.
 - Translation validation now safely handles semicolons and other list characters in localized text.
 
 ### Added
-- Added five built-in palettes: Amber Current, Arctic Signal, Rosewood Pulse, Verdant Circuit, and Solar Neon.
+- Added eight built-in palettes: Neon Dusk, Glacier Pulse, Crimson Voltage, Jade Horizon, Solar Drift, Lunar Orchid, Cobalt Mirage, and Peach Static. Signal Tide remains the default and stays first in the picker.
 
 ## v1.0.1 — Menu and performance update
 

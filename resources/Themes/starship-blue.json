@@ -1,0 +1,53 @@
+{
+  "details": {
+    "author": "Trampis",
+    "name": "Starship Blue",
+    "description": "Space navy with vivid blue and gold controls.",
+    "layout": 0,
+    "renderer": 0,
+    "schema": 1,
+    "style": 1
+  },
+  "blur": {
+    "blurEnabled": false,
+    "blurRadius": 1.2,
+    "blurSpeed": 0.26
+  },
+  "colors": {
+    "backgroundColor": "151C32FF",
+    "borderColor": "354363FF",
+    "buttonActivatedColor": "5588E8FF",
+    "buttonActiveForeground": "FFFFFFFF",
+    "buttonBackgroundColor": "3C5C9FFF",
+    "buttonDisabledColor": "16263870",
+    "buttonDisabledForeground": "98AFC2FF",
+    "buttonForegroundColor": "FFFFFFFF",
+    "buttonHoveredColor": "F3C65AFF",
+    "buttonHoveredForeground": "FFFFFFFF",
+    "checkboxBackgroundColor": "10243A80",
+    "checkboxCheckmarkColor": "F3C65AFF",
+    "checkboxForegroundColor": "FFFFFFFF",
+    "disabledColor": "98AFC2FF",
+    "foregroundColor": "FFFFFFFF",
+    "searchedColor": "C7DCFFFF",
+    "frameBackground": "202A43FF",
+    "titleBackgroundColor": "5588E8FF",
+    "titleForegroundColor": "FFFFFFFF"
+  },
+  "other": {
+    "borderSize": 1.0,
+    "font": "Rubik",
+    "fontSize": 16.0,
+    "framePadding": 3.0,
+    "frameRounding": 4.0,
+    "horizontalInnerSpacing": 8.0,
+    "horizontalSpacing": 12.0,
+    "indentSpacing": 25.0,
+    "uiScale": 1.04,
+    "verticalInnerSpacing": 6.0,
+    "verticalSpacing": 2.0,
+    "windowMargin": 4.0,
+    "windowPadding": 4.0,
+    "windowRounding": 0.0
+  }
+}
