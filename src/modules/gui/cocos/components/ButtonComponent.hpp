@@ -4,12 +4,16 @@
 
 #include <modules/gui/components/button.hpp>
 #include <modules/gui/theming/manager.hpp>
+#include <modules/gui/cocos/popup/options-popup.hpp>
 
 namespace reverb::ui::cocos {
     class ButtonComponentNode : public BaseComponentNode<ButtonComponentNode, CCMenuItemSpriteExtra, ButtonComponent, float> {
     public:
         void toggled(CCObject*) {
-            m_component->triggerCallback();
+            if (auto options = m_component->getOptions())
+                OptionsPopup::create(*options)->show();
+            else
+                m_component->triggerCallback();
         }
 
         bool init(float width) {
@@ -24,8 +28,17 @@ namespace reverb::ui::cocos {
             bg->setContentSize({width, 28.f});
             bg->setColor(tm->getButtonBackgroundColor().toCCColor3B());
             label->setColor(tm->getButtonForegroundColor().toCCColor3B());
-            // label->setScale(0.5F);
+            bool const showOptionsIndicator = m_component->getOptions() && m_component->hasOptionsIndicator();
+            label->limitLabelWidth(width - (showOptionsIndicator ? 32.f : 12.f), 1.f, 0.25f);
             bg->addChildAtPosition(label, geode::Anchor::Center);
+            if (showOptionsIndicator) {
+                auto marker = cocos2d::CCSprite::createWithSpriteFrameName("settings.png"_spr);
+                if (marker) {
+                    marker->setScale(0.32f);
+                    marker->setColor(tm->getCheckboxCheckmarkColor().toCCColor3B());
+                    bg->addChildAtPosition(marker, geode::Anchor::Right, {-10.f, 0.f});
+                }
+            }
             if (!CCMenuItemSpriteExtra::init(
                 bg, nullptr, this,
                 menu_selector(ButtonComponentNode::toggled))

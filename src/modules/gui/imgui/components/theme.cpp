@@ -849,7 +849,32 @@ namespace reverb::ui::imgui {
     }
 
     void Theme::visitButton(ButtonComponent* button) const {
-        if (this->button(i18n::get_(button->getTitle()), button->getFlags() & ComponentFlags::SearchedFor)) {
+        auto title = i18n::get_(button->getTitle());
+        if (auto options = button->getOptions()) {
+            auto tm = ThemeManager::get();
+            // Keep this a single normal action row; the small marker only indicates
+            // that the row also opens settings, rather than creating a second button.
+            bool open = this->button(title, button->getFlags() & ComponentFlags::SearchedFor);
+            if (button->hasOptionsIndicator()) {
+                auto const min = ImGui::GetItemRectMin();
+                auto const max = ImGui::GetItemRectMax();
+                auto const midY = (min.y + max.y) * 0.5f;
+                auto const markerSize = 5.f * tm->getGlobalScale();
+                ImGui::GetWindowDrawList()->AddTriangleFilled(
+                    ImVec2(max.x - 7.f * tm->getGlobalScale(), midY - markerSize),
+                    ImVec2(max.x - 7.f * tm->getGlobalScale(), midY + markerSize),
+                    ImVec2(max.x - 2.f * tm->getGlobalScale(), midY),
+                    ImGui::GetColorU32(ImGuiCol_TextDisabled)
+                );
+            }
+            auto popupName = fmt::format("##{}", button->getId());
+            if (open) ImGui::OpenPopup(popupName.c_str());
+            ImGui::SetNextWindowSizeConstraints(ImVec2(240 * tm->getGlobalScale(), 0), ImVec2(FLT_MAX, FLT_MAX));
+            if (beginAnimatedSettingsPopup(popupName)) {
+                for (auto& comp : options->getComponents()) this->visit(comp.get());
+                ImGui::EndPopup();
+            }
+        } else if (this->button(title, button->getFlags() & ComponentFlags::SearchedFor)) {
             button->triggerCallback();
         }
 

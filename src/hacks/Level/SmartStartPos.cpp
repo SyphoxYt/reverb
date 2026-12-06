@@ -9,7 +9,12 @@ namespace reverb::hacks::Level {
     class $hack(SmartStartPos) {
         void init() override {
             auto tab = reverb::ui::MenuTab::find("tab.level");
-            tab->addToggle("level.smartstartpos")->handleKeybinds()->setDescription();
+            config::setIfEmpty("level.smartstartpos.quick-switch", false);
+            tab->addToggle("level.smartstartpos")->handleKeybinds()->setDescription()
+                ->addOptions([](auto options) {
+                    options->addToggle("level.smartstartpos.quick-switch")
+                        ->setDescription("Use number keys 1–9 to jump directly to the matching StartPos while in a level.");
+                });
         }
 
         [[nodiscard]] const char* getId() const override { return "Smart StartPos"; }

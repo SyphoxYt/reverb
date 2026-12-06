@@ -15,6 +15,8 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 #include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <vector>
 
 namespace reverb::hacks::Player {
@@ -390,44 +392,84 @@ namespace reverb::hacks::Player {
             if (!m_playLayer || !m_mainLayer) return;
             auto fields = m_fields.self();
             bool isPlatformer = m_playLayer->m_level && m_playLayer->m_level->isPlatformer();
-
             auto* timeLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("time-label"));
-
-            // End-screen layout options can change the built-in label IDs, so locate
-            // the visible Time row by its live text before placing our extra stats.
+            // End-screen mods can change node IDs, so find the live Time row first.
             for (auto* child : geode::cocos::CCArrayExt<cocos2d::CCNode*>(m_mainLayer->getChildren())) {
                 auto* lbl = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(child);
-                if (!lbl || !lbl->isVisible()) continue;
-                std::string_view text = lbl->getString();
-                if (text.starts_with("Time:")) {
+                if (!lbl || !lbl->isVisible() || lbl == fields->m_deathsLabel) continue;
+                std::string text = lbl->getString();
+                std::ranges::transform(text, text.begin(), [](unsigned char ch) {
+                    return static_cast<char>(std::tolower(ch));
+                });
+                if (text.starts_with("time:"))
                     timeLabel = lbl;
-                    break;
-                }
             }
 
             auto winSize = cocos2d::CCDirector::get()->getWinSize();
-            float centerX = timeLabel ? timeLabel->getPositionX() : winSize.width / 2.f;
-            float targetScale = timeLabel ? timeLabel->getScale() : fields->m_origScale;
-            float timeBottom = timeLabel
-                ? timeLabel->getPositionY() - timeLabel->getContentSize().height * targetScale * 0.5f
-                : winSize.height / 2.f + 12.f * targetScale;
-            float nextY = timeBottom - 5.f * targetScale;
+            float centerX = winSize.width * 0.5f;
+            float lowestNativeStatBottom = winSize.height * 0.5f;
+            float targetScale = fields->m_origScale;
+            if (timeLabel) {
+                auto bounds = timeLabel->boundingBox();
+                centerX = bounds.origin.x + bounds.size.width * 0.5f;
+                lowestNativeStatBottom = bounds.origin.y;
+                targetScale = timeLabel->getScale();
+            }
+
+            // Read the native rows' transformed bounds instead of estimating their
+            // height from the font size. Other mods and display scaling can change it.
+            auto const centerBand = std::max(80.f, winSize.width * 0.22f);
+            for (auto* child : geode::cocos::CCArrayExt<cocos2d::CCNode*>(m_mainLayer->getChildren())) {
+                auto* label = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(child);
+                if (!label || !label->isVisible() || label == fields->m_deathsLabel) continue;
+                auto bounds = label->boundingBox();
+                auto labelCenterX = bounds.origin.x + bounds.size.width * 0.5f;
+                if (std::abs(labelCenterX - centerX) > centerBand) continue;
+                lowestNativeStatBottom = std::min(lowestNativeStatBottom, bounds.origin.y);
+            }
 
             if (fields->m_deathsLabel) {
                 fields->m_deathsLabel->stopAllActions();
                 fields->m_deathsLabel->setOpacity(255);
-                fields->m_deathsLabel->setScale(targetScale);
-                float halfHeight = fields->m_deathsLabel->getContentSize().height * targetScale * 0.5f;
-                fields->m_deathsLabel->setPosition({centerX, nextY - halfHeight});
-                nextY -= halfHeight * 2.f + 5.f * targetScale;
             }
 
+            if (!fields->m_deathsLabel) return;
+
+            auto const deathsHeight = fields->m_deathsLabel->getContentSize().height;
+            auto const accuracyHeight = fields->m_noclipBtn ? fields->m_noclipBtn->getContentSize().height : 0.f;
+            constexpr float baseGap = 5.f;
+            auto const safeBottom = 10.f;
+            auto const available = std::max(0.f, lowestNativeStatBottom - safeBottom);
+            auto const lineUnits = deathsHeight + (fields->m_noclipBtn ? accuracyHeight * 1.07f + baseGap : 0.f) + baseGap;
+            if (lineUnits > 0.f && available > 0.f)
+                targetScale = std::min(targetScale, available / lineUnits);
+            targetScale = std::max(targetScale, 0.25f);
+
+            auto placeByVisualCenter = [](cocos2d::CCNode* node, float x, float y) {
+                auto const size = node->getContentSize();
+                auto const anchor = node->getAnchorPoint();
+                auto const scale = node->getScale();
+                node->setPosition({
+                    x + (anchor.x - 0.5f) * size.width * scale,
+                    y + (anchor.y - 0.5f) * size.height * scale
+                });
+            };
+
+            fields->m_deathsLabel->setScale(targetScale);
+            auto const gap = baseGap * targetScale;
+            auto rowBottom = lowestNativeStatBottom - gap;
+            auto const deathsScaledHeight = deathsHeight * targetScale;
+            placeByVisualCenter(fields->m_deathsLabel, centerX, rowBottom - deathsScaledHeight * 0.5f);
             if (fields->m_noclipBtn) {
                 fields->m_noclipBtn->stopAllActions();
                 fields->m_noclipBtn->setScale(targetScale);
                 fields->m_noclipBtn->m_baseScale = targetScale;
-                float halfHeight = fields->m_noclipBtn->getContentSize().height * targetScale * 0.5f;
-                fields->m_noclipBtn->setPosition({centerX, nextY - halfHeight});
+                rowBottom -= deathsScaledHeight + gap;
+
+                auto const accuracyScaledHeight = accuracyHeight * targetScale * 1.07f;
+                placeByVisualCenter(fields->m_noclipBtn, centerX, rowBottom - accuracyScaledHeight * 0.5f);
+            }
+            if (fields->m_noclipBtn && !isPlatformer) {
                 auto pulse = cocos2d::CCSequence::create(
                     cocos2d::CCScaleTo::create(0.65f, targetScale * 1.07f),
                     cocos2d::CCScaleTo::create(0.65f, targetScale),

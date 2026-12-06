@@ -11,6 +11,7 @@
 #include <Geode/cocos/actions/CCActionInterval.h>
 #include <Geode/utils/cocos.hpp>
 #include <modules/labels/variables.hpp>
+#include <array>
 
 namespace reverb::hacks::Level {
     static std::vector<StartPosObject*> startPosObjects;
@@ -67,6 +68,25 @@ namespace reverb::hacks::Level {
                 if (!config::get<bool>("level.startpos_switcher", false)) return;
                 pickStartPos(playLayer, currentStartPosIndex + 1);
             });
+
+            // Number keys select StartPos slots directly; only register them while
+            // the Smart StartPos quick-switch option is enabled in a live level.
+            constexpr std::array<keybinds::Keys, 9> quickKeys = {
+                keybinds::Keys::Num1, keybinds::Keys::Num2, keybinds::Keys::Num3,
+                keybinds::Keys::Num4, keybinds::Keys::Num5, keybinds::Keys::Num6,
+                keybinds::Keys::Num7, keybinds::Keys::Num8, keybinds::Keys::Num9
+            };
+            for (size_t i = 0; i < quickKeys.size(); ++i) {
+                auto id = fmt::format("level.smartstartpos.quick-switch.{}", i + 1);
+                config::setIfEmpty<keybinds::KeybindProps>(id, quickKeys[i]);
+                manager->addListener(id, [i](auto evt) {
+                    if (!evt.down || !config::get<bool>("level.smartstartpos", false) ||
+                        !config::get<bool>("level.smartstartpos.quick-switch", false)) return;
+                    auto* playLayer = utils::get<PlayLayer>();
+                    if (!playLayer || !levelFinishedLoading || i >= startPosObjects.size()) return;
+                    pickStartPos(playLayer, static_cast<int32_t>(i));
+                });
+            }
         }
 
         static void pickStartPos(PlayLayer* playLayer, int32_t index) {

@@ -588,9 +588,8 @@ $on_mod(Loaded) {
 
         // Custom palettes live in the mod's config folder, so Geode keeps them
         // across updates without changing the shipped theme assets.
-        config::setIfEmpty<bool>("reverb.custom-theme", false);
-        auto customTheme = tab->addToggle("reverb.custom-theme");
-        customTheme->setDescription("Open the settings arrow to name and create a custom theme.");
+        auto customTheme = tab->addButton("reverb.custom-theme")->setOptionsIndicator(false);
+        customTheme->setDescription("Open the theme creator.");
         customTheme->addOptions([availableThemes, themeCombo, refreshThemeDropdown](auto options) {
             config::setIfEmpty<std::string>("reverb.custom-theme-name", "My Theme");
             config::setIfEmpty("reverb.custom-theme-accent", Color{0.95f, 0.35f, 0.22f});
@@ -658,16 +657,21 @@ $on_mod(Loaded) {
 
             // User-created themes are stored separately from the built-in
             // palette files, so management actions can never alter bundled themes.
-            config::setIfEmpty<bool>("reverb.manage-themes", false);
-            auto manageThemes = options->addToggle("reverb.manage-themes");
+            auto manageThemes = options->addButton("reverb.manage-themes")->setOptionsIndicator(false);
             manageThemes->setDescription("Choose a saved custom theme to rename, recolor, or delete it.");
             manageThemes->addOptions([refreshThemeDropdown](auto manageOptions) {
                 auto themeDir = geode::Mod::get()->getConfigDir() / "themes";
                 auto manageableThemes = std::make_shared<std::vector<ThemeMeta>>();
                 auto refreshManageList = [manageableThemes, themeDir] {
                     *manageableThemes = ThemeManager::listAvailableThemes();
-                    std::erase_if(*manageableThemes, [themeDir](ThemeMeta const& theme) {
-                        return theme.path.parent_path() != themeDir;
+                    auto normalize = [](std::filesystem::path const& path) {
+                        std::error_code ec;
+                        auto absolute = std::filesystem::absolute(path, ec);
+                        return (ec ? path : absolute).lexically_normal();
+                    };
+                    auto expected = normalize(themeDir);
+                    std::erase_if(*manageableThemes, [expected, normalize](ThemeMeta const& theme) {
+                        return normalize(theme.path.parent_path()) != expected;
                     });
                 };
                 refreshManageList();

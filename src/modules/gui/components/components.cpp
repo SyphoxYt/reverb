@@ -106,10 +106,26 @@ namespace reverb::ui {
         m_type = ComponentType::Button;
     }
 
+    ButtonComponent::~ButtonComponent() = default;
+
     ButtonComponent* ButtonComponent::callback(Function<void()>&& func) {
         m_callback = std::move(func);
         return this;
     }
+
+    void ButtonComponent::addOptions(FunctionRef<void(MenuTab*)> options) {
+        m_options = std::make_shared<MenuTab>(m_title, false);
+        options(m_options.get());
+    }
+
+    MenuTab* ButtonComponent::getOptions() const { return m_options.get(); }
+
+    ButtonComponent* ButtonComponent::setOptionsIndicator(bool visible) {
+        m_showOptionsIndicator = visible;
+        return this;
+    }
+
+    bool ButtonComponent::hasOptionsIndicator() const { return m_showOptionsIndicator; }
 
     std::string const& ButtonComponent::getId() const { return m_title; }
     std::string const& ButtonComponent::getTitle() const { return m_title; }

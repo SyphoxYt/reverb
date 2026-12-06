@@ -1,5 +1,20 @@
 # Reverb — Changelog
 
+## v1.0.6 — StartPos, labels, and theme management
+
+### Added
+- Added optional Smart StartPos quick switching: number keys 1–9 select the matching StartPos during a level.
+- Made Custom Theme and Manage Themes settings-only rows, with no misleading on/off toggle state.
+
+### Fixed
+- Fixed Manage Themes filtering so custom palettes in Reverb's config theme folder are found reliably.
+- Added the missing English labels for theme name and color fields, which previously appeared as raw localization keys.
+- Repositioned the Noclip end-screen rows from the live transformed bounds of Geometry Dash's stat labels, and scaled them down only when the available screen space requires it. Native rows are left in place so repeated show animations cannot accumulate offsets.
+- Updated the Reverb tab's own version label and Reverb Life's displayed version to v1.0.6.
+
+### Performance review
+- Reviewed the supplied settings export. The file has FPS bypass enabled at 320, while Shadow Mode and frame extrapolation are disabled; Custom Wave Trail is configured. The export alone cannot identify the cause of an FPS drop, so this release avoids speculative changes to timing-sensitive rendering hooks.
+
 ## v1.0.5 — Theme tools and gameplay fixes
 
 ### Added
