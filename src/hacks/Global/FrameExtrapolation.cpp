@@ -93,9 +93,11 @@ namespace reverb::hacks::Global {
             cocos2d::CCPoint prevP2 = m_player2 ? m_player2->getPosition() : cocos2d::CCPoint{0.f, 0.f};
             GJBaseGameLayer::update(dt);
 
-            if (!m_player1 || m_player1->m_isDead || dt <= 0.f) {
+            if (!m_player1 || m_player1->m_isDead || !std::isfinite(dt) || dt <= 0.f || dt > 0.1f) {
                 fields->m_hasPrev = false;
                 fields->m_accum = 0.0;
+                fields->m_p1StepVel = cocos2d::CCPoint{0.f, 0.f};
+                fields->m_p2StepVel = cocos2d::CCPoint{0.f, 0.f};
                 return;
             }
 
@@ -112,6 +114,9 @@ namespace reverb::hacks::Global {
 
             if (auto* pl = utils::get<PlayLayer>(); pl && (pl->m_hasCompletedLevel || pl->m_levelEndAnimationStarted)) {
                 fields->m_hasPrev = false;
+                fields->m_accum = 0.0;
+                fields->m_p1StepVel = cocos2d::CCPoint{0.f, 0.f};
+                fields->m_p2StepVel = cocos2d::CCPoint{0.f, 0.f};
                 return;
             }
 
@@ -141,6 +146,13 @@ namespace reverb::hacks::Global {
             // Match GD's getModifiedDelta rounding so m_accum tracks the exact sub-tick phase
             fields->m_accum += static_cast<double>(dt);
             double steps = std::round(fields->m_accum / spt);
+            if (!std::isfinite(steps) || steps < 0.0 || steps > 64.0) {
+                fields->m_accum = 0.0;
+                fields->m_hasPrev = false;
+                fields->m_p1StepVel = cocos2d::CCPoint{0.f, 0.f};
+                fields->m_p2StepVel = cocos2d::CCPoint{0.f, 0.f};
+                return;
+            }
             fields->m_accum -= steps * spt;
 
             if (!fields->m_hasPrev) {
@@ -163,13 +175,19 @@ namespace reverb::hacks::Global {
                 if (m_player2 && !m_player2->m_isDead) {
                     float dx2 = fields->m_p2TruePos.x - prevP2.x;
                     float dy2 = fields->m_p2TruePos.y - prevP2.y;
-                    fields->m_p2StepVel = cocos2d::CCPoint{dx2 * invSteps, dy2 * invSteps};
+                    if (std::isfinite(dx2) && std::isfinite(dy2) && std::abs(dx2) <= 60.f && std::abs(dy2) <= 60.f)
+                        fields->m_p2StepVel = cocos2d::CCPoint{dx2 * invSteps, dy2 * invSteps};
+                    else
+                        fields->m_p2StepVel = cocos2d::CCPoint{0.f, 0.f};
                 } else {
                     fields->m_p2StepVel = cocos2d::CCPoint{0.f, 0.f};
                 }
             }
 
-            float frac = static_cast<float>(std::clamp(fields->m_accum / spt, -0.5, 0.5));
+            // Round-to-nearest can leave a negative remainder; rendering a
+            // backward prediction makes the icon visibly snap at low FPS.
+            // Extrapolate only forward from the latest completed simulation step.
+            float frac = static_cast<float>(std::clamp(fields->m_accum / spt, 0.0, 0.999));
             // CCNode::setPosition changes only the rendered node transform;
             // PlayerObject::setPosition also updates Geometry Dash's internal
             // physics position and lets this prediction leak into gameplay.

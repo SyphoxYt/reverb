@@ -239,7 +239,7 @@ Item {
             LiquidButton {
                 compact: true
                 iconName: "close"
-                onClicked: root.closeDashboard(true)
+                onClicked: root.forceCloseDashboard()
             }
         }
     }
@@ -363,6 +363,9 @@ Item {
 
                         MouseArea {
                             anchors.fill: parent
+                            // Keep dragging behind the title-bar controls so
+                            // the close and maximize buttons always receive taps.
+                            z: -1
                             acceptedButtons: Qt.LeftButton
                             cursorShape: root.isMaximized ? Qt.ArrowCursor : Qt.SizeAllCursor
                             property real lastX: 0
@@ -452,7 +455,7 @@ Item {
                                         z: 5
                                         iconName: "close"
                                         accent: LiquidTheme.accentCoral
-                                        onClicked: root.closeDashboard(true)
+                                        onClicked: root.forceCloseDashboard()
                                     }
                                 }
                             }

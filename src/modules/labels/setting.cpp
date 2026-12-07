@@ -101,6 +101,9 @@ matjson::Value matjson::Serialize<reverb::labels::LabelSettings>::toJson(
     return makeObject({
         {"name", settings.name},
         {"text", settings.text},
+        {"imageLabel", settings.imageLabel},
+        {"imagePath", settings.imagePath},
+        {"imageCornerRadius", settings.imageCornerRadius},
         {"font", settings.font},
         {"scale", settings.scale},
         {"color", settings.color},
@@ -120,6 +123,15 @@ geode::Result<reverb::labels::LabelSettings> matjson::Serialize<reverb::labels::
     reverb::labels::LabelSettings settings;
     GEODE_UNWRAP_INTO(settings.name, value["name"].as<std::string>());
     GEODE_UNWRAP_INTO(settings.text, value["text"].as<std::string>());
+    if (value.contains("imageLabel")) {
+        GEODE_UNWRAP_INTO(settings.imageLabel, value["imageLabel"].as<bool>());
+    }
+    if (value.contains("imagePath")) {
+        GEODE_UNWRAP_INTO(settings.imagePath, value["imagePath"].as<std::string>());
+    }
+    if (value.contains("imageCornerRadius")) {
+        GEODE_UNWRAP_INTO(settings.imageCornerRadius, value["imageCornerRadius"].as<float>());
+    }
     GEODE_UNWRAP_INTO(settings.font, value["font"].as<std::string>());
     GEODE_UNWRAP_INTO(settings.scale, value["scale"].as<float>());
     GEODE_UNWRAP_INTO(settings.color, value["color"].as<reverb::ui::Color>());

@@ -275,11 +275,13 @@ namespace reverb::ui {
             });
             else if (title == "tab.player") tab.sortComponents({
                 "level.accuratepercentage", "player.ballrotation", "player.classicparticles", "level.legacypulse",
-                "level.legacytrail", "player.legacywavetrail", "player.customwavetrail", "player.customglow", "level.coinshower",
+                "level.legacytrail", "player.legacywavetrail", "player.customwavetrail", "player.customglow",
+                "player.customparticlecolor", "level.coinshower",
                 "level.frozenanimations", "level.hidepausebtn", "level.hidepause", "player.hideplayer",
                 "player.iconrandomiser", "level.nocamera", "level.nocircleeffect", "player.nodashfire",
                 "player.nodeatheffect", "level.nodonotflip", "player.noghosttrail", "level.noglow", "level.nomirror",
-                "level.noparticles", "level.noorbring", "level.noportallightning", "level.nopulse",
+                "level.noparticles", "level.noorbring", "level.noportalcircle",
+                "level.noportallightning", "level.nopulse",
                 "player.norespawnflash", "player.norobotfire", "level.noshader", "level.noshake",
                 "player.nospiderdash", "player.noswingfire", "player.notrail", "player.alwaystrail",
                 "player.nowavetrailbehind", "player.notrailbehindwave", "player.nowavetrail", "player.ontop",
@@ -306,7 +308,7 @@ namespace reverb::ui {
             });
             else if (title == "tab.labels") tab.sortComponents({
                 "labels.visible", "labels.show-in-editor", "labels.cheat-indicator.visible", "level.showtotalattempts",
-                "level.matchlabelfonts", "global.show-taps", "labels.add-new", "labels.presets", "labels.import", "labels.export"
+                "level.matchlabelfonts", "global.show-taps", "labels.add-new", "labels.add-image", "labels.presets", "labels.import", "labels.export"
             });
             else if (title == "tab.global") tab.sortComponents({
                 "bypass.allowlowvolume", "global.compacteditorlevels", "global.compactprofilecomments",

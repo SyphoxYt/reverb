@@ -10,6 +10,9 @@
 #include <modules/gui/theming/manager.hpp>
 #include <modules/i18n/translations.hpp>
 #include <modules/labels/setting.hpp>
+#include <filesystem>
+#include <chrono>
+#include <cctype>
 
 #include "scroll-layer.hpp"
 
@@ -438,7 +441,7 @@ namespace reverb::ui::cocos {
         column1->addChild(createLabel("labels.color"));
         column1->addChild(createLabel("labels.opacity"));
         column1->addChild(createLabel("labels.scale"));
-        column1->addChild(createLabel("labels.font"));
+        column1->addChild(createLabel(settings->imageLabel ? "labels.image-corners" : "labels.font"));
         column1->addChild(createLabel("labels.absolute"));
 
         auto absoluteX = geode::TextInput::create(120.f, "0", "font_default.fnt"_spr);
@@ -494,15 +497,29 @@ namespace reverb::ui::cocos {
         });
         column2->addChild(scaleInput);
 
-        auto picker = FontPicker::create(settings->font, [this](std::string const& font) {
-            m_component->getSettings()->font = font;
-            m_component->triggerEditCallback();
-        });
-        picker->setID("font-picker"_spr);
-        picker->setContentSize({ 120.f, 28.f });
-        picker->updateLayout();
-        picker->updatePreview();
-        column2->addChild(picker);
+        if (settings->imageLabel) {
+            auto cornerInput = geode::TextInput::create(120.f, "0", "font_default.fnt"_spr);
+            cornerInput->setCommonFilter(geode::CommonFilter::Float);
+            cornerInput->setString(fmt::format("{:.1f}", settings->imageCornerRadius));
+            cornerInput->setCallback([this](std::string const& text) {
+                auto result = geode::utils::numFromString<float>(text);
+                if (!result) return;
+                auto* settings = m_component->getSettings();
+                settings->imageCornerRadius = std::clamp(result.unwrap(), 0.f, 512.f);
+                m_component->triggerEditCallback();
+            });
+            column2->addChild(cornerInput);
+        } else {
+            auto picker = FontPicker::create(settings->font, [this](std::string const& font) {
+                m_component->getSettings()->font = font;
+                m_component->triggerEditCallback();
+            });
+            picker->setID("font-picker"_spr);
+            picker->setContentSize({ 120.f, 28.f });
+            picker->updateLayout();
+            picker->updatePreview();
+            column2->addChild(picker);
+        }
 
         auto absolutePosToggle = createToggler(
             createToggle("checkmark.png"_spr), createToggle(nullptr),
@@ -553,6 +570,16 @@ namespace reverb::ui::cocos {
 
     cocos2d::CCLayer* LabelSettingsPopup::createTextTab() {
         auto layer = CCLayer::create();
+
+        if (m_component->getSettings()->imageLabel) {
+            auto button = createLabelButton("labels.change-image", 180.f, this, menu_selector(LabelSettingsPopup::onChooseImage));
+            layer->addChildAtPosition(button, geode::Anchor::Center, {0.f, 24.f});
+            auto note = TranslatedLabel::create("labels.image-help");
+            note->limitLabelWidth(340.f, 0.6f, 0.1f);
+            note->setColor(ThemeManager::get()->getForegroundColor().toCCColor3B());
+            layer->addChildAtPosition(note, geode::Anchor::Center, {0.f, -34.f});
+            return layer;
+        }
 
         auto input = geode::TextInput::create(250.f, "FPS: {fps}", "font_default.fnt"_spr);
         input->setCommonFilter(geode::CommonFilter::Any);
@@ -885,6 +912,8 @@ namespace reverb::ui::cocos {
 
         m_previewLabel = hacks::Labels::SmartLabel::create(settings->text, settings->font);
         m_previewLabel->setSettings(settings);
+        if (settings->imageLabel && !settings->imagePath.empty())
+            m_previewLabel->setImage(settings->imagePath, settings->imageCornerRadius);
 
         m_previewLabel->setFont(settings->font);
         m_previewLabel->setScale(settings->scale);
@@ -936,6 +965,43 @@ namespace reverb::ui::cocos {
 
     void LabelSettingsPopup::onExport(CCObject*) {
         m_component->triggerExportCallback();
+    }
+
+    void LabelSettingsPopup::onChooseImage(CCObject*) {
+        geode::utils::file::FilePickOptions::Filter filter;
+        filter.description = "Image files (*.png, *.jpg, *.jpeg)";
+        filter.files = {"*.png", "*.jpg", "*.jpeg"};
+        geode::async::spawn(
+            geode::utils::file::pick(geode::utils::file::PickMode::OpenFile,
+                {geode::Mod::get()->getSaveDir(), {std::move(filter)}}),
+            [this](geode::utils::file::PickResult result) {
+                if (!result) return;
+                auto source = std::move(result).unwrapOr(std::nullopt);
+                if (!source) return;
+                auto extension = source->extension().string();
+                std::ranges::transform(extension, extension.begin(), [](unsigned char ch) {
+                    return static_cast<char>(std::tolower(ch));
+                });
+                if (extension != ".png" && extension != ".jpg" && extension != ".jpeg") return;
+
+                auto* settings = m_component->getSettings();
+                auto const directory = geode::Mod::get()->getSaveDir() / "label-images";
+                std::error_code ec;
+                std::filesystem::create_directories(directory, ec);
+                if (ec) return;
+                auto const nonce = std::chrono::steady_clock::now().time_since_epoch().count();
+                auto const destination = directory / fmt::format("image-{}-{}{}", settings->id, nonce, extension);
+                std::filesystem::copy_file(*source, destination, std::filesystem::copy_options::overwrite_existing, ec);
+                if (ec) {
+                    reverb::Popup::create("Image Import Failed", "Reverb could not copy the selected image into its data folder.");
+                    return;
+                }
+                settings->imageLabel = true;
+                settings->imagePath = destination.string();
+                settings->text.clear();
+                m_component->triggerEditCallback();
+            }
+        );
     }
 
     void LabelSettingsPopup::onCreateEvent(CCObject*) {

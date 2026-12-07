@@ -7,11 +7,55 @@
 #include <Geode/modify/CCParticleSystemQuad.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
+#include <array>
+#include <cctype>
+#include <chrono>
+#include <ranges>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 
 namespace reverb::hacks::Level {
     namespace {
         std::unordered_map<cocos2d::CCParticleSystemQuad*, bool> s_originalParticleVisibility;
+        std::chrono::steady_clock::time_point s_lastParticleScan{};
+        bool s_lastMasterState = false;
+
+        // GD keeps many built-in effects in named particle groups. Matching
+        // those group/PLIST identifiers lets users hide individual families
+        // while leaving unrelated level effects alone.
+        constexpr std::array<std::pair<std::string_view, std::string_view>, 22> EFFECTS = {{
+            {"boost", "boost"}, {"bubble", "bubble"}, {"bump", "bump"}, {"burst", "burst"},
+            {"chest", "chest"}, {"coin", "coin"}, {"dash", "dash"}, {"destroy", "destroy"},
+            {"drag", "drag"}, {"end-portal", "endportal"}, {"explode", "explod"},
+            {"fireball", "fireball"}, {"firework", "firework"}, {"glitter", "glitter"},
+            {"key", "key"}, {"land", "land"}, {"portal", "portal"}, {"ring", "ring"},
+            {"ship-drag", "shipdrag"}, {"speed", "speed"}, {"star", "star"}, {"swing-burst", "swingburst"}
+        }};
+
+        bool matchesEffect(std::string_view name, std::string_view token) {
+            std::string lower(name);
+            std::ranges::transform(lower, lower.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            std::string normalized;
+            normalized.reserve(lower.size());
+            for (char ch : lower) if (std::isalnum(static_cast<unsigned char>(ch))) normalized.push_back(ch);
+            return normalized.find(token) != std::string::npos;
+        }
+
+        bool hideNamedEffect(std::string_view name) {
+            if (!config::get<bool>("level.noparticles", false)) return false;
+            for (auto const& [id, token] : EFFECTS) {
+                if (config::get<bool>(std::string("level.noparticles.effect.") + std::string(id), false) && matchesEffect(name, token))
+                    return true;
+            }
+            return false;
+        }
+
+        bool anyNamedEffectEnabled() {
+            return std::ranges::any_of(EFFECTS, [](auto const& effect) {
+                return config::get<bool>(std::string("level.noparticles.effect.") + std::string(effect.first), false);
+            });
+        }
 
         bool hideEveryParticleCategory() {
             return config::get<bool>("level.noparticles", false) &&
@@ -26,24 +70,26 @@ namespace reverb::hacks::Level {
             auto found = s_originalParticleVisibility.find(particle);
             if (!active) {
                 if (found != s_originalParticleVisibility.end()) {
-                    particle->setVisible(found->second);
+                    if (particle->isVisible() != found->second) particle->setVisible(found->second);
                     s_originalParticleVisibility.erase(found);
                 }
                 return;
             }
             if (found == s_originalParticleVisibility.end())
                 found = s_originalParticleVisibility.emplace(particle, particle->isVisible()).first;
-            particle->setVisible(hide ? false : found->second);
+            bool const target = hide ? false : found->second;
+            if (particle->isVisible() != target) particle->setVisible(target);
         }
     }
 
     void onHideParticles(bool state) {
+        s_lastMasterState = state;
         bool customParticlesHidden = state && config::get<bool>("level.noparticles.nocustomparticles", false);
         bool miscParticlesHidden = state && config::get<bool>("level.noparticles.nomiscparticles", false);
         bool portalParticlesHidden = state && config::get<bool>("level.noparticles.noportalparticles", false);
         bool playerBurstsHidden = state && config::get<bool>("level.noparticles.noplayerbursts", false);
 
-        if (state && !customParticlesHidden && !miscParticlesHidden && !portalParticlesHidden && !playerBurstsHidden)
+        if (state && !customParticlesHidden && !miscParticlesHidden && !portalParticlesHidden && !playerBurstsHidden && !anyNamedEffectEnabled())
             config::set("level.noparticles", false);
 
         auto* gjbgl = utils::get<GJBaseGameLayer>();
@@ -55,7 +101,7 @@ namespace reverb::hacks::Level {
 
         for (const auto& [name, array] : geode::cocos::CCDictionaryExt<gd::string, cocos2d::CCArray*>{gjbgl->m_particlesDict}) {
             for (const auto& particle : geode::cocos::CCArrayExt<cocos2d::CCParticleSystemQuad*>{array}) {
-                applyParticleVisibility(particle, state, miscParticlesHidden);
+                applyParticleVisibility(particle, state, miscParticlesHidden || hideNamedEffect(name.c_str()));
             }
         }
 
@@ -85,6 +131,8 @@ namespace reverb::hacks::Level {
             config::setIfEmpty("level.noparticles.nocustomparticles", true);
             config::setIfEmpty("level.noparticles.noportalparticles", true);
             config::setIfEmpty("level.noparticles.noplayerbursts", true);
+            for (auto const& [id, _] : EFFECTS)
+                config::setIfEmpty(std::string("level.noparticles.effect.") + std::string(id), false);
 
             // Older releases defaulted these categories off, which made the
             // master No Particles switch leave visible effects behind. Migrate
@@ -101,15 +149,32 @@ namespace reverb::hacks::Level {
             tab->addToggle("level.noparticles")->handleKeybinds()->setDescription()
                ->callback(onHideParticles)
                ->addOptions([](auto options) {
-                   options->addToggle("level.noparticles.nomiscparticles")->setDescription();
-                   options->addToggle("level.noparticles.nocustomparticles")->setDescription();
-                   options->addToggle("level.noparticles.noportalparticles")->setDescription();
-                   options->addToggle("level.noparticles.noplayerbursts")->setDescription();
+                   options->addToggle("level.noparticles.nomiscparticles")->setDescription()
+                       ->callback([](bool) { onHideParticles(config::get<bool>("level.noparticles", false)); });
+                   options->addToggle("level.noparticles.nocustomparticles")->setDescription()
+                       ->callback([](bool) { onHideParticles(config::get<bool>("level.noparticles", false)); });
+                   options->addToggle("level.noparticles.noportalparticles")->setDescription()
+                       ->callback([](bool) { onHideParticles(config::get<bool>("level.noparticles", false)); });
+                   options->addToggle("level.noparticles.noplayerbursts")->setDescription()
+                       ->callback([](bool) { onHideParticles(config::get<bool>("level.noparticles", false)); });
+                   for (auto const& [id, _] : EFFECTS)
+                       options->addToggle(std::string("level.noparticles.effect.") + std::string(id))->setDescription()
+                           ->callback([](bool) { onHideParticles(config::get<bool>("level.noparticles", false)); });
                });
         }
 
         void update() override {
-            onHideParticles(config::get<bool>("level.noparticles", false));
+            bool const enabled = config::get<bool>("level.noparticles", false);
+            if (!enabled) {
+                if (s_lastMasterState) onHideParticles(false);
+                return;
+            }
+            // Some emitters are inserted outside spawnParticle. Poll those
+            // lists periodically instead of walking them every simulation tick.
+            auto const now = std::chrono::steady_clock::now();
+            if (now - s_lastParticleScan < std::chrono::milliseconds(160)) return;
+            s_lastParticleScan = now;
+            onHideParticles(true);
         }
 
         [[nodiscard]] const char* getId() const override { return "No Particles"; }
@@ -138,6 +203,7 @@ namespace reverb::hacks::Level {
         ENABLE_SAFE_HOOKS_ALL()
 
         cocos2d::CCParticleSystemQuad* spawnParticle(char const* plist, int zOrder, cocos2d::tCCPositionType positionType, cocos2d::CCPoint position) {
+            if (plist && hideNamedEffect(plist)) return nullptr;
             if (config::get<bool>("level.noparticles", false) &&
                 config::get<bool>("level.noparticles.nomiscparticles", false))
                 return nullptr;

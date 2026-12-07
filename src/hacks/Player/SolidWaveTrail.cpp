@@ -12,10 +12,16 @@ namespace reverb::hacks::Player {
 
         struct Fields {
             std::optional<bool> m_wasSolidOriginally = std::nullopt;
+            HardStreak* m_trail = nullptr;
         };
 
         void toggle(bool enable) {
             auto* fields = m_fields.self();
+            if (!m_waveTrail) return;
+            if (fields->m_trail != m_waveTrail) {
+                fields->m_trail = m_waveTrail;
+                fields->m_wasSolidOriginally.reset();
+            }
             if (!fields->m_wasSolidOriginally.has_value()) {
                 fields->m_wasSolidOriginally = m_waveTrail->m_isSolid;
             }
@@ -29,12 +35,20 @@ namespace reverb::hacks::Player {
 
         void setupStreak() {
             PlayerObject::setupStreak();
-            this->toggle(true);
+            this->toggle(config::get<bool>("player.solidwavetrail", false));
         }
 
         void updateStreakBlend(bool blend) {
             PlayerObject::updateStreakBlend(blend);
-            this->toggle(true);
+            this->toggle(config::get<bool>("player.solidwavetrail", false));
+        }
+
+        void update(float dt) override {
+            PlayerObject::update(dt);
+            // Some game-mode transitions recreate or restyle HardStreak while
+            // the level is running; enforce the selected appearance on the
+            // active trail instead of waiting for a death reset.
+            this->toggle(config::get<bool>("player.solidwavetrail", false));
         }
     };
 
@@ -45,8 +59,10 @@ namespace reverb::hacks::Player {
             config::addDelegate("player.solidwavetrail", []() {
                 auto enabled = config::get<"player.solidwavetrail", bool>(false);
                 if (auto* gjbgl = utils::get<GJBaseGameLayer>()) {
-                    static_cast<SolidWaveTrailPOHook*>(gjbgl->m_player1)->toggle(enabled);
-                    static_cast<SolidWaveTrailPOHook*>(gjbgl->m_player2)->toggle(enabled);
+                    if (gjbgl->m_player1)
+                        static_cast<SolidWaveTrailPOHook*>(gjbgl->m_player1)->toggle(enabled);
+                    if (gjbgl->m_player2)
+                        static_cast<SolidWaveTrailPOHook*>(gjbgl->m_player2)->toggle(enabled);
                 } else if (auto* ml = utils::get<MenuLayer>()) {
                     using namespace geode::prelude;
                     for (auto node : CCArrayExt<CCNode*>(ml->m_menuGameLayer->getChildren())) {

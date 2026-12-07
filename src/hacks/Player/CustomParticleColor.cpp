@@ -2,10 +2,12 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <numbers>
 #include <modules/config/config.hpp>
 #include <modules/gui/color.hpp>
 #include <modules/gui/gui.hpp>
 #include <modules/gui/components/toggle.hpp>
+#include <modules/gui/components/combo.hpp>
 #include <modules/hack/hack.hpp>
 #include <utils.hpp>
 
@@ -19,17 +21,25 @@ namespace reverb::hacks::Player {
             config::setIfEmpty("player.customparticlecolor.rainbow", false);
             config::setIfEmpty("player.customparticlecolor.speed", 0.5f);
             config::setIfEmpty("player.customparticlecolor.color", reverb::ui::Color{1.f, 0.45f, 0.72f, 1.f});
+            config::setIfEmpty("player.customparticlecolor.mode", config::get<bool>("player.customparticlecolor.rainbow", false) ? 2 : 0);
+            config::setIfEmpty("player.customparticlecolor.fade.color-a", reverb::ui::Color{0.25f, 0.65f, 1.f, 1.f});
+            config::setIfEmpty("player.customparticlecolor.fade.color-b", reverb::ui::Color{1.f, 0.35f, 0.7f, 1.f});
+            config::setIfEmpty("player.customparticlecolor.fade.speed", 0.5f);
 
             reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("player.customparticlecolor")
                 ->handleKeybinds()
                 ->setDescription()
                 ->addOptions([](auto options) {
-                    options->addToggle("player.customparticlecolor.rainbow")
-                        ->addOptions([](auto rainbow) {
-                            rainbow->addInputFloat("player.customparticlecolor.speed", 0.f, FLT_MAX, "%.2f");
+                    options->addCombo("player.customparticlecolor.mode", {"Solid", "Two-Color Fade", "Rainbow"}, 0)
+                        ->callback([](int mode) {
+                            config::set("player.customparticlecolor.rainbow", mode == 2);
                         });
                     options->addColorComponent("player.customparticlecolor.color");
+                    options->addColorComponent("player.customparticlecolor.fade.color-a");
+                    options->addColorComponent("player.customparticlecolor.fade.color-b");
+                    options->addInputFloat("player.customparticlecolor.fade.speed", 0.05f, 4.f, "%.2f Hz");
+                    options->addInputFloat("player.customparticlecolor.speed", 0.05f, 4.f, "%.2f Hz");
                 });
         }
 
@@ -55,6 +65,7 @@ namespace reverb::hacks::Player {
             };
             std::array<EmitterColors, 4> emitters{};
             float rainbowTimer = 0.f;
+            float fadeTimer = 0.f;
         };
 
         void update(float dt) override {
@@ -68,11 +79,28 @@ namespace reverb::hacks::Player {
                 m_swingBurstParticles2,
             };
             bool const enabled = config::get<bool>("player.customparticlecolor", false);
-            bool const rainbow = config::get<bool>("player.customparticlecolor.rainbow", false);
+            int mode = config::get<int>("player.customparticlecolor.mode", config::get<bool>("player.customparticlecolor.rainbow", false) ? 2 : 0);
+            mode = std::clamp(mode, 0, 2);
+            bool const rainbow = mode == 2;
             auto const customColor = config::get<reverb::ui::Color>(
                 "player.customparticlecolor.color", {1.f, 0.45f, 0.72f, 1.f});
             bool rainbowFrame = false;
+            bool animatedFrame = false;
             auto chosen = customColor;
+            if (enabled && mode == 1) {
+                auto const speed = std::clamp(config::get<double>("player.customparticlecolor.fade.speed", 0.5), 0.05, 4.0);
+                fields->fadeTimer = std::fmod(fields->fadeTimer + std::clamp(dt, 0.f, 0.1f) * static_cast<float>(speed), 2.f);
+                animatedFrame = true;
+                float const blend = 0.5f - 0.5f * std::cos(std::numbers::pi_v<float> * fields->fadeTimer);
+                auto const a = config::get<reverb::ui::Color>("player.customparticlecolor.fade.color-a", {0.25f, 0.65f, 1.f, 1.f});
+                auto const b = config::get<reverb::ui::Color>("player.customparticlecolor.fade.color-b", {1.f, 0.35f, 0.7f, 1.f});
+                chosen = reverb::ui::Color{
+                    a.r + (b.r - a.r) * blend,
+                    a.g + (b.g - a.g) * blend,
+                    a.b + (b.b - a.b) * blend,
+                    a.a + (b.a - a.a) * blend
+                };
+            }
             if (enabled && rainbow) {
                 fields->rainbowTimer += std::clamp(dt, 0.f, 0.1f);
                 rainbowFrame = fields->rainbowTimer >= (1.f / 30.f);
@@ -108,7 +136,8 @@ namespace reverb::hacks::Player {
                         std::abs(state.appliedColor.r - start.r) > 0.002f ||
                         std::abs(state.appliedColor.g - start.g) > 0.002f ||
                         std::abs(state.appliedColor.b - start.b) > 0.002f;
-                    if (changed && (!rainbow || rainbowFrame || !state.hasAppliedColor)) {
+                    if (changed && (!rainbow || rainbowFrame || !state.hasAppliedColor) &&
+                        (mode != 1 || animatedFrame || !state.hasAppliedColor)) {
                         emitter->setStartColor(start);
                         emitter->setEndColor(end);
                         emitter->setStartColorVar({0.f, 0.f, 0.f, state.startVariance.a});

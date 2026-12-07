@@ -8,17 +8,24 @@
 #include <Geode/modify/RingObject.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <algorithm>
+#include <cmath>
 
 namespace reverb::hacks::Level {
     class $hack(NoPulse) {
         void init() override {
-            config::setIfEmpty("level.nopulse.orb-size", 1.f);
+            config::setIfEmpty("level.nopulse.orb-size", 0.5f);
+            if (!config::get<bool>("level.nopulse.orb-size-default-v110", false)) {
+                auto oldValue = config::get<double>("level.nopulse.orb-size", 0.5);
+                if (oldValue == 1.0) config::set("level.nopulse.orb-size", 0.5f);
+                config::set("level.nopulse.orb-size-default-v110", true);
+                config::save();
+            }
             reverb::ui::MenuTab::find("tab.player")
                 ->addToggle("level.nopulse")
                 ->setDescription()
                 ->handleKeybinds()
                 ->addOptions([](auto options) {
-                    options->addInputFloat("level.nopulse.orb-size", "level.nopulse.orb-size", 0.25f, 3.f, "%.2fx")
+                    options->addInputFloat("level.nopulse.orb-size", "level.nopulse.orb-size", 0.01f, 3.f, "%.2fx")
                         ->setDescription();
                 });
         }
@@ -41,8 +48,9 @@ namespace reverb::hacks::Level {
         ADD_HOOKS_DELEGATE("level.nopulse")
 
         void setScale(float scale) {
-            auto const multiplier = std::clamp(
-                config::get<double>("level.nopulse.orb-size", 1.0), 0.25, 3.0);
+            auto multiplier = config::get<double>("level.nopulse.orb-size", 0.5);
+            if (!std::isfinite(multiplier)) multiplier = 0.5;
+            multiplier = std::clamp(multiplier, 0.01, 3.0);
             RingObject::setScale(scale * static_cast<float>(multiplier));
         }
     };

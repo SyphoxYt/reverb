@@ -42,6 +42,8 @@ namespace reverb::hacks::Labels {
 
         /// @brief Update the label.
         void update();
+        void updateAbsolutePosition(cocos2d::CCSize const& winSize);
+        bool setImage(std::string const& path, float cornerRadius);
 
     private:
         cocos2d::CCPoint m_customPosition = {0, 0};
@@ -55,6 +57,8 @@ namespace reverb::hacks::Labels {
         float m_lastScale = -1.f;
         bool m_wasVisible = false;
         LabelsContainer* m_parentContainer = nullptr;
+        cocos2d::CCClippingNode* m_imageClip = nullptr;
+        cocos2d::CCSprite* m_imageSprite = nullptr;
     };
 
 }

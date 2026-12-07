@@ -83,6 +83,9 @@ namespace reverb::labels {
         cocos2d::CCPoint offset = {0, 0};
         std::vector<LabelEvent> events;
         size_t id = instanceCount++;
+        bool imageLabel = false;
+        std::string imagePath;
+        float imageCornerRadius = 0.f;
 
         Event::EventState processEvents() const;
         bool hasEvents() const;

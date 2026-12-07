@@ -33,6 +33,7 @@ namespace reverb::ui::cocos {
         static LabelSettingsPopup* create(LabelSettingsComponent* component);
         void selectTab(size_t index);
         void onExport(CCObject*);
+        void onChooseImage(CCObject*);
         void onCreateEvent(CCObject*);
 
         void onAlignButton(CCObject* sender);

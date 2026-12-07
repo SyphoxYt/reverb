@@ -648,7 +648,9 @@ namespace reverb::ui {
     }
 
     std::string const& LabelSettingsComponent::getId() const { return m_id; }
-    std::string const& LabelSettingsComponent::getTitle() const { return m_settings->text; }
+    std::string const& LabelSettingsComponent::getTitle() const {
+        return m_settings->imageLabel ? m_settings->name : m_settings->text;
+    }
     labels::LabelSettings* LabelSettingsComponent::getSettings() const { return m_settings; }
 
     LabelSettingsComponent* LabelSettingsComponent::deleteCallback(Function<void()>&& func) {

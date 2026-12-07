@@ -19,9 +19,30 @@
 #include "Label.hpp"
 
 #include <cctype>
+#include <filesystem>
+#include <chrono>
 
 namespace reverb::hacks::Labels {
     static std::vector<labels::LabelSettings> s_labels;
+
+    static std::optional<std::filesystem::path> storeLabelImage(std::filesystem::path const& source, size_t id) {
+        auto extension = source.extension().string();
+        std::ranges::transform(extension, extension.begin(), [](unsigned char ch) {
+            return static_cast<char>(std::tolower(ch));
+        });
+        if (extension != ".png" && extension != ".jpg" && extension != ".jpeg") return std::nullopt;
+
+        auto const directory = geode::Mod::get()->getSaveDir() / "label-images";
+        std::error_code ec;
+        std::filesystem::create_directories(directory, ec);
+        if (ec) return std::nullopt;
+
+        auto const nonce = std::chrono::steady_clock::now().time_since_epoch().count();
+        auto const destination = directory / fmt::format("image-{}-{}{}", id, nonce, extension);
+        std::filesystem::copy_file(source, destination, std::filesystem::copy_options::overwrite_existing, ec);
+        if (ec) return std::nullopt;
+        return destination;
+    }
 
     time_t getTimestamp() {
         return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -190,6 +211,7 @@ namespace reverb::hacks::Labels {
             std::array<LabelsContainer*, 9> m_containers;
             std::vector<SmartLabel*> m_absoluteLabels;
             bool m_isEditor = false;
+            cocos2d::CCSize m_lastWinSize{};
         };
 
         void createLabels() {
@@ -211,7 +233,6 @@ namespace reverb::hacks::Labels {
                     geode::log::error("Failed to create cheat indicator label");
                     return;
                 }
-                cheatIndicator->setHeightMultiplier(0.37f);
                 cheatIndicator->setID("cheat-indicator"_spr);
                 auto* container = fields->m_containers[config::get<int>("labels.cheat-indicator.alignment", 0)];
                 container->addLabel(cheatIndicator);
@@ -225,6 +246,8 @@ namespace reverb::hacks::Labels {
                     if (!setting.visible && !setting.hasEvents()) continue; // Skip invisible labels
 
                     auto label = SmartLabel::create(setting.text, setting.font);
+                    if (setting.imageLabel && !setting.imagePath.empty() && !label->setImage(setting.imagePath, setting.imageCornerRadius))
+                        geode::log::warn("Could not load custom label image: {}", setting.imagePath);
                     label->setID(fmt::format("label-{}", i++));
                     label->setScale(setting.scale);
                     label->setColor(setting.color.toCCColor3B());
@@ -302,6 +325,13 @@ namespace reverb::hacks::Labels {
             auto showInEditor = config::get<"labels.show-in-editor", bool>();
 
             auto fields = m_fields.self();
+            auto const winSize = cocos2d::CCDirector::sharedDirector()->getWinSize();
+            if (winSize.width != fields->m_lastWinSize.width || winSize.height != fields->m_lastWinSize.height) {
+                fields->m_lastWinSize = winSize;
+                for (auto* container : fields->m_containers) {
+                    if (container) container->updatePosition();
+                }
+            }
             bool actualVisibility = visible && (showInEditor || !fields->m_isEditor);
 
             if (actualVisibility) labels::VariableManager::get().refetch();
@@ -475,6 +505,40 @@ namespace reverb::hacks::Labels {
                     updateLabels(true);
                     createLabelComponent();
                 });
+            });
+            tab->addButton("labels.add-image")->callback([this] {
+                geode::utils::file::FilePickOptions::Filter filter;
+                filter.description = "Image files (*.png, *.jpg, *.jpeg)";
+                filter.files = {"*.png", "*.jpg", "*.jpeg"};
+                geode::async::spawn(
+                    geode::utils::file::pick(
+                        geode::utils::file::PickMode::OpenFile,
+                        {geode::Mod::get()->getSaveDir(), {std::move(filter)}}
+                    ),
+                    [this](geode::utils::file::PickResult result) {
+                        if (!result) return;
+                        auto source = std::move(result).unwrapOr(std::nullopt);
+                        if (!source) return;
+                        reverb::ui::Engine::queueAfterDrawing([this, source = *source] {
+                            labels::LabelSettings image;
+                            image.imageLabel = true;
+                            image.name = source.stem().string();
+                            auto saved = storeLabelImage(source, image.id);
+                            if (!saved) {
+                                Popup::create("Image Import Failed", "Choose a PNG or JPEG image and make sure Reverb can write to its data folder.");
+                                return;
+                            }
+                            image.imagePath = saved->string();
+                            image.text.clear();
+                            image.scale = 1.f;
+                            image.color = reverb::ui::Color{1.f, 1.f, 1.f, 1.f};
+                            s_labels.push_back(std::move(image));
+                            config::set("labels", s_labels);
+                            updateLabels(true);
+                            createLabelComponent();
+                        });
+                    }
+                );
             });
             std::vector<std::string> presets;
             presets.reserve(DEFAULT_LABELS.size());
