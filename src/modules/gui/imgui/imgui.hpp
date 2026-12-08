@@ -76,6 +76,7 @@ namespace reverb::ui::imgui {
         void endWindow() const;
         void reload() const;
         void playThemeSwitchAnimation(ThemePalette from, ThemePalette to);
+        float updatePanelThemeTransition() const;
 
         FontManager& getFontManager() { return m_fontManager; }
 

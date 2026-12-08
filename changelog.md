@@ -7,6 +7,9 @@
 - Set the fresh-install Show Hitboxes border-size default to 0.5.
 
 ### Fixed
+- Replaced the Panel layout's asymmetrical close easing with a timed smoothstep, so closing fades at the same pace as opening instead of disappearing abruptly.
+- Matched open module-settings popups to the Panel close animation, preventing them from lingering or snapping away after the main panel starts closing.
+- Stopped rebuilding the live ImGui palette every frame during Panel theme transitions. The selected palette now stays stable while the Panel-only accent sweep animates, avoiding dropdown and widget flicker; Tabbed theme transitions are unchanged.
 - Prevented Reverb Life from initializing against an incompatible Qt runtime already loaded by another Geode mod. The loader now reports the conflicting runtime instead of allowing a later Qt Quick text-layout access violation.
 - Rejected a Qt Core-only application host before creating Qt Quick objects; Reverb Life now logs a clear initialization error instead of proceeding without a valid GUI application.
 - Set a known-good application font for the embedded QML runtime and aligned Life's starting scene dimensions with its initialized viewport before rendering.

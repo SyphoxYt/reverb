@@ -647,12 +647,24 @@ $on_mod(Loaded) {
             }
             themeCombo = tab->addCombo("interface.theme", "themeIndex", themeNames, selectedTheme);
             themeCombo->callback([availableThemes](int value) {
-                if (value < 0 || value >= static_cast<int>(availableThemes->size())) return;
-                if (!ThemeManager::get()->loadTheme((*availableThemes)[value].path)) return;
-                config::set("themeIndex", value);
-                config::save();
-                config::setTemp("uiScale", ThemeManager::get()->getUIScale() / 1.04f);
-                ThemeManager::get()->saveTheme();
+                auto applyTheme = [availableThemes, value] {
+                    if (value < 0 || value >= static_cast<int>(availableThemes->size())) return;
+                    if (!ThemeManager::get()->loadTheme((*availableThemes)[value].path)) return;
+                    config::set("themeIndex", value);
+                    config::save();
+                    config::setTemp("uiScale", ThemeManager::get()->getUIScale() / 1.04f);
+                    ThemeManager::get()->saveTheme();
+                };
+
+                // Panel theme changes can rebuild the font atlas. Defer that
+                // selection until ImGui has finished closing the open dropdown.
+                if (auto* renderer = reverb::ui::imgui::ImGuiRenderer::get();
+                    renderer && renderer->getLayout() &&
+                    renderer->getLayout()->getMode() == reverb::ui::imgui::LayoutMode::Panel) {
+                    renderer->queueAfterDrawing(std::move(applyTheme));
+                    return;
+                }
+                applyTheme();
             });
         }
 

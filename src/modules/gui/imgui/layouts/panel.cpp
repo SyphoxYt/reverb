@@ -56,25 +56,29 @@ namespace reverb::ui::imgui {
         bool const isOpen = Engine::get().isToggled();
         auto const& io = ImGui::GetIO();
         float const dt = std::clamp(io.DeltaTime, 0.001f, 0.05f);
-        bool const animate = config::get<bool>("menu.animateWindows", true);
-
-        if (!animate) {
-            m_animProgress = isOpen ? 1.f : 0.f;
+        if (m_animTarget != (isOpen ? 1.f : 0.f)) toggle(isOpen);
+        if (!config::get<bool>("menu.animateWindows", true) || m_animDuration <= 0.f) {
+            m_animProgress = m_animTarget;
+        } else if (m_animElapsed < m_animDuration) {
+            m_animElapsed = std::min(m_animDuration, m_animElapsed + dt);
+            float const t = m_animElapsed / m_animDuration;
+            float const eased = t * t * (3.f - 2.f * t);
+            m_animProgress = m_animStartProgress + (m_animTarget - m_animStartProgress) * eased;
         } else {
-            float const target = isOpen ? 1.f : 0.f;
-            float const speed = 11.f;
-            m_animProgress += (target - m_animProgress) * std::min(1.f, dt * speed);
-            if (std::abs(target - m_animProgress) < 0.005f) m_animProgress = target;
+            m_animProgress = m_animTarget;
         }
 
         if (m_animProgress <= 0.005f) return;
 
-        // Smooth cubic ease-out for alpha & subtle vertical entrance
-        float const eased = 1.f - std::pow(1.f - m_animProgress, 3.f);
+        float const eased = std::clamp(m_animProgress, 0.f, 1.f);
 
         auto* theme = ThemeManager::get();
         auto const scale = theme->getGlobalScale();
         recalculateSize();
+
+        float themeTransition = -1.f;
+        if (auto* renderer = ImGuiRenderer::get())
+            themeTransition = renderer->updatePanelThemeTransition();
 
         auto const bg = static_cast<ImVec4>(theme->getBackgroundColor());
         auto const frame = static_cast<ImVec4>(theme->getFrameBackground());
@@ -84,15 +88,19 @@ namespace reverb::ui::imgui {
         auto const fg = static_cast<ImVec4>(theme->getForegroundColor());
         auto const muted = static_cast<ImVec4>(theme->getDisabledColor());
 
+        auto& style = ImGui::GetStyle();
+        float const previousShadowSize = style.WindowShadowSize;
+        style.WindowShadowSize = 34.f * scale;
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, eased);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 18.f * scale);
         ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 13.f * scale);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.f * scale, 14.f * scale));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.3f);
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(bg.x * 0.88f, bg.y * 0.88f, bg.z * 0.88f, 0.78f));
-        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.f, 1.f, 1.f, 0.24f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.4f * scale);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(bg.x * 0.84f, bg.y * 0.84f, bg.z * 0.84f, 0.97f));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(accent.x, accent.y, accent.z, 0.48f));
+        ImGui::PushStyleColor(ImGuiCol_WindowShadow, ImVec4(0.f, 0.f, 0.f, 0.72f));
 
-        // Draggable, resizable Liquid Glass shell
+        // Keep the Panel shell readable over bright or animated game scenes.
         bool opened = ImGui::Begin("##reverb-liquid-panel", nullptr,
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
             ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
@@ -102,15 +110,32 @@ namespace reverb::ui::imgui {
             auto winSize = ImGui::GetWindowSize();
             if (io.DisplaySize.x > 0.f && io.DisplaySize.y > 0.f) {
                 float const clampedX = std::clamp(winPos.x, 8.f, std::max(8.f, io.DisplaySize.x - winSize.x - 8.f));
-                float const clampedY = std::clamp(winPos.y, 8.f, std::max(8.f, io.DisplaySize.y - winSize.y - 8.f));
+                float const baseY = winPos.y - m_windowOffsetY;
+                float const requestedY = baseY + (1.f - eased) * 14.f * scale;
+                float const clampedY = std::clamp(requestedY, 8.f, std::max(8.f, io.DisplaySize.y - winSize.y - 8.f));
                 if (std::abs(clampedX - winPos.x) > 1.f || std::abs(clampedY - winPos.y) > 1.f) {
                     ImGui::SetWindowPos(ImVec2(clampedX, clampedY));
                     winPos = ImVec2(clampedX, clampedY);
                 }
+                m_windowOffsetY = winPos.y - baseY;
             }
 
-            // Layered Liquid Glass sheen + specular top/bottom edge reflections
+            // Layered tint and a small specular line give the shell visual depth.
             auto* dl = ImGui::GetWindowDrawList();
+            if (themeTransition >= 0.f && themeTransition < 1.f) {
+                float const screenWidth = std::max(io.DisplaySize.x, 1.f);
+                float const sweepWidth = std::max(72.f * scale, screenWidth * 0.11f);
+                float const front = -sweepWidth + (screenWidth + sweepWidth * 2.f) * themeTransition;
+                float const pulse = std::sin(themeTransition * 3.14159265f);
+                ImVec4 glow(accent.x, accent.y, accent.z, 0.18f * pulse * eased);
+                ImVec4 edge(glow.x, glow.y, glow.z, 0.f);
+                dl->AddRectFilledMultiColor(
+                    ImVec2(front - sweepWidth * 0.5f, winPos.y + 2.f),
+                    ImVec2(front + sweepWidth * 0.5f, winPos.y + winSize.y - 2.f),
+                    ImGui::GetColorU32(edge), ImGui::GetColorU32(glow),
+                    ImGui::GetColorU32(glow), ImGui::GetColorU32(edge)
+                );
+            }
             dl->AddRectFilledMultiColor(
                 winPos,
                 ImVec2(winPos.x + winSize.x, winPos.y + winSize.y * 0.42f),
@@ -132,7 +157,7 @@ namespace reverb::ui::imgui {
                 ? i18n::get_(currentTabs[m_selectedTab].getTitle())
                 : m_tabs[m_selectedTab].getTitle();
 
-            // Draggable Liquid Glass Header Bar
+            // Draggable header with a visible active-tab title and close control.
             float const headerHeight = 44.f * scale;
             ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(frame.x, frame.y, frame.z, 0.56f));
             ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.f, 1.f, 1.f, 0.16f));
@@ -166,12 +191,23 @@ namespace reverb::ui::imgui {
                 ImGui::SameLine(0.f, 8.f * scale);
                 ImGui::TextColored(fg, "%s", activeTitle.c_str());
 
-                auto const badgeText = "Liquid Glass  ·  Drag header";
+                auto const badgeText = "PANEL  /  REVERB";
                 float const badgeW = ImGui::CalcTextSize(badgeText).x + 16.f * scale;
-                float const rightX = ImGui::GetWindowContentRegionMax().x - badgeW;
+                float const closeWidth = 28.f * scale;
+                float const rightX = ImGui::GetWindowContentRegionMax().x - badgeW - closeWidth - 10.f * scale;
                 if (rightX > ImGui::GetCursorPosX() + 20.f) {
                     ImGui::SameLine(rightX);
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(fg.x, fg.y, fg.z, 0.72f));
                     ImGui::TextDisabled("%s", badgeText);
+                    ImGui::PopStyleColor();
+                    ImGui::SameLine(0.f, 8.f * scale);
+                    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.f * scale);
+                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(accent.x, accent.y, accent.z, 0.22f));
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(accent.x, accent.y, accent.z, 0.52f));
+                    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(accent.x, accent.y, accent.z, 0.7f));
+                    if (ImGui::Button("X", ImVec2(closeWidth, 27.f * scale))) Engine::get().toggle();
+                    ImGui::PopStyleColor(3);
+                    ImGui::PopStyleVar();
                 }
 
                 if (ImGui::IsWindowHovered() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
@@ -187,18 +223,17 @@ namespace reverb::ui::imgui {
             auto const available = ImGui::GetContentRegionAvail();
             auto const navWidth = std::clamp(204.f * scale, 148.f * scale, available.x * 0.30f);
 
-            // Left Liquid Glass Navigation Rail with smooth sliding indicator pill
-            ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(frame.x, frame.y, frame.z, 0.48f));
+            // Left navigation rail with a smoothly tracked active-tab marker.
+            ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(frame.x, frame.y, frame.z, 0.72f));
             ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.f, 1.f, 1.f, 0.14f));
-            ImGui::BeginChild("##reverb-navigation", ImVec2(navWidth, available.y), true,
-                              ImGuiWindowFlags_AlwaysVerticalScrollbar);
+            ImGui::BeginChild("##reverb-navigation", ImVec2(navWidth, available.y), true);
 
             float targetIndicatorY = 0.f;
             float indicatorXMin = 0.f;
             float indicatorXMax = 0.f;
             float targetHoverY = 0.f;
             bool hasHover = false;
-            float const rowH = 34.f * scale;
+            float const rowH = 36.f * scale;
 
             for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i) {
                 auto const label = i < static_cast<int>(currentTabs.size())
@@ -216,8 +251,11 @@ namespace reverb::ui::imgui {
                 else if (selected) ImGui::PushStyleColor(ImGuiCol_Text, fg);
                 else ImGui::PushStyleColor(ImGuiCol_Text, muted);
 
-                if (ImGui::Button(label.c_str(), ImVec2(-1.f, rowH)))
+                if (ImGui::Button(label.c_str(), ImVec2(-1.f, rowH)) &&
+                    m_selectedTab != static_cast<unsigned int>(i)) {
                     m_selectedTab = static_cast<unsigned int>(i);
+                    m_contentTransition = 0.f;
+                }
 
                 if (ImGui::IsItemHovered()) {
                     targetHoverY = ImGui::GetItemRectMin().y;
@@ -282,24 +320,34 @@ namespace reverb::ui::imgui {
             ImGui::SameLine(0.f, 12.f * scale);
             auto const contentWidth = std::max(100.f, ImGui::GetContentRegionAvail().x);
 
-            // Right Liquid Glass Content Stage
-            ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(frame.x, frame.y, frame.z, 0.42f));
+            // Right content stage; a short fade keeps tab changes from feeling abrupt.
+            ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(frame.x, frame.y, frame.z, 0.62f));
             ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.f, 1.f, 1.f, 0.14f));
             ImGui::BeginChild("##reverb-module-content", ImVec2(contentWidth, available.y), true,
                               ImGuiWindowFlags_AlwaysVerticalScrollbar);
+            m_contentTransition = std::min(1.f, m_contentTransition + dt * 7.f);
+            float const contentEase = 1.f - std::pow(1.f - m_contentTransition, 3.f);
+            ImGui::PushStyleVar(ImGuiStyleVar_Alpha, contentEase);
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (1.f - contentEase) * 10.f * scale);
             m_tabs[m_selectedTab].draw();
+            ImGui::PopStyleVar();
             ImGui::EndChild();
             ImGui::PopStyleColor(2);
         }
 
         ImGui::End();
-        ImGui::PopStyleColor(2);
+        ImGui::PopStyleColor(3);
         ImGui::PopStyleVar(5);
+        style.WindowShadowSize = previousShadowSize;
     }
 
     void PanelLayout::toggle(bool state) {
-        if (state && !config::get<bool>("menu.animateWindows", true)) {
-            m_animProgress = 1.f;
-        }
+        m_animStartProgress = m_animProgress;
+        m_animTarget = state ? 1.f : 0.f;
+        m_animElapsed = 0.f;
+        m_animDuration = config::get<bool>("menu.animateWindows", true)
+            ? static_cast<float>(std::clamp(config::get("menu.animationDuration", 0.3), 0.0, 10.0))
+            : 0.f;
+        if (m_animDuration <= 0.f) m_animProgress = m_animTarget;
     }
 }

@@ -316,7 +316,22 @@ namespace reverb::ui::imgui {
         m_insideDraw = true;
         if (m_theme && (m_isOpened || m_closeAnimationRemaining > 0.f || !m_popups.empty())) m_theme->update();
         if (m_layout && (m_isOpened || m_closeAnimationRemaining > 0.f)) m_layout->draw();
-        if (!m_popups.empty()) renderPopups();
+        if (!m_popups.empty()) {
+            bool const panelClosing = !m_isOpened && m_closeAnimationRemaining > 0.f && m_layout &&
+                m_layout->getMode() == LayoutMode::Panel;
+            if (panelClosing) {
+                auto const duration = static_cast<float>(std::clamp(
+                    config::get("menu.animationDuration", 0.3), 0.0, 10.0));
+                float const progress = duration > 0.f
+                    ? smoothStep(std::clamp(m_closeAnimationRemaining / duration, 0.f, 1.f))
+                    : 0.f;
+                ImGui::PushStyleVar(ImGuiStyleVar_Alpha, progress);
+                renderPopups();
+                ImGui::PopStyleVar();
+            } else {
+                renderPopups();
+            }
+        }
         if (life::isOverlayVisible()) {
             ImGuiCocos::get().setInputMode(ImGuiCocos::InputMode::Blocking);
             life::renderOverlayFrame();
@@ -533,6 +548,21 @@ namespace reverb::ui::imgui {
         m_themeTransitionFrom = std::move(from);
         m_themeTransitionTo = std::move(to);
         m_themeTransitionActive = true;
+    }
+
+    float ImGuiRenderer::updatePanelThemeTransition() const {
+        if (!m_themeTransitionActive || !m_theme) return -1.f;
+
+        constexpr float duration = 0.72f;
+        float const elapsed = std::chrono::duration<float>(
+            std::chrono::steady_clock::now() - m_themeTransitionStart
+        ).count();
+        if (elapsed >= duration) {
+            m_themeTransitionActive = false;
+            return 1.f;
+        }
+
+        return smoothStep(elapsed / duration);
     }
 
     void ImGuiRenderer::queueAfterDrawing(Function<void()>&& func) {
