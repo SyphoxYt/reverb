@@ -88,8 +88,13 @@ namespace reverb::hacks::Global {
                 auto policy = s_originalViewport.policy == kResolutionUnKnown
                     ? kResolutionExactFit
                     : s_originalViewport.policy;
-                view->setDesignResolutionSize(size.width, size.height, policy);
-                director->setViewport();
+                auto const current = view->getDesignResolutionSize();
+                if (std::abs(current.width - size.width) > 0.5f ||
+                    std::abs(current.height - size.height) > 0.5f ||
+                    view->m_eResolutionPolicy != policy) {
+                    view->setDesignResolutionSize(size.width, size.height, policy);
+                    director->setViewport();
+                }
                 s_applyingResolution = false;
                 return;
             }
@@ -114,11 +119,16 @@ namespace reverb::hacks::Global {
             // normal 1080p window. Exact Fit then stretches this canvas across
             // the drawable frame without a letterbox viewport.
             auto const width = original.height * aspect;
-            view->setDesignResolutionSize(width, original.height, kResolutionExactFit);
-            // Refresh the GL viewport from the newly calculated Cocos rect.
-            // Geometry Dash updates this again when gameplay starts, so the
-            // PlayLayer hook below also checks for and repairs a reset.
-            director->setViewport();
+            auto const current = view->getDesignResolutionSize();
+            if (std::abs(current.width - width) > 0.5f ||
+                std::abs(current.height - original.height) > 0.5f ||
+                view->m_eResolutionPolicy != kResolutionExactFit) {
+                view->setDesignResolutionSize(width, original.height, kResolutionExactFit);
+                // Refresh the GL viewport from the newly calculated Cocos rect.
+                // Geometry Dash updates this again when gameplay starts, so the
+                // PlayLayer hook below also checks for and repairs a reset.
+                director->setViewport();
+            }
             s_applyingResolution = false;
         }
 
@@ -291,6 +301,7 @@ namespace reverb::hacks::Global {
 
         void setupHasCompleted() {
             PlayLayer::setupHasCompleted();
+            applyStretchFromTransition();
             scheduleReliableStretchApply();
         }
 

@@ -211,9 +211,8 @@ namespace reverb::keybinds {
     }
 
     void Manager::update() {
-        for (auto& [key, state] : m_keyStates) {
-            m_lastKeyStates.insert_or_assign(key, state);
-        }
+        if (m_keyStates.empty() && m_lastKeyStates.empty()) return;
+        m_lastKeyStates = m_keyStates;
     }
 
     void Manager::setKeybindState(std::string_view id, bool state) {

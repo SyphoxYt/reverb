@@ -25,6 +25,69 @@ namespace reverb::config {
         return tempCallbacks;
     }
 
+    struct TransparentStringHash {
+        using is_transparent = void;
+        size_t operator()(std::string_view sv) const noexcept {
+            return std::hash<std::string_view>{}(sv);
+        }
+    };
+
+    using FastBoolMap = std::unordered_map<std::string, int8_t, TransparentStringHash, std::equal_to<>>;
+
+    FastBoolMap& getFastBoolCache() {
+        static FastBoolMap cache;
+        return cache;
+    }
+
+    FastBoolMap& getFastTempBoolCache() {
+        static FastBoolMap cache;
+        return cache;
+    }
+
+    bool getFastBool(std::string_view key, bool defaultValue) {
+        auto& cache = getFastBoolCache();
+        if (auto it = cache.find(key); it != cache.end()) {
+            return it->second < 0 ? defaultValue : (it->second != 0);
+        }
+        int8_t encoded = -1;
+        if (auto res = getStorage().get(key); res) {
+            if (auto val = res.unwrap().as<bool>(); val) {
+                encoded = val.unwrap() ? 1 : 0;
+            }
+        }
+        cache.emplace(std::string(key), encoded);
+        return encoded < 0 ? defaultValue : (encoded != 0);
+    }
+
+    void invalidateFastBool(std::string_view key) {
+        auto& cache = getFastBoolCache();
+        if (auto it = cache.find(key); it != cache.end()) {
+            cache.erase(it);
+        }
+    }
+
+    bool getFastTempBool(std::string_view key, bool defaultValue) {
+        auto& cache = getFastTempBoolCache();
+        if (auto it = cache.find(key); it != cache.end()) {
+            return it->second < 0 ? defaultValue : (it->second != 0);
+        }
+        int8_t encoded = -1;
+        if (auto res = getTempStorage().get(key); res) {
+            if (auto val = res.unwrap().as<bool>(); val) {
+                encoded = val.unwrap() ? 1 : 0;
+            }
+        }
+        cache.emplace(std::string(key), encoded);
+        return encoded < 0 ? defaultValue : (encoded != 0);
+    }
+
+    void invalidateFastTempBool(std::string_view key) {
+        auto& cache = getFastTempBoolCache();
+        if (auto it = cache.find(key); it != cache.end()) {
+            cache.erase(it);
+        }
+    }
+
     matjson::Value& getStorage() {
         static matjson::Value storage = [] {
             auto res = geode::utils::file::readJson(geode::Mod::get()->getSaveDir() / "config.json");
@@ -58,6 +121,7 @@ namespace reverb::config {
 
         geode::log::debug("Loaded config file");
         storage = std::move(res).unwrap();
+        getFastBoolCache().clear();
         return true;
     }
 
@@ -197,6 +261,7 @@ namespace reverb::config {
 
     void erase(std::string_view key) {
         getStorage().erase(key);
+        invalidateFastBool(key);
     }
 
     matjson::Type getType(std::string_view key) {

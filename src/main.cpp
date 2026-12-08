@@ -1067,9 +1067,13 @@ $on_mod(Loaded) {
             fontCombo->setItems(ThemeManager::getFontNames());
         })->setFlags(ComponentFlags::DisableCocos);
 
-        tab->addCombo("interface.layout-type", "layout", {"Tabbed", "Panel", "Sidebar"}, 0)
+        if (config::get<int>("layout", 0) >= 2) {
+            config::set("layout", 1);
+        }
+        tab->addCombo("interface.layout-type", "layout", {"Tabbed", "Panel"}, 0)
            ->callback([](int value) {
-               ThemeManager::get()->setLayoutMode(static_cast<reverb::ui::imgui::LayoutMode>(value));
+               int clamped = std::clamp(value, 0, 1);
+               ThemeManager::get()->setLayoutMode(static_cast<reverb::ui::imgui::LayoutMode>(clamped));
            })->disableSaving()->setFlags(ComponentFlags::DisableCocos);
 
         // The visual style selector is intentionally a single-choice setting:

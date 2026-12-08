@@ -16,7 +16,6 @@
 #include <Geode/mapping/CCLayerColor.hpp>
 #include <Geode/binding/PlayLayer.hpp>
 #include <Geode/binding/PlayerObject.hpp>
-#include <hacks/Level/DecorativeObjectIDs.hpp>
 
 #include <limits>
 
@@ -25,6 +24,7 @@ namespace reverb::hacks::Level {
         // Updated once from the active game-layer tick so sprite color hooks
         // avoid querying Geode's scene registry and config store repeatedly.
         bool s_shadowModeEnabled = false;
+        bool s_shadowSetupAppliedObjects = false;
     }
 
     namespace {
@@ -100,17 +100,22 @@ namespace reverb::hacks::Level {
         }
 
         bool isShadowDecoration(GameObject const* object) {
-            auto const id = object->m_objectID;
-            // Match the project's established Layout Mode classification:
-            // GD leaves some decoration/no-touch pieces outside the
-            // Decoration enum, so use runtime metadata and known deco IDs.
-            // Trigger visuals stay in the level, black like other gameplay
-            // geometry. They can share no-touch metadata with decorations.
-            if (isShadowColorException(object)) return false;
-            return !object->m_isTrigger &&
-                   ((shadowType(object) == GameObjectType::Decoration &&
-                     id != 44 && id != 38 && id != 749 && id != 747) ||
-                    object->m_isNoTouch || s_decoIDs.contains(id));
+            // A no-touch flag or a broad object-ID list is not enough to call
+            // something decoration: hazards and gameplay pieces can carry
+            // those flags too. Respect Geometry Dash's saved semantic type
+            // first so spikes, slopes, and other hazards never get hidden.
+            if (isShadowColorException(object) || object->m_isTrigger) return false;
+
+            // These are gameplay cues even when GD reports their runtime type
+            // as Decoration for legacy object data.
+            switch (object->m_objectID) {
+                case 38: case 44: case 747: case 749:
+                    return false;
+                default:
+                    break;
+            }
+
+            return shadowType(object) == GameObjectType::Decoration;
         }
 
         bool belongsToGameObject(cocos2d::CCNode* node) {
@@ -360,7 +365,10 @@ namespace reverb::hacks::Level {
             // halves of the preset: black gameplay rendering and hidden
             // decorations. The visibility helper preserves the object's
             // original hidden state for when Shadow Mode is turned off.
-            if (isShadowModeActive()) applyShadowState(this, true);
+            if (isShadowModeActive()) {
+                applyShadowState(this, true);
+                s_shadowSetupAppliedObjects = true;
+            }
         }
 
         void addGlow(gd::string frame) {
@@ -483,10 +491,20 @@ namespace reverb::hacks::Level {
             GJBaseGameLayer::update(dt);
             auto fields = m_fields.self();
             bool const enabled = isShadowModeActive();
+            bool const firstStateSync = !fields->m_shadowStateInitialized;
             if (fields->m_shadowStateInitialized && fields->m_shadowWasApplied == enabled) return;
             fields->m_shadowStateInitialized = true;
             fields->m_shadowWasApplied = enabled;
             maintainSolidBackdrop(enabled);
+
+            // During a normal level load each GameObject's customSetup hook
+            // already applies the mode. Skip an immediate second full-level
+            // tree walk on the first update; still rescan when toggled later.
+            if (enabled && firstStateSync && s_shadowSetupAppliedObjects) {
+                s_shadowSetupAppliedObjects = false;
+                return;
+            }
+            s_shadowSetupAppliedObjects = false;
 
             // Scan only when the toggle changes: apply the visual preset to
             // existing objects and restore their source colors when disabled.
@@ -537,13 +555,18 @@ namespace reverb::hacks::Level {
             // Waiting for the first update leaves attempt one unshadowed and
             // can make the mode appear to activate only after a retry.
             s_shadowModeEnabled = config::get<bool>("level.shadowmode", false);
+            s_shadowSetupAppliedObjects = false;
             bool const initialized = PlayLayer::init(level, useReplay, dontCreateObjects);
-            if (!initialized) s_shadowModeEnabled = false;
+            if (!initialized) {
+                s_shadowModeEnabled = false;
+                s_shadowSetupAppliedObjects = false;
+            }
             return initialized;
         }
 
         void onExit() override {
             s_shadowModeEnabled = false;
+            s_shadowSetupAppliedObjects = false;
             PlayLayer::onExit();
         }
     };

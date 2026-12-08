@@ -19,8 +19,8 @@
 #include "Label.hpp"
 
 #include <cctype>
-#include <filesystem>
 #include <chrono>
+#include <filesystem>
 
 namespace reverb::hacks::Labels {
     static std::vector<labels::LabelSettings> s_labels;
@@ -209,10 +209,53 @@ namespace reverb::hacks::Labels {
         struct Fields {
             cocos2d::CCNode* m_mainContainer;
             std::array<LabelsContainer*, 9> m_containers;
-            std::vector<SmartLabel*> m_absoluteLabels;
+            std::vector<std::pair<SmartLabel*, size_t>> m_absoluteLabels;
             bool m_isEditor = false;
+            bool m_lastActualVisibility = true;
             cocos2d::CCSize m_lastWinSize{};
         };
+
+        static void positionAbsoluteLabel(SmartLabel* label, labels::LabelSettings const& setting, cocos2d::CCSize const& winSize) {
+            auto const offset = setting.offset;
+            switch (setting.alignment) {
+                case LabelsContainer::Alignment::TopLeft:
+                    label->setPosition(offset.x, winSize.height - offset.y);
+                    label->setAnchorPoint({0, 1});
+                    break;
+                case LabelsContainer::Alignment::TopCenter:
+                    label->setPosition(winSize.width / 2 + offset.x, winSize.height - offset.y);
+                    label->setAnchorPoint({0.5, 1});
+                    break;
+                case LabelsContainer::Alignment::TopRight:
+                    label->setPosition(winSize.width - offset.x, winSize.height - offset.y);
+                    label->setAnchorPoint({1, 1});
+                    break;
+                case LabelsContainer::Alignment::CenterLeft:
+                    label->setPosition(offset.x, winSize.height / 2 - offset.y);
+                    label->setAnchorPoint({0, 0.5});
+                    break;
+                case LabelsContainer::Alignment::Center:
+                    label->setPosition(winSize.width / 2 + offset.x, winSize.height / 2 - offset.y);
+                    label->setAnchorPoint({0.5, 0.5});
+                    break;
+                case LabelsContainer::Alignment::CenterRight:
+                    label->setPosition(winSize.width - offset.x, winSize.height / 2 - offset.y);
+                    label->setAnchorPoint({1, 0.5});
+                    break;
+                case LabelsContainer::Alignment::BottomLeft:
+                    label->setPosition(offset.x, offset.y);
+                    label->setAnchorPoint({0, 0});
+                    break;
+                case LabelsContainer::Alignment::BottomCenter:
+                    label->setPosition(winSize.width / 2 + offset.x, offset.y);
+                    label->setAnchorPoint({0.5, 0});
+                    break;
+                case LabelsContainer::Alignment::BottomRight:
+                    label->setPosition(winSize.width - offset.x, offset.y);
+                    label->setAnchorPoint({1, 0});
+                    break;
+            }
+        }
 
         void createLabels() {
             auto* fields = m_fields.self();
@@ -233,6 +276,7 @@ namespace reverb::hacks::Labels {
                     geode::log::error("Failed to create cheat indicator label");
                     return;
                 }
+                cheatIndicator->setHeightMultiplier(0.26f);
                 cheatIndicator->setID("cheat-indicator"_spr);
                 auto* container = fields->m_containers[config::get<int>("labels.cheat-indicator.alignment", 0)];
                 container->addLabel(cheatIndicator);
@@ -246,8 +290,6 @@ namespace reverb::hacks::Labels {
                     if (!setting.visible && !setting.hasEvents()) continue; // Skip invisible labels
 
                     auto label = SmartLabel::create(setting.text, setting.font);
-                    if (setting.imageLabel && !setting.imagePath.empty() && !label->setImage(setting.imagePath, setting.imageCornerRadius))
-                        geode::log::warn("Could not load custom label image: {}", setting.imagePath);
                     label->setID(fmt::format("label-{}", i++));
                     label->setScale(setting.scale);
                     label->setColor(setting.color.toCCColor3B());
@@ -255,49 +297,14 @@ namespace reverb::hacks::Labels {
                     label->setVisible(setting.visible);
                     label->setAlignment(setting.fontAlignment);
                     label->setSettings(&setting);
+                    if (setting.imageLabel && !setting.imagePath.empty() &&
+                        !label->setImage(setting.imagePath, setting.imageCornerRadius)) {
+                        geode::log::warn("Could not load custom label image: {}", setting.imagePath);
+                    }
 
                     if (setting.absolutePosition) {
-                        auto offset = setting.offset;
-                        switch (setting.alignment) {
-                            case LabelsContainer::Alignment::TopLeft:
-                                label->setPosition(offset.x, winSize.height - offset.y);
-                                label->setAnchorPoint({0, 1});
-                                break;
-                            case LabelsContainer::Alignment::TopCenter:
-                                label->setPosition(winSize.width / 2 + offset.x, winSize.height - offset.y);
-                                label->setAnchorPoint({0.5, 1});
-                                break;
-                            case LabelsContainer::Alignment::TopRight:
-                                label->setPosition(winSize.width - offset.x, winSize.height - offset.y);
-                                label->setAnchorPoint({1, 1});
-                                break;
-                            case LabelsContainer::Alignment::CenterLeft:
-                                label->setPosition(offset.x, winSize.height / 2 - offset.y);
-                                label->setAnchorPoint({0, 0.5});
-                                break;
-                            case LabelsContainer::Alignment::Center:
-                                label->setPosition(winSize.width / 2 + offset.x, winSize.height / 2 - offset.y);
-                                label->setAnchorPoint({0.5, 0.5});
-                                break;
-                            case LabelsContainer::Alignment::CenterRight:
-                                label->setPosition(winSize.width - offset.x, winSize.height / 2 - offset.y);
-                                label->setAnchorPoint({1, 0.5});
-                                break;
-                            case LabelsContainer::Alignment::BottomLeft:
-                                label->setPosition(offset.x, offset.y);
-                                label->setAnchorPoint({0, 0});
-                                break;
-                            case LabelsContainer::Alignment::BottomCenter:
-                                label->setPosition(winSize.width / 2 + offset.x, offset.y);
-                                label->setAnchorPoint({0.5, 0});
-                                break;
-                            case LabelsContainer::Alignment::BottomRight:
-                                label->setPosition(winSize.width - offset.x, offset.y);
-                                label->setAnchorPoint({1, 0});
-                                break;
-                        }
-
-                        fields->m_absoluteLabels.push_back(label);
+                        positionAbsoluteLabel(label, setting, winSize);
+                        fields->m_absoluteLabels.emplace_back(label, setting.id);
                         fields->m_mainContainer->addChild(label);
                     } else {
                         fields->m_containers[static_cast<int>(setting.alignment)]->addLabel(label);
@@ -325,24 +332,53 @@ namespace reverb::hacks::Labels {
             auto showInEditor = config::get<"labels.show-in-editor", bool>();
 
             auto fields = m_fields.self();
-            auto const winSize = cocos2d::CCDirector::sharedDirector()->getWinSize();
-            if (winSize.width != fields->m_lastWinSize.width || winSize.height != fields->m_lastWinSize.height) {
+            bool actualVisibility = visible && (showInEditor || !fields->m_isEditor);
+
+            if (!actualVisibility) {
+                if (fields->m_lastActualVisibility) {
+                    fields->m_lastActualVisibility = false;
+                    for (auto& container : fields->m_containers) {
+                        container->setVisible(false);
+                    }
+                    for (auto const& [label, _] : fields->m_absoluteLabels) {
+                        label->setVisible(false);
+                    }
+                }
+                return;
+            }
+            fields->m_lastActualVisibility = true;
+
+            auto const winSize = utils::get<cocos2d::CCDirector>()->getWinSize();
+            if (std::abs(winSize.width - fields->m_lastWinSize.width) > 0.5f ||
+                std::abs(winSize.height - fields->m_lastWinSize.height) > 0.5f) {
                 fields->m_lastWinSize = winSize;
                 for (auto* container : fields->m_containers) {
                     if (container) container->updatePosition();
                 }
+                for (auto const& [label, id] : fields->m_absoluteLabels) {
+                    auto it = std::ranges::find_if(s_labels, [id](labels::LabelSettings const& s) {
+                        return s.id == id;
+                    });
+                    if (it != s_labels.end()) {
+                        positionAbsoluteLabel(label, *it, winSize);
+                    }
+                }
             }
-            bool actualVisibility = visible && (showInEditor || !fields->m_isEditor);
 
-            if (actualVisibility) labels::VariableManager::get().refetch();
+            static auto s_lastLabelRefresh = std::chrono::steady_clock::time_point{};
+            auto const now = std::chrono::steady_clock::now();
+            if (now - s_lastLabelRefresh < std::chrono::milliseconds(16)) return;
+            s_lastLabelRefresh = now;
+
+            labels::VariableManager::get().refetch();
 
             for (auto& container : fields->m_containers) {
-                container->setVisible(actualVisibility);
+                container->setVisible(true);
                 container->update();
             }
-            for (auto label : fields->m_absoluteLabels) {
-                label->setVisible(actualVisibility);
-                if (actualVisibility) label->update();
+            for (auto const& [label, _] : fields->m_absoluteLabels) {
+                label->setVisible(true);
+                label->update();
             }
         }
 
@@ -565,6 +601,7 @@ namespace reverb::hacks::Labels {
             auto& manager = labels::VariableManager::get();
 
             // call this once per frame
+            if (!config::get<"labels.visible", bool>(false)) return;
             manager.updateFPS();
 
             // player 1

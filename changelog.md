@@ -1,5 +1,27 @@
 # Reverb — Changelog
 
+## v1.1.1 — Label handling & image label fixes
+
+### Fixed
+- Restored v1.0.7 label creation, positioning, and font-picker settings handling so all existing label options and settings work reliably again.
+- Fixed custom image labels rendering invisible on screen by bypassing `CCClippingNode` for rectangular images and whenever the active OpenGL context lacks a stencil buffer.
+- Prevented label events from overwriting an image label's content size with an empty text font pass, and applied initial tint/opacity immediately on load.
+- Added **Choose Image** and **Corner Radius** controls for image labels directly in the ImGui label settings editor (matching the Cocos popup).
+- Capped label-editor popup dimensions before ImGui lays out the page and enabled vertical scrolling, keeping every tab and action available on shorter screens.
+- Repositioned the actual Start Pos warning text node below the Deaths row, instead of moving a surrounding text container that left the message in place.
+- Kept recursive file enumeration out of per-frame menu drawing; replay files refresh only when the picker opens.
+- Removed per-frame hash-map insert/erase churn while checking closed module-settings popups; popup positions are now stored only for popups that are actually open.
+- Restricted Shadow Mode decoration hiding to objects Geometry Dash identifies as decorations, preserving spikes and other gameplay hazards that can appear in broad no-touch/ID lists.
+- Avoided Shadow Mode's duplicate full-level sprite-tree pass immediately after level setup.
+- Made Reverb Life's close button, Escape, X, and Ctrl+N use the same animated close transition instead of hiding the panel immediately.
+- Removed the redundant synchronous dashboard-data parse from Life open/toggle; initial load, file watching, and explicit refresh remain in place.
+- Restored full-resolution Reverb Life rendering and explicitly clear its transparent target on each redraw to prevent stale black bars at viewport edges.
+- Use a fenced pixel-buffer readback for Reverb Life on supported OpenGL drivers, so full-resolution frames reach the game without waiting synchronously for the GPU; retain a compatibility fallback.
+- Cached the ImGui style inputs so the full style/color table is rebuilt only when the theme, scale, or layout metrics change.
+- Made Reverb Life's in-game backdrop blur default to off on fresh installs; saved user-selected blur values are preserved.
+- Batch Reverb Life's gameplay-time bookkeeping to 10 Hz while retaining accumulated frame time, avoiding a mutex and system-clock query on every gameplay frame.
+- Updated in-game version strings, README, About, and release notes to v1.1.1.
+
 ## v1.1.0 — Labels, particles, and player visuals
 
 ### Added
@@ -10,9 +32,13 @@
 
 ### Changed
 - No Pulse orb-size default is now 0.5x with a 0.01x minimum.
+- No Pulse applies its replacement scale through Geometry Dash's audio scale path, so edits take effect during the current attempt.
 - Solid Wave Trail reapplies its saved state during live trail updates, setup, and blend refreshes, including dual-player play.
 - Particle visibility refreshes periodically instead of traversing every emitter on every simulation update.
 - Frame Extrapolation discards invalid timing and stale movement samples and only predicts forward for rendering.
+- Labels now stack from the top of each selected alignment with zero row gap; alignment and viewport changes apply live.
+- Fixed custom image label clipping so the image mask and sprite use the same local origin.
+- No Portal Circle also suppresses jump-pad activation visuals without affecting their gameplay effects.
 - Absolute label positions and alignment containers track live display-size changes; Cheat Indicator scaling uses its true layout height.
 - Updated the Reverb tab label to v1.1.0.
 

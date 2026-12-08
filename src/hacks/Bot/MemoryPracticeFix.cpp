@@ -426,6 +426,7 @@ class $modify(MPFPlayLayer, PlayLayer) {
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
+        if (!m_isPracticeMode) return;
         bool hasCapture = s_memoryTracker.isCaptureEnabled();
         int botState = config::get<int>("bot.state", 0);
         int practiceFixMode = config::get<int>("bot.practice-fix-mode", 0);

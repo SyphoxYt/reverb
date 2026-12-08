@@ -13,12 +13,18 @@ namespace reverb::ui::imgui {
         void init() override;
         void draw() override;
         void toggle(bool state) override;
+        [[nodiscard]] bool wantStayVisible() const override { return m_animProgress > 0.005f; }
 
     public:
         static void recalculateSize();
 
         std::vector<Tab> m_tabs;
         unsigned int m_selectedTab = 0;
+        float m_animProgress = 0.f;
+        float m_indicatorY = 0.f;
+        bool m_indicatorInitialized = false;
+        float m_hoverY = 0.f;
+        bool m_hoverInitialized = false;
     };
 
 }

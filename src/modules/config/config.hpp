@@ -12,6 +12,11 @@ namespace reverb::config {
     /// @brief Get the container for temporary storage.
     matjson::Value& getTempStorage();
 
+    bool getFastBool(std::string_view key, bool defaultValue);
+    void invalidateFastBool(std::string_view key);
+    bool getFastTempBool(std::string_view key, bool defaultValue);
+    void invalidateFastTempBool(std::string_view key);
+
     /// @brief Used internally to trigger callbacks for a value change
     void executeCallbacks(std::string_view name);
 
@@ -58,6 +63,11 @@ namespace reverb::config {
         return std::move(valueRes).unwrap();
     }
 
+    template<>
+    inline bool get<bool>(std::string_view key, bool const& defaultValue) {
+        return getFastBool(key, defaultValue);
+    }
+
     /// @brief Get a value by key from the configuration.
     /// @note If the key does not exist, it will throw an exception.
     /// @tparam T Type of the value to get.
@@ -77,6 +87,7 @@ namespace reverb::config {
     template<typename T>
     void set(std::string_view key, T value) {
         getStorage().set(key, std::move(value));
+        invalidateFastBool(key);
         executeCallbacks(key);
     }
 
@@ -152,6 +163,11 @@ namespace reverb::config {
         return std::move(valueRes).unwrap();
     }
 
+    template<>
+    inline bool getTemp<bool>(std::string_view key, bool const& defaultValue) {
+        return getFastTempBool(key, defaultValue);
+    }
+
     /// @brief Get a value by key from the temporary storage.
     /// @note If the key does not exist, it will throw an exception.
     /// @tparam T Type of the value to get.
@@ -171,6 +187,7 @@ namespace reverb::config {
     template<typename T>
     void setTemp(std::string_view key, T value) {
         getTempStorage().set(key, std::move(value));
+        invalidateFastTempBool(key);
         executeTempCallbacks(key);
     }
 

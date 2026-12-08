@@ -1,4 +1,4 @@
-# Reverb v1.1.0
+# Reverb v1.1.1
 
 Reverb is a Geometry Dash mod by Trampis that brings practice tools, level utilities, player effects, replays, live labels, interface customization, and the Reverb Life dashboard into one menu. It supports Geometry Dash 2.2081 with Geode 5.11.2.
 
@@ -25,7 +25,7 @@ Noclip’s **Enable Noclip at Progress** option is off by default. Turn it on an
 
 Custom particle colors are configured in **Cosmetic → Custom Particle Color**. Choose Solid, Two-Color Fade, or Rainbow, then set the relevant colors and speed.
 
-To add a picture overlay, use **Status → Add Image Label** and choose a PNG or JPEG file. Reverb keeps a copy in its Geode data folder so the label remains available after restarting. Open that label’s settings to adjust opacity, size, and corner radius.
+To add a picture overlay, use **Labels → Add Image Label** and choose a PNG or JPEG file. Reverb keeps a copy in its Geode data folder so the label remains available after restarting. Open that label’s settings (in either the ImGui or Cocos menu) to change the image or adjust opacity, size, and corner radius.
 
 See [changelog.md](changelog.md) for release history. Original Reverb contributions are covered by [LICENSE.md](LICENSE.md); third-party component and font notices are bundled separately in `resources/Licenses/`.
 

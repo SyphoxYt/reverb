@@ -12,7 +12,7 @@ Item {
     Keys.onPressed: function(ev) {
         if ((ev.key === Qt.Key_Escape || ev.key === Qt.Key_X) && LifeBackend.panelVisible) {
             if (badgeModal.isOpen) badgeModal.close()
-            else root.closeDashboard(true)
+            else root.closeDashboardAnimated()
             ev.accepted = true
         }
     }
@@ -89,8 +89,9 @@ Item {
 
     function closeDashboard(forceNow) {
         if (forceNow) {
-            persistGeometryTimer.stop()
-            persistPanelGeometry()
+            if (root._posInitialized) {
+                LifeBackend.savePanelGeometry(root.panelX, root.panelY, root.panelW, root.panelH)
+            }
             closeFinishTimer.stop()
             panelAnim.stop()
             if (badgeModal.isOpen) badgeModal.close()
@@ -101,8 +102,9 @@ Item {
             return
         }
         if (isClosing) return
-        persistGeometryTimer.stop()
-        persistPanelGeometry()
+        if (root._posInitialized) {
+            LifeBackend.savePanelGeometry(root.panelX, root.panelY, root.panelW, root.panelH)
+        }
         if (badgeModal.isOpen) badgeModal.close()
         isClosing = true
         if (Motion.reduced) {
@@ -120,7 +122,12 @@ Item {
     // Native key and host callbacks use a no-argument entry point so they
     // cannot accidentally invoke the animated close path with an undefined flag.
     function forceCloseDashboard() {
-        closeDashboard(true)
+        // All normal user close routes share the same exit animation.
+        closeDashboardAnimated()
+    }
+
+    function closeDashboardAnimated() {
+        closeDashboard(false)
     }
 
     function toggleFromShortcut() {
@@ -135,7 +142,7 @@ Item {
         } else {
             // The Life hotkey is a true toggle: pressing it again always closes,
             // including while the dashboard is minimized.
-            forceCloseDashboard()
+            closeDashboardAnimated()
         }
     }
 
@@ -183,7 +190,7 @@ Item {
         enabled: LifeBackend.panelVisible
         onActivated: {
             if (badgeModal.isOpen) badgeModal.close()
-            else root.closeDashboard(true)
+            else root.closeDashboardAnimated()
         }
     }
 
@@ -262,25 +269,49 @@ Item {
         scale: Motion.reduced ? 1.0 : (0.94 + 0.06 * root.panelProgress)
         transform: Translate { y: Motion.reduced ? 0 : (1.0 - root.panelProgress) * 14 }
 
-        // Outer ambient panel shadow
+        // Outer ambient panel shadow (soft halo + contact shadow)
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -10
+            anchors.topMargin: 12
+            anchors.bottomMargin: -16
+            radius: LiquidTheme.radiusWindow + 10
+            color: Qt.rgba(0, 0, 0, LiquidTheme.isArctic ? 0.10 : 0.24)
+        }
         Rectangle {
             anchors.fill: parent
             anchors.margins: -3
-            anchors.topMargin: 8
-            anchors.bottomMargin: -10
+            anchors.topMargin: 7
+            anchors.bottomMargin: -9
             radius: LiquidTheme.radiusWindow + 4
-            color: Qt.rgba(0, 0, 0, LiquidTheme.isArctic ? 0.20 : 0.44)
+            color: Qt.rgba(0, 0, 0, LiquidTheme.isArctic ? 0.18 : 0.42)
         }
 
-        // Translucent Glass Shell
+        // Translucent Glass Shell with theme-matched background gradient
         Rectangle {
             id: shellBg
             anchors.fill: parent
             radius: LiquidTheme.radiusWindow
             clip: true
-            color: LiquidTheme.windowBase
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: LiquidTheme.windowBaseTop }
+                GradientStop { position: 0.52; color: LiquidTheme.windowBase }
+                GradientStop { position: 1.0; color: LiquidTheme.windowBaseBottom }
+            }
             border.width: 1.2
             border.color: LiquidTheme.borderBright
+
+            // Crisp top specular light catch
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.leftMargin: shellBg.radius * 0.45
+                anchors.rightMargin: shellBg.radius * 0.45
+                height: 1.5
+                color: LiquidTheme.isArctic ? Qt.rgba(1, 1, 1, 0.9) : Qt.rgba(1, 1, 1, 0.36)
+                z: 2
+            }
 
             // Dynamic Theme Aurora Mesh Orbs
             Rectangle {
@@ -393,7 +424,7 @@ Item {
                             spacing: 12
 
                             ColumnLayout {
-                                spacing: 0
+                                spacing: 2
                                 Text {
                                     text: root.sectionTitles[root.currentSection] || "REVERB LIFE"
                                     color: LiquidTheme.textPrimary
@@ -401,11 +432,29 @@ Item {
                                     font.pixelSize: 16
                                     font.weight: Font.Bold
                                 }
-                                Text {
-                                    text: "Ctrl+N / Esc to toggle  ·  Drag header to move  ·  Edges to resize"
-                                    color: LiquidTheme.textMuted
-                                    font.family: LiquidTheme.bodyFont
-                                    font.pixelSize: 10
+                                RowLayout {
+                                    spacing: 6
+                                    Rectangle {
+                                        id: liveDot
+                                        width: 6
+                                        height: 6
+                                        radius: 3
+                                        color: LiquidTheme.accentCyan
+
+                                        SequentialAnimation on opacity {
+                                            running: LifeBackend.panelVisible && !Motion.reduced
+                                            loops: Animation.Infinite
+                                            NumberAnimation { from: 1.0; to: 0.35; duration: 900; easing.type: Easing.InOutSine }
+                                            NumberAnimation { from: 0.35; to: 1.0; duration: 900; easing.type: Easing.InOutSine }
+                                        }
+                                    }
+                                    Text {
+                                        text: LiquidTheme.themeName + "  ·  Ctrl+N / Esc"
+                                        color: LiquidTheme.textSecondary
+                                        font.family: LiquidTheme.bodyFont
+                                        font.pixelSize: 10
+                                        font.weight: Font.Medium
+                                    }
                                 }
                             }
 
@@ -476,7 +525,7 @@ Item {
                             property: "viewTransition"
                             from: Motion.reduced ? 1.0 : 0.0
                             to: 1.0
-                            duration: Motion.fast
+                            duration: Motion.standard
                             easing.type: Motion.easeOut
                         }
 

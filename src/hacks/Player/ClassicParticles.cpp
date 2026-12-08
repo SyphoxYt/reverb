@@ -35,10 +35,12 @@ namespace reverb::hacks::Player {
 
         void update(float dt) override {
             PlayerObject::update(dt);
-            auto fields = m_fields.self();
             bool const classic = config::get<bool>("player.classicparticles", false);
             bool const hideBursts = classic || (config::get<bool>("level.noparticles", false) &&
                 config::get<bool>("level.noparticles.noplayerbursts", false));
+            auto fields = m_fields.self();
+            if (!hideBursts && !fields->dash && !fields->swing1 && !fields->swing2 && !fields->trailing)
+                return;
 
             // 2.2 added short-lived dash/swing burst emitters. Hide only these
             // emitters to restore the older visual style, while preserving

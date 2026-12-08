@@ -729,23 +729,23 @@ namespace reverb::labels {
     }
 
     void VariableManager::refetch() {
-        // Game variables
-        fetchGeneralData();
-
-        // Hack states (only the important ones
-        fetchHacksData();
-
-        // Time
-        fetchTimeData();
+        // Throttle slower-changing metadata (account stats, icons, clock, hack states, Globed)
+        // so high-FPS gameplay (e.g. 720 FPS) does not iterate dictionaries hundreds of times/sec.
+        static auto s_lastSlowFetch = std::chrono::steady_clock::time_point{};
+        auto const now = std::chrono::steady_clock::now();
+        if (now - s_lastSlowFetch >= std::chrono::milliseconds(250)) {
+            s_lastSlowFetch = now;
+            fetchGeneralData();
+            fetchHacksData();
+            fetchTimeData();
+            fetchGlobedData(m_variables);
+        }
 
         // Game state
         fetchGameplayData(utils::get<GJBaseGameLayer>());
         auto botState = config::get<int>("bot.state", 0);
         m_variables["replayState"] = botState == 1 ? "Recording" : botState == 2 ? "Playback" : "Disabled";
         m_variables["replayInputCount"] = config::getTemp<int64_t>("bot.input-count", 0);
-
-        // Globed
-        fetchGlobedData(m_variables);
     }
 
     class $modify(LabelsGJBGLHook, GJBaseGameLayer) {

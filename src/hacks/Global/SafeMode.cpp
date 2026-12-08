@@ -167,6 +167,10 @@ namespace reverb::hacks::Global {
         }
 
         void update() override {
+            static auto s_lastCheck = std::chrono::steady_clock::time_point{};
+            auto const now = std::chrono::steady_clock::now();
+            if (now - s_lastCheck < std::chrono::milliseconds(100)) return;
+            s_lastCheck = now;
             this->updateCheatStates();
             auto hasCheats = this->hasCheats();
             s_trippedLastAttempt |= hasCheats;

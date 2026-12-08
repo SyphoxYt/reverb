@@ -71,14 +71,21 @@ namespace reverb::hacks::Player {
         void update(float dt) override {
             PlayerObject::update(dt);
 
+            bool const enabled = config::get<bool>("player.customparticlecolor", false);
             auto fields = m_fields.self();
+            if (!enabled) {
+                bool anyCustomized = false;
+                for (auto const& e : fields->emitters) {
+                    if (e.customized) { anyCustomized = true; break; }
+                }
+                if (!anyCustomized) return;
+            }
             std::array<cocos2d::CCParticleSystemQuad*, 4> const current = {
                 m_trailingParticles,
                 m_dashParticles,
                 m_swingBurstParticles1,
                 m_swingBurstParticles2,
             };
-            bool const enabled = config::get<bool>("player.customparticlecolor", false);
             int mode = config::get<int>("player.customparticlecolor.mode", config::get<bool>("player.customparticlecolor.rainbow", false) ? 2 : 0);
             mode = std::clamp(mode, 0, 2);
             bool const rainbow = mode == 2;

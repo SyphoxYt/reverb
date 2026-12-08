@@ -255,8 +255,11 @@ namespace reverb::ui {
     }
 
     void FilesystemComboComponent::onUpdate() {
-        globFiles();
+        // Directory scans are done when the component is created and when its
+        // picker is opened, never once per rendered menu frame.
     }
+
+    void FilesystemComboComponent::refresh() { globFiles(); }
 
     FilesystemComboComponent* FilesystemComboComponent::callback(Function<void(int)>&& func) {
         m_callback = std::move(func);

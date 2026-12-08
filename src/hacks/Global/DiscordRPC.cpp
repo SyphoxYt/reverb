@@ -346,7 +346,7 @@ namespace reverb::hacks::Global {
 
         void update() override {
             if (!config::get<"global.discordrpc", bool>(false)) return;
-            auto interval = config::get<"global.discordrpc.interval", double>(200.0f);
+            auto interval = std::max(1000.0, config::get<"global.discordrpc.interval", double>(1000.0f));
             auto now = std::chrono::steady_clock::now();
             auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - s_lastDiscordUpdate).count();
             if (static_cast<float>(elapsed) >= interval) {

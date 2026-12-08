@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <mutex>
@@ -100,7 +101,7 @@ namespace reverb::life {
     private:
         LifeTracker() = default;
         void loadLocked();
-        void saveLocked(bool backup) const;
+        void saveLocked(bool backup, bool async = false) const;
         void evaluateBadgesLocked();
         void updateStreakLocked(std::string const& today);
 
@@ -138,6 +139,11 @@ namespace reverb::life {
         bool m_attemptHasDied = false;
         bool m_attemptHasStarted = false;
         double m_dirtySaveAccum = 0.0;
+        double m_dailySyncAccum = 0.0;
+        double m_timeCacheAccum = 999.0;
+        std::string m_cachedDate;
+        int m_cachedHour = 0;
+        std::atomic<bool> m_asyncSaveInFlight{false};
 
         // Secret badge milestone flags
         bool m_secretFlawlessClear = false;

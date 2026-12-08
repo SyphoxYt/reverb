@@ -11,6 +11,102 @@
 #include "LabelContainer.hpp"
 
 namespace reverb::hacks::Labels {
+    namespace {
+        class RoundedImageSprite : public cocos2d::CCSprite {
+        public:
+            static RoundedImageSprite* create(std::string const& path, float radius) {
+                auto* ret = new RoundedImageSprite();
+                if (ret->initWithFile(path.c_str())) {
+                    ret->m_radius = radius;
+                    ret->autorelease();
+                    ret->attachRoundedShader();
+                    return ret;
+                }
+                delete ret;
+                return nullptr;
+            }
+
+            void draw() override {
+                if (m_radius > 0.f && m_uSizeLoc >= 0 && m_uRadiusLoc >= 0) {
+                    if (auto* prog = getShaderProgram()) {
+                        prog->use();
+                        auto const size = getContentSize();
+                        glUniform2f(m_uSizeLoc, size.width, size.height);
+                        glUniform1f(m_uRadiusLoc, std::clamp(m_radius, 0.f, std::min(size.width, size.height) * 0.5f));
+                    }
+                }
+                cocos2d::CCSprite::draw();
+            }
+
+        private:
+            float m_radius = 0.f;
+            GLint m_uSizeLoc = -1;
+            GLint m_uRadiusLoc = -1;
+
+            void attachRoundedShader() {
+                if (m_radius <= 0.f) return;
+                static constexpr char const* kShaderKey = "reverb.rounded-image";
+                auto* cache = cocos2d::CCShaderCache::sharedShaderCache();
+                auto* prog = cache->programForKey(kShaderKey);
+                if (!prog) {
+                    static constexpr char const* kRoundedVert = R"(
+                        attribute vec4 a_position;
+                        attribute vec2 a_texCoord;
+                        attribute vec4 a_color;
+                        varying vec4 v_fragmentColor;
+                        varying vec2 v_texCoord;
+                        void main() {
+                            gl_Position = CC_MVPMatrix * a_position;
+                            v_fragmentColor = a_color;
+                            v_texCoord = a_texCoord;
+                        }
+                    )";
+                    static constexpr char const* kRoundedFrag = R"(
+                        #ifdef GL_ES
+                        precision mediump float;
+                        #endif
+                        varying vec4 v_fragmentColor;
+                        varying vec2 v_texCoord;
+                        uniform sampler2D CC_Texture0;
+                        uniform vec2 u_size;
+                        uniform float u_radius;
+                        void main() {
+                            vec4 tex = texture2D(CC_Texture0, v_texCoord) * v_fragmentColor;
+                            vec2 halfSize = u_size * 0.5;
+                            vec2 p = v_texCoord * u_size - halfSize;
+                            vec2 q = abs(p) - (halfSize - vec2(u_radius));
+                            float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_radius;
+                            float alpha = 1.0 - smoothstep(-1.5, 1.5, dist);
+                            gl_FragColor = tex * alpha;
+                        }
+                    )";
+                    prog = new cocos2d::CCGLProgram();
+                    if (prog->initWithVertexShaderByteArray(kRoundedVert, kRoundedFrag)) {
+                        prog->addAttribute(kCCAttributeNamePosition, cocos2d::kCCVertexAttrib_Position);
+                        prog->addAttribute(kCCAttributeNameColor, cocos2d::kCCVertexAttrib_Color);
+                        prog->addAttribute(kCCAttributeNameTexCoord, cocos2d::kCCVertexAttrib_TexCoords);
+                        if (prog->link()) {
+                            prog->updateUniforms();
+                            cache->addProgram(prog, kShaderKey);
+                        } else {
+                            prog->release();
+                            return;
+                        }
+                    } else {
+                        prog->release();
+                        return;
+                    }
+                    prog->release();
+                    prog = cache->programForKey(kShaderKey);
+                }
+                if (prog) {
+                    setShaderProgram(prog);
+                    m_uSizeLoc = glGetUniformLocation(prog->getProgram(), "u_size");
+                    m_uRadiusLoc = glGetUniformLocation(prog->getProgram(), "u_radius");
+                }
+            }
+        };
+    }
 
     bool SmartLabel::init(std::string_view text, std::string const& font) {
         if (!EmojiLabel::init("", font))
@@ -63,7 +159,9 @@ namespace reverb::hacks::Labels {
         if (m_settings) {
             if (m_settings->hasEvents()) {
                 auto [visible, scale, color, font] = m_settings->processEvents();
-                this->setFont(font);
+                if (!m_settings->imageLabel) {
+                    this->setFont(font);
+                }
                 this->setScale(scale);
                 this->setColor(color.toCCColor3B());
                 this->setOpacity(color.getAlphaByte());
@@ -81,28 +179,21 @@ namespace reverb::hacks::Labels {
             return;
         }
 
-        // Absolute labels are positioned from the live design size. This also
-        // makes edits to offsets/alignment and runtime resolution changes take
-        // effect without rebuilding the UILayer.
-        if (m_settings && m_settings->absolutePosition) {
-            if (auto* director = cocos2d::CCDirector::sharedDirector())
-                updateAbsolutePosition(director->getWinSize());
-        }
-
-        if (m_settings && m_settings->imageLabel && m_imageSprite) {
-            m_imageSprite->setColor(getColor());
-            m_imageSprite->setOpacity(getOpacity());
-        }
-
         if (!m_wasVisible) {
             m_wasVisible = true;
             if (m_parentContainer) m_parentContainer->invalidate();
         }
 
+        if (m_settings && m_settings->imageLabel && m_imageSprite) {
+            // Text labels use the regular BMFont path; image labels keep their
+            // sprite and mirror the same tint/alpha controls directly.
+            m_imageSprite->setColor(getColor());
+            m_imageSprite->setOpacity(getOpacity());
+        }
+
         // Re-evaluate the script
         if (m_settings && m_settings->imageLabel) {
-            // Image labels have no expression string; their sprite still uses
-            // the same parent scale, opacity, and alignment layout as text.
+            // An empty script is expected for an image label.
         } else if (m_script) {
             auto res = m_script->run(labels::VariableManager::get().getVariables());
             if (res.isOk()) {
@@ -130,8 +221,21 @@ namespace reverb::hacks::Labels {
         // If the height has changed, update the container
         if (size.height != m_lastHeight) {
             if (m_heightMultiplier != 1.0f) {
+                float const origUnscaledH = size.height / m_fScaleY;
+                float const targetUnscaledH = origUnscaledH * m_heightMultiplier;
                 size.height *= m_heightMultiplier;
-                this->setContentSize({ size.width, size.height / m_fScaleY });
+                this->setContentSize({ size.width, targetUnscaledH });
+
+                // Shift the '.' glyph down inside the tightened box so it never
+                // clips above the top screen edge while keeping a minimal bottom gap.
+                float const yShift = -(origUnscaledH * 0.12f);
+                if (auto* children = this->getChildren()) {
+                    for (unsigned int i = 0; i < children->count(); ++i) {
+                        if (auto* child = static_cast<cocos2d::CCNode*>(children->objectAtIndex(i))) {
+                            child->setPositionY(yShift);
+                        }
+                    }
+                }
             }
 
             m_lastHeight = size.height;
@@ -142,77 +246,28 @@ namespace reverb::hacks::Labels {
     }
 
     bool SmartLabel::setImage(std::string const& path, float cornerRadius) {
-        if (m_imageClip) {
-            m_imageClip->removeFromParentAndCleanup(true);
-            m_imageClip = nullptr;
+        if (m_imageNode) {
+            m_imageNode->removeFromParentAndCleanup(true);
+            m_imageNode = nullptr;
             m_imageSprite = nullptr;
         }
 
-        auto* sprite = cocos2d::CCSprite::create(path.c_str());
-        if (!sprite) return false;
+        auto* sprite = RoundedImageSprite::create(path, cornerRadius);
+        if (!sprite) {
+            geode::log::warn("Could not load custom label image from '{}'.", path);
+            return false;
+        }
 
         auto const size = sprite->getContentSize();
         if (size.width <= 0.f || size.height <= 0.f) return false;
-        auto* stencil = cocos2d::CCDrawNode::create();
-        std::vector<cocos2d::CCPoint> points;
-        constexpr int segments = 8;
-        auto const radius = std::clamp(cornerRadius, 0.f, std::min(size.width, size.height) / 2.f);
-        if (radius <= 0.f) {
-            points = {{0.f, 0.f}, {size.width, 0.f}, {size.width, size.height}, {0.f, size.height}};
-        } else {
-            float const corners[4][3] = {
-                {size.width - radius, size.height - radius, 0.f},
-                {radius, size.height - radius, 90.f},
-                {radius, radius, 180.f},
-                {size.width - radius, radius, 270.f}
-            };
-            for (auto const& corner : corners) {
-                for (int step = 0; step <= segments; ++step) {
-                    float const angle = (corner[2] + 90.f * static_cast<float>(step) / segments) *
-                        (std::numbers::pi_v<float> / 180.f);
-                    points.push_back({corner[0] + radius * std::cos(angle), corner[1] + radius * std::sin(angle)});
-                }
-            }
-        }
-        stencil->drawPolygon(points.data(), static_cast<unsigned int>(points.size()),
-            cocos2d::ccColor4F{1.f, 1.f, 1.f, 1.f}, 0.f, cocos2d::ccColor4F{0.f, 0.f, 0.f, 0.f});
+        sprite->setColor(getColor());
+        sprite->setOpacity(getOpacity());
+        sprite->setPosition({size.width * 0.5f, size.height * 0.5f});
 
-        auto* clip = cocos2d::CCClippingNode::create(stencil);
-        if (!clip) return false;
-        clip->setAlphaThreshold(0.05f);
-        clip->setContentSize(size);
-        clip->setAnchorPoint({0.f, 0.f});
-        sprite->setPosition({size.width / 2.f, size.height / 2.f});
-        clip->addChild(sprite);
-        addChild(clip);
+        addChild(sprite);
+        m_imageNode = sprite;
         setContentSize(size);
-        m_imageClip = clip;
         m_imageSprite = sprite;
         return true;
-    }
-
-    void SmartLabel::updateAbsolutePosition(cocos2d::CCSize const& winSize) {
-        if (!m_settings || !m_settings->absolutePosition) return;
-        auto const& offset = m_settings->offset;
-        switch (m_settings->alignment) {
-            case LabelsContainer::Alignment::TopLeft:
-                setAnchorPoint({0, 1}); setPosition(offset.x, winSize.height - offset.y); break;
-            case LabelsContainer::Alignment::TopCenter:
-                setAnchorPoint({0.5f, 1}); setPosition(winSize.width / 2 + offset.x, winSize.height - offset.y); break;
-            case LabelsContainer::Alignment::TopRight:
-                setAnchorPoint({1, 1}); setPosition(winSize.width - offset.x, winSize.height - offset.y); break;
-            case LabelsContainer::Alignment::CenterLeft:
-                setAnchorPoint({0, 0.5f}); setPosition(offset.x, winSize.height / 2 - offset.y); break;
-            case LabelsContainer::Alignment::Center:
-                setAnchorPoint({0.5f, 0.5f}); setPosition(winSize.width / 2 + offset.x, winSize.height / 2 - offset.y); break;
-            case LabelsContainer::Alignment::CenterRight:
-                setAnchorPoint({1, 0.5f}); setPosition(winSize.width - offset.x, winSize.height / 2 - offset.y); break;
-            case LabelsContainer::Alignment::BottomLeft:
-                setAnchorPoint({0, 0}); setPosition(offset.x, offset.y); break;
-            case LabelsContainer::Alignment::BottomCenter:
-                setAnchorPoint({0.5f, 0}); setPosition(winSize.width / 2 + offset.x, offset.y); break;
-            case LabelsContainer::Alignment::BottomRight:
-                setAnchorPoint({1, 0}); setPosition(winSize.width - offset.x, offset.y); break;
-        }
     }
 }

@@ -452,6 +452,12 @@ namespace reverb::ui::blur {
 
     void update(float) {
         auto tm = ThemeManager::get();
+        bool allowExternalBlur = externalBlurActive && externalBlurMultiplier > 0.01f;
+        if (!allowExternalBlur && (!tm->getBlurEnabled() || tm->getRenderer() == RendererType::Cocos2d)) {
+            blurProgress = 0.f;
+            blurTimer = 0.f;
+            return;
+        }
         auto duration = tm->getBlurSpeed();
         auto toggled = Engine::get().isToggled() || externalBlurActive;
 
@@ -459,7 +465,6 @@ namespace reverb::ui::blur {
         blurTimer += toggled ? deltaTimeMod : -deltaTimeMod;
         blurTimer = std::clamp(blurTimer, 0.f, duration);
 
-        bool allowExternalBlur = externalBlurActive && externalBlurMultiplier > 0.01f;
         if (!allowExternalBlur && (!tm->getBlurEnabled() || tm->getRenderer() == RendererType::Cocos2d)) {
             blurProgress = 0.f;
             return;

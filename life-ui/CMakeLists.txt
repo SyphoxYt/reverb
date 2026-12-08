@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(ReverbLife VERSION 1.1.0 LANGUAGES CXX)
+project(ReverbLife VERSION 1.1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -69,6 +69,8 @@ qt_add_qml_module(ReverbLifeCore
         qml/views/VaultView.qml
         qml/views/HistoryView.qml
         qml/views/SettingsView.qml
+    RESOURCES
+        qml/assets/reverb-icon.png
 )
 
 target_compile_definitions(ReverbLifeCore PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

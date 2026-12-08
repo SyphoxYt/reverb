@@ -314,9 +314,9 @@ namespace reverb::ui::imgui {
         bool wantVisible = m_isOpened;
 
         m_insideDraw = true;
-        if (m_theme) m_theme->update();
-        if (m_layout) m_layout->draw();
-        renderPopups();
+        if (m_theme && (m_isOpened || m_closeAnimationRemaining > 0.f || !m_popups.empty())) m_theme->update();
+        if (m_layout && (m_isOpened || m_closeAnimationRemaining > 0.f)) m_layout->draw();
+        if (!m_popups.empty()) renderPopups();
         if (life::isOverlayVisible()) {
             ImGuiCocos::get().setInputMode(ImGuiCocos::InputMode::Blocking);
             life::renderOverlayFrame();
@@ -390,10 +390,8 @@ namespace reverb::ui::imgui {
                 m_layout = std::make_unique<TabbedLayout>();
                 break;
             case LayoutMode::Panel:
-                m_layout = std::make_unique<PanelLayout>();
-                break;
             case LayoutMode::Sidebar:
-                m_layout = std::make_unique<SidebarLayout>();
+                m_layout = std::make_unique<PanelLayout>();
                 break;
         }
         m_layout->init();

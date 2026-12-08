@@ -63,21 +63,37 @@ Item {
                     spacing: 10
 
                     Rectangle {
-                        width: 36
-                        height: 36
-                        radius: Math.max(8, LiquidTheme.radiusControl)
-                        gradient: Gradient {
-                            GradientStop { position: 0.0; color: LiquidTheme.accentViolet }
-                            GradientStop { position: 1.0; color: LiquidTheme.accentCyan }
-                        }
-                        border.width: 1
-                        border.color: Qt.rgba(1, 1, 1, 0.35)
+                        id: logoBadge
+                        width: 38
+                        height: 38
+                        radius: Math.max(9, LiquidTheme.radiusControl)
+                        clip: true
+                        color: logoHover.containsMouse ? LiquidTheme.glassHoverFill : LiquidTheme.glassElevatedFill
+                        border.width: logoHover.containsMouse ? 1.5 : 1.2
+                        border.color: logoHover.containsMouse ? LiquidTheme.accentCyan : LiquidTheme.borderBright
+                        scale: logoHover.containsMouse ? 1.12 : 1.0
+                        rotation: logoHover.containsMouse ? 6.0 : 0.0
 
-                        LiquidIcon {
-                            anchors.centerIn: parent
-                            name: "insights"
-                            size: 18
-                            color: "#FFFFFF"
+                        Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutBack } }
+                        Behavior on rotation { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutBack } }
+                        Behavior on border.color { ColorAnimation { duration: Motion.micro } }
+                        Behavior on color { ColorAnimation { duration: Motion.micro } }
+
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: 2
+                            source: "qrc:/qt/qml/Reverb/Life/qml/assets/reverb-icon.png"
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            mipmap: true
+                        }
+
+                        MouseArea {
+                            id: logoHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.NoButton
+                            cursorShape: Qt.PointingHandCursor
                         }
                     }
 
@@ -92,7 +108,7 @@ Item {
                             font.letterSpacing: 1.0
                         }
                         Text {
-                            text: "LIFE  v1.0.7"
+                            text: "LIFE  v1.1.1"
                             color: LiquidTheme.accentCyan
                             font.family: LiquidTheme.bodyFont
                             font.pixelSize: 11

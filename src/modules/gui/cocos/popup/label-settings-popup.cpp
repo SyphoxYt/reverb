@@ -441,7 +441,8 @@ namespace reverb::ui::cocos {
         column1->addChild(createLabel("labels.color"));
         column1->addChild(createLabel("labels.opacity"));
         column1->addChild(createLabel("labels.scale"));
-        column1->addChild(createLabel(settings->imageLabel ? "labels.image-corners" : "labels.font"));
+        column1->addChild(createLabel("labels.font"));
+        if (settings->imageLabel) column1->addChild(createLabel("labels.image-corners"));
         column1->addChild(createLabel("labels.absolute"));
 
         auto absoluteX = geode::TextInput::create(120.f, "0", "font_default.fnt"_spr);
@@ -497,6 +498,16 @@ namespace reverb::ui::cocos {
         });
         column2->addChild(scaleInput);
 
+        auto picker = FontPicker::create(settings->font, [this](std::string const& font) {
+            m_component->getSettings()->font = font;
+            m_component->triggerEditCallback();
+        });
+        picker->setID("font-picker"_spr);
+        picker->setContentSize({ 120.f, 28.f });
+        picker->updateLayout();
+        picker->updatePreview();
+        column2->addChild(picker);
+
         if (settings->imageLabel) {
             auto cornerInput = geode::TextInput::create(120.f, "0", "font_default.fnt"_spr);
             cornerInput->setCommonFilter(geode::CommonFilter::Float);
@@ -509,16 +520,6 @@ namespace reverb::ui::cocos {
                 m_component->triggerEditCallback();
             });
             column2->addChild(cornerInput);
-        } else {
-            auto picker = FontPicker::create(settings->font, [this](std::string const& font) {
-                m_component->getSettings()->font = font;
-                m_component->triggerEditCallback();
-            });
-            picker->setID("font-picker"_spr);
-            picker->setContentSize({ 120.f, 28.f });
-            picker->updateLayout();
-            picker->updatePreview();
-            column2->addChild(picker);
         }
 
         auto absolutePosToggle = createToggler(

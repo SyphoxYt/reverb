@@ -19,7 +19,7 @@ Item {
 
     signal clicked()
 
-    property real _enterProgress: enterIndex >= 0 && !Motion.reduced ? 0.0 : 1.0
+    property real _enterProgress: 1.0
 
     opacity: _enterProgress
     transform: [
@@ -30,33 +30,8 @@ Item {
             yScale: root.interactive ? Motion.scaleForPress(root.pressed, root.hovered) : 1.0
             Behavior on xScale { NumberAnimation { duration: Motion.micro; easing.type: Motion.easeOut } }
             Behavior on yScale { NumberAnimation { duration: Motion.micro; easing.type: Motion.easeOut } }
-        },
-        Translate {
-            y: (1.0 - root._enterProgress) * 12
         }
     ]
-
-    Component.onCompleted: {
-        if (enterIndex >= 0 && !Motion.reduced) {
-            enterTimer.interval = Motion.staggerDelay(enterIndex, 32)
-            enterTimer.start()
-        }
-    }
-
-    Timer {
-        id: enterTimer
-        repeat: false
-        onTriggered: enterAnim.start()
-    }
-
-    NumberAnimation {
-        id: enterAnim
-        target: root
-        property: "_enterProgress"
-        to: 1.0
-        duration: Motion.standard
-        easing.type: Motion.easeQuint
-    }
 
     // Outer ambient shadow layer
     Rectangle {
@@ -137,44 +112,17 @@ Item {
         }
     }
 
-    // Specular beveled outer glass border (top-left bright rim fading smoothly)
-    Canvas {
-        id: rimCanvas
+    // GPU-accelerated specular beveled outer glass border
+    Rectangle {
         anchors.fill: parent
-        antialiasing: true
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            var r = Math.min(root.radius, Math.min(width, height) / 2)
-            var grad = ctx.createLinearGradient(0, 0, width, height)
-            if (LiquidTheme.isArctic) {
-                grad.addColorStop(0.0, root.hovered ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.78)")
-                grad.addColorStop(0.5, "rgba(15,23,42,0.12)")
-                grad.addColorStop(1.0, "rgba(15,23,42,0.16)")
-            } else {
-                grad.addColorStop(0.0, root.hovered ? "rgba(255,255,255,0.34)" : "rgba(255,255,255,0.23)")
-                grad.addColorStop(0.38, "rgba(255,255,255,0.08)")
-                grad.addColorStop(0.75, "rgba(255,255,255,0.05)")
-                grad.addColorStop(1.0, "rgba(255,255,255,0.14)")
-            }
-            ctx.strokeStyle = grad
-            ctx.lineWidth = 1.15
-            ctx.beginPath()
-            ctx.roundedRect(0.6, 0.6, width - 1.2, height - 1.2, r, r)
-            ctx.stroke()
-        }
-    }
+        radius: root.radius
+        color: "transparent"
+        border.width: root.hovered ? 1.3 : 1.0
+        border.color: root.hovered ? LiquidTheme.borderBright : LiquidTheme.borderSoft
 
-    Connections {
-        target: root
-        function onHoveredChanged() { rimCanvas.requestPaint() }
-        function onRadiusChanged() { rimCanvas.requestPaint() }
-    }
-    Connections {
-        target: LiquidTheme
-        function onThemeNameChanged() { rimCanvas.requestPaint() }
+        Behavior on border.color {
+            ColorAnimation { duration: Motion.micro; easing.type: Motion.easeOut }
+        }
     }
 
     Item {

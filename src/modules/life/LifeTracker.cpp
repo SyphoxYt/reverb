@@ -7,6 +7,7 @@
 #include <ctime>
 #include <fstream>
 #include <sstream>
+#include <thread>
 
 namespace reverb::life {
     namespace {
@@ -298,13 +299,23 @@ namespace reverb::life {
             m_longestSessionSec = m_activeSession.durationSec;
         }
 
-        auto& day = m_daily[currentDateString()];
-        day.date = currentDateString();
-        day.playtimeSec += dt;
+        m_timeCacheAccum += dt;
+        if (m_cachedDate.empty() || m_timeCacheAccum >= 1.0) {
+            m_timeCacheAccum = 0.0;
+            m_cachedDate = currentDateString();
+            m_cachedHour = currentHour();
+        }
+
+        m_dailySyncAccum += dt;
+        if (m_dailySyncAccum >= 1.0) {
+            auto& day = m_daily[m_cachedDate];
+            if (day.date.empty()) day.date = m_cachedDate;
+            day.playtimeSec += m_dailySyncAccum;
+            m_dailySyncAccum = 0.0;
+        }
 
         // Track night owl minutes (00:00 - 04:59 local time)
-        int hr = currentHour();
-        if (hr >= 0 && hr < 5) {
+        if (m_cachedHour >= 0 && m_cachedHour < 5) {
             static double s_nightAccum = 0.0;
             s_nightAccum += dt;
             if (s_nightAccum >= 60.0) {
@@ -328,9 +339,17 @@ namespace reverb::life {
         m_dirtySaveAccum += dt;
         if (m_dirtySaveAccum >= 12.0) {
             m_dirtySaveAccum = 0.0;
+            if (m_dailySyncAccum > 0.0) {
+                auto& day = m_daily[m_cachedDate];
+                if (day.date.empty()) day.date = m_cachedDate;
+                day.playtimeSec += m_dailySyncAccum;
+                m_dailySyncAccum = 0.0;
+            }
             consumePendingActionsLocked();
             evaluateBadgesLocked();
-            saveLocked(false);
+            if (!m_asyncSaveInFlight.exchange(true)) {
+                saveLocked(false, true);
+            }
         }
     }
 
@@ -416,6 +435,13 @@ namespace reverb::life {
 
     void LifeTracker::saveNow(bool forceBackup) {
         std::lock_guard lock(m_mutex);
+        if (m_dailySyncAccum > 0.0) {
+            if (m_cachedDate.empty()) m_cachedDate = currentDateString();
+            auto& day = m_daily[m_cachedDate];
+            if (day.date.empty()) day.date = m_cachedDate;
+            day.playtimeSec += m_dailySyncAccum;
+            m_dailySyncAccum = 0.0;
+        }
         consumePendingActionsLocked();
         evaluateBadgesLocked();
         saveLocked(forceBackup);
@@ -673,7 +699,7 @@ namespace reverb::life {
         }
     }
 
-    void LifeTracker::saveLocked(bool backup) const {
+    void LifeTracker::saveLocked(bool backup, bool async) const {
         if (m_dataPath.empty()) return;
 
         matjson::Value root = matjson::Value::object();
@@ -781,6 +807,16 @@ namespace reverb::life {
         std::vector<matjson::Value> sc;
         for (auto const& id : m_showcaseBadges) sc.push_back(id);
         root["showcaseBadges"] = sc;
+
+        if (async) {
+            auto path = m_dataPath;
+            auto* flag = const_cast<std::atomic<bool>*>(&m_asyncSaveInFlight);
+            std::thread([path = std::move(path), root = std::move(root), flag]() {
+                writeJsonAtomic(path, root);
+                flag->store(false);
+            }).detach();
+            return;
+        }
 
         writeJsonAtomic(m_dataPath, root);
         if (backup) {

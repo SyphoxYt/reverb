@@ -198,8 +198,10 @@ namespace reverb::ui {
         } else {
             if (renderer && *renderer >= 0 && *renderer <= 1)
                 this->setRenderer(static_cast<RendererType>(*renderer));
-            if (layout && *layout >= 0 && *layout <= 2)
-                this->setLayoutMode(static_cast<imgui::LayoutMode>(*layout));
+            if (layout && *layout >= 0 && *layout <= 2) {
+                auto resolved = *layout >= 2 ? imgui::LayoutMode::Panel : static_cast<imgui::LayoutMode>(*layout);
+                this->setLayoutMode(resolved);
+            }
         }
         if (theme && *theme >= 0 && *theme <= static_cast<int>(imgui::ComponentTheme::OpenHack))
             this->setComponentTheme(static_cast<imgui::ComponentTheme>(*theme));

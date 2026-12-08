@@ -227,7 +227,7 @@ namespace lifeui {
         QString m_customAccent = "";
         double m_bgIntensity = 0.85;
         double m_glassOpacity = 0.78;
-        double m_blurIntensity = 1.00;
+        double m_blurIntensity = 0.00;
         double m_animationIntensity = 1.00;
         int m_cornerRadius = 18;
         bool m_reducedMotion = false;

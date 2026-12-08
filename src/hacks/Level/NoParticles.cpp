@@ -20,6 +20,7 @@ namespace reverb::hacks::Level {
         std::unordered_map<cocos2d::CCParticleSystemQuad*, bool> s_originalParticleVisibility;
         std::chrono::steady_clock::time_point s_lastParticleScan{};
         bool s_lastMasterState = false;
+        bool s_hideEveryCategory = false;
 
         // GD keeps many built-in effects in named particle groups. Matching
         // those group/PLIST identifiers lets users hide individual families
@@ -88,6 +89,7 @@ namespace reverb::hacks::Level {
         bool miscParticlesHidden = state && config::get<bool>("level.noparticles.nomiscparticles", false);
         bool portalParticlesHidden = state && config::get<bool>("level.noparticles.noportalparticles", false);
         bool playerBurstsHidden = state && config::get<bool>("level.noparticles.noplayerbursts", false);
+        s_hideEveryCategory = customParticlesHidden && miscParticlesHidden && portalParticlesHidden && playerBurstsHidden;
 
         if (state && !customParticlesHidden && !miscParticlesHidden && !portalParticlesHidden && !playerBurstsHidden && !anyNamedEffectEnabled())
             config::set("level.noparticles", false);
@@ -166,6 +168,7 @@ namespace reverb::hacks::Level {
         void update() override {
             bool const enabled = config::get<bool>("level.noparticles", false);
             if (!enabled) {
+                s_hideEveryCategory = false;
                 if (s_lastMasterState) onHideParticles(false);
                 return;
             }
@@ -186,8 +189,10 @@ namespace reverb::hacks::Level {
     // game's misc/custom arrays (including effects spawned by other hooks).
     // When all categories are selected, nothing particle-based is drawn.
     class $modify(NoParticlesRenderHook, cocos2d::CCParticleSystemQuad) {
+        ALL_DELEGATES_AND_SAFE_PRIO("level.noparticles")
+
         void draw() {
-            if (hideEveryParticleCategory()) return;
+            if (s_hideEveryCategory) return;
             CCParticleSystemQuad::draw();
         }
     };

@@ -13,6 +13,9 @@ namespace reverb::ui {
 
         void onUpdate() override;
 
+        /// Refresh the directory listing when the user opens the picker.
+        void refresh();
+
         /// @brief Set a callback function to be called when the component value changes.
         FilesystemComboComponent* callback(Function<void(int)>&& func);
 

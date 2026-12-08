@@ -29,11 +29,17 @@ namespace lifeui {
         QDir().mkpath(m_backupsDir);
 
         QSettings settings("Reverb", "ReverbLife");
-        m_themeName = settings.value("themeName", "Liquid Glass").toString();
+        if (!settings.value("migratedDefaultSolarisV111", false).toBool()) {
+            settings.setValue("themeName", QStringLiteral("Solaris"));
+            settings.setValue("migratedDefaultSolarisV111", true);
+        }
+        m_themeName = settings.value("themeName", "Solaris").toString();
         m_customAccent = settings.value("customAccent", "").toString();
         m_bgIntensity = std::clamp(settings.value("bgIntensity", 0.85).toDouble(), 0.20, 1.00);
         m_glassOpacity = std::clamp(settings.value("glassOpacity", 0.78).toDouble(), 0.35, 0.96);
-        m_blurIntensity = std::clamp(settings.value("blurIntensity", 1.00).toDouble(), 0.00, 1.50);
+        // Full-screen blur is optional and can be costly on weaker GPUs. Keep
+        // it off for fresh installs; an existing saved value remains respected.
+        m_blurIntensity = std::clamp(settings.value("blurIntensity", 0.00).toDouble(), 0.00, 1.50);
         m_animationIntensity = std::clamp(settings.value("animationIntensity", 1.00).toDouble(), 0.00, 1.50);
         m_cornerRadius = std::clamp(settings.value("cornerRadius", 18).toInt(), 8, 28);
         m_reducedMotion = settings.value("reducedMotion", false).toBool();
@@ -644,12 +650,15 @@ namespace lifeui {
 
     QVariantList LifeBackend::getThemesCatalog() const {
         return {
-            QVariantMap{{"name", "Liquid Glass"}, {"subtitle", "Translucent prism depth"}, {"bgHex", "#090E1A"}, {"surfaceHex", "#162034"}, {"accentHex", "#5AE4EC"}, {"secondaryHex", "#4E9EFF"}, {"isLight", false}},
+            QVariantMap{{"name", "Liquid Glass"}, {"subtitle", "Signal Tide ocean glass"},  {"bgHex", "#17283C"}, {"surfaceHex", "#20354B"}, {"accentHex", "#F07842"}, {"secondaryHex", "#49A9E0"}, {"isLight", false}},
             QVariantMap{{"name", "Midnight"},     {"subtitle", "Deep nocturnal indigo"},    {"bgHex", "#050816"}, {"surfaceHex", "#101735"}, {"accentHex", "#7C9EFF"}, {"secondaryHex", "#A388FF"}, {"isLight", false}},
             QVariantMap{{"name", "Arctic"},       {"subtitle", "Cool glacier frost"},       {"bgHex", "#E8EFF7"}, {"surfaceHex", "#FFFFFF"}, {"accentHex", "#007AFF"}, {"secondaryHex", "#2DB5D8"}, {"isLight", true}},
             QVariantMap{{"name", "Obsidian"},     {"subtitle", "High-contrast carbon"},     {"bgHex", "#070709"}, {"surfaceHex", "#141418"}, {"accentHex", "#E2E8F0"}, {"secondaryHex", "#64748B"}, {"isLight", false}},
             QVariantMap{{"name", "Aurora"},       {"subtitle", "Borealis spectral wash"},   {"bgHex", "#071318"}, {"surfaceHex", "#10242C"}, {"accentHex", "#47DF8C"}, {"secondaryHex", "#A388FF"}, {"isLight", false}},
             QVariantMap{{"name", "Neon"},         {"subtitle", "Energetic synth glow"},     {"bgHex", "#0D0618"}, {"surfaceHex", "#1C1030"}, {"accentHex", "#FF5EDB"}, {"secondaryHex", "#00F5D4"}, {"isLight", false}},
+            QVariantMap{{"name", "Crimson Dusk"}, {"subtitle", "Velvet ember & rosewood"},  {"bgHex", "#1E0B14"}, {"surfaceHex", "#331422"}, {"accentHex", "#FB7185"}, {"secondaryHex", "#F43F5E"}, {"isLight", false}},
+            QVariantMap{{"name", "Emerald Mist"}, {"subtitle", "Deep forest & jade glass"}, {"bgHex", "#071C17"}, {"surfaceHex", "#0F3028"}, {"accentHex", "#34D399"}, {"secondaryHex", "#2DD4BF"}, {"isLight", false}},
+            QVariantMap{{"name", "Solaris"},      {"subtitle", "Warm amber & bronze glow"}, {"bgHex", "#1C140A"}, {"surfaceHex", "#2E2112"}, {"accentHex", "#FBBF24"}, {"secondaryHex", "#F59E0B"}, {"isLight", false}},
             QVariantMap{{"name", "Minimal"},      {"subtitle", "Restrained low-glare slate"},{"bgHex", "#111318"}, {"surfaceHex", "#1C2027"}, {"accentHex", "#8FA3BF"}, {"secondaryHex", "#5B6B82"}, {"isLight", false}}
         };
     }
@@ -824,7 +833,7 @@ namespace lifeui {
             out.push_back(QVariantMap{
                 {"title", "Start Playing to Unlock Insights"},
                 {"headline", "No Sessions Yet"},
-                {"detail", "Play any level with Reverb v1.1.0 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
+                {"detail", "Play any level with Reverb v1.1.1 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
             });
             return out;
         }

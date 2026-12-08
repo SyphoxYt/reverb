@@ -13,6 +13,9 @@
 #include <unordered_map>
 #include <string>
 #include <cctype>
+#include <chrono>
+#include <filesystem>
+#include <array>
 
 #include <modules/gui/components/button.hpp>
 #include <modules/gui/components/color.hpp>
@@ -66,29 +69,74 @@ namespace reverb::ui::imgui {
         };
 
         std::unordered_map<ImGuiID, SettingsPopupPosition> s_settingsPopupPositions;
+        std::array<float, 43> s_lastStyleInputs{};
+        bool s_hasStyleInputs = false;
     }
 
     bool beginAnimatedSettingsPopup(std::string const& popupName) {
         auto* renderer = ImGuiRenderer::get();
         auto const id = ImGui::GetID(popupName.c_str());
         auto const ownerPosition = ImGui::GetWindowPos();
-        auto& state = s_settingsPopupPositions[id];
         auto isOpen = ImGui::IsPopupOpen(popupName.c_str());
+        auto stateIt = s_settingsPopupPositions.find(id);
 
-        if (renderer && renderer->isClosing() && isOpen && state.active) {
-            auto const delta = ImVec2(ownerPosition.x - state.ownerPosition.x,
-                                      ownerPosition.y - state.ownerPosition.y);
-            ImGui::SetNextWindowPos(ImVec2(state.popupPosition.x + delta.x,
-                                           state.popupPosition.y + delta.y), ImGuiCond_Always);
+        if (renderer && renderer->isClosing() && isOpen &&
+            stateIt != s_settingsPopupPositions.end() && stateIt->second.active) {
+            auto const delta = ImVec2(ownerPosition.x - stateIt->second.ownerPosition.x,
+                                      ownerPosition.y - stateIt->second.ownerPosition.y);
+            ImGui::SetNextWindowPos(ImVec2(stateIt->second.popupPosition.x + delta.x,
+                                           stateIt->second.popupPosition.y + delta.y), ImGuiCond_Always);
         }
 
-        auto begun = ImGui::BeginPopup(popupName.c_str());
+        bool const isLabelPopup = popupName.starts_with("label-setting-");
+        auto const* viewport = ImGui::GetMainViewport();
+        auto const workPos = viewport ? viewport->WorkPos : ImVec2(0.f, 0.f);
+        auto const workSize = viewport ? viewport->WorkSize : ImGui::GetIO().DisplaySize;
+        if (isLabelPopup) {
+            // Apply the cap before BeginPopup calculates its auto-fit size.
+            // Resizing after drawing only clips the settings page and does not
+            // give ImGui a chance to create a scrollable viewport.
+            auto const maxWidth = std::max(180.f, std::min(360.f, workSize.x - 16.f));
+            auto const maxHeight = std::max(140.f, std::min(620.f, workSize.y - 16.f));
+            ImGui::SetNextWindowSizeConstraints(
+                ImVec2(std::min(240.f, maxWidth), 120.f),
+                ImVec2(maxWidth, maxHeight),
+                nullptr
+            );
+        }
+
+        auto begun = ImGui::BeginPopup(
+            popupName.c_str(),
+            isLabelPopup ? ImGuiWindowFlags_AlwaysVerticalScrollbar : ImGuiWindowFlags_None
+        );
         if (begun) {
+            // Popups are allowed to auto-size from their contents. Keep their
+            // final rectangle inside the actual viewport even when a long
+            // localized label or a tall Events page asks for more room than
+            // the opening anchor can provide.
+            auto const displaySize = workSize;
+            auto popupSize = ImGui::GetWindowSize();
+            auto const maxWidth = std::min(isLabelPopup ? 360.f : 420.f,
+                                           std::max(120.f, displaySize.x - 16.f));
+            auto const maxHeight = std::max(100.f, displaySize.y - 16.f);
+            if (popupSize.x > maxWidth || popupSize.y > maxHeight) {
+                popupSize.x = std::min(popupSize.x, maxWidth);
+                popupSize.y = std::min(popupSize.y, maxHeight);
+                ImGui::SetWindowSize(popupSize, ImGuiCond_Always);
+            }
+            auto popupPosition = ImGui::GetWindowPos();
+            popupPosition.x = std::clamp(popupPosition.x, workPos.x + 8.f,
+                std::max(workPos.x + 8.f, workPos.x + displaySize.x - popupSize.x - 8.f));
+            popupPosition.y = std::clamp(popupPosition.y, workPos.y + 8.f,
+                std::max(workPos.y + 8.f, workPos.y + displaySize.y - popupSize.y - 8.f));
+            ImGui::SetWindowPos(popupPosition, ImGuiCond_Always);
+            auto& state = s_settingsPopupPositions[id];
             state.ownerPosition = ownerPosition;
-            state.popupPosition = ImGui::GetWindowPos();
+            state.popupPosition = popupPosition;
             state.active = true;
         } else if (!ImGui::IsPopupOpen(popupName.c_str())) {
-            s_settingsPopupPositions.erase(id);
+            if (stateIt != s_settingsPopupPositions.end())
+                s_settingsPopupPositions.erase(stateIt);
         }
         return begun;
     }
@@ -227,6 +275,7 @@ namespace reverb::ui::imgui {
     }
 
     void Theme::init() const {
+        s_hasStyleInputs = false;
         auto& style = ImGui::GetStyle();
         style.WindowMenuButtonPosition = ImGuiDir_Left;
         style.WindowTitleAlign = ImVec2(0.5f, 0.5f);
@@ -234,6 +283,39 @@ namespace reverb::ui::imgui {
 
     void Theme::update() const {
         auto tm = ThemeManager::get();
+        std::array<float, 43> styleInputs{};
+        size_t inputIndex = 0;
+        auto push = [&](float value) { styleInputs[inputIndex++] = value; };
+        auto pushColor = [&](Color const& color) {
+            push(color.r); push(color.g); push(color.b); push(color.a);
+        };
+        push(tm->getGlobalScale());
+        push(tm->getWindowPadding());
+        push(tm->getWindowRounding());
+        push(tm->getFramePadding());
+        push(tm->getFrameRounding());
+        push(tm->getHorizontalSpacing());
+        push(tm->getVerticalSpacing());
+        push(tm->getHorizontalInnerSpacing());
+        push(tm->getVerticalInnerSpacing());
+        push(tm->getIndentSpacing());
+        push(tm->getBorderSize());
+        pushColor(tm->getBackgroundColor());
+        pushColor(tm->getButtonBackgroundColor());
+        pushColor(tm->getButtonHoveredBackground());
+        pushColor(tm->getBorderColor());
+        pushColor(tm->getForegroundColor());
+        pushColor(tm->getTitleBackgroundColor());
+        pushColor(tm->getCheckboxCheckmarkColor());
+        pushColor(tm->getFrameBackground());
+
+        // Most frames keep the same palette and scale. Avoid rebuilding the
+        // complete ImGuiStyle (including its color table) unless an actual
+        // theme, scale, or layout metric changed.
+        if (s_hasStyleInputs && styleInputs == s_lastStyleInputs) return;
+        s_lastStyleInputs = styleInputs;
+        s_hasStyleInputs = true;
+
         auto &style = ImGui::GetStyle();
 
         ImGui::GetIO().FontGlobalScale = tm->getGlobalScale() * INV_DEFAULT_SCALE;
@@ -523,20 +605,23 @@ namespace reverb::ui::imgui {
     }
 
     void Theme::visitFilesystemCombo(FilesystemComboComponent* combo) const {
-        auto& items = combo->getItems();
         std::filesystem::path value = combo->getValue();
         auto title = i18n::get(combo->getTitle());
 
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * (title.empty() ? .9f : .5f));
         if (ImGui::BeginCombo(fmt::format("##{}", title).c_str(), value.empty() ? "None" : geode::utils::string::pathToString(value.filename().stem()).c_str())) {
+            combo->refresh();
+            auto const& items = combo->getItems();
+            value = combo->getValue();
             ImGui::InputText("##search", combo->getSearchBuffer());
-            for (int n = 0; n < items.size(); n++) {
+            for (size_t n = 0; n < items.size(); n++) {
                 std::string option = geode::utils::string::pathToString(items[n].filename().stem());
                 if(geode::utils::string::toLower(option).find(geode::utils::string::toLower(*combo->getSearchBuffer())) != std::string::npos) {
                     bool const is_selected = (value == items[n]);
                     if (ImGui::Selectable(option.c_str(), is_selected)) {
-                        combo->setValue(n);
-                        combo->triggerCallback(n);
+                        auto const index = static_cast<int>(n);
+                        combo->setValue(index);
+                        combo->triggerCallback(index);
                     }
 
                     if (is_selected) ImGui::SetItemDefaultFocus();
@@ -1043,7 +1128,8 @@ namespace reverb::ui::imgui {
 
             ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.f * scale);
             ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 5.f * scale);
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(9.f * scale, 6.f * scale));
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(5.f * scale, 3.f * scale));
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(5.f * scale, 3.f * scale));
             ImGui::PushStyleColor(ImGuiCol_FrameBg, surface);
             ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, raisedSurface);
             ImGui::PushStyleColor(ImGuiCol_FrameBgActive, raisedSurface);
@@ -1067,39 +1153,104 @@ namespace reverb::ui::imgui {
                         labelSettings->triggerEditCallback();
                     }
 
-                    ImGui::Text("%s", i18n::get("labels.text").data());
-                    if (ImGui::InputTextMultiline("##label-template", &settings->text,
-                            ImVec2(-FLT_MIN, 104.f * scale), ImGuiInputTextFlags_AllowTabInput)) {
-                        labelSettings->triggerEditCallback();
-                    }
+                    if (settings->imageLabel) {
+                        std::string currentFile = settings->imagePath.empty()
+                            ? "None"
+                            : std::filesystem::path(settings->imagePath).filename().string();
+                        ImGui::TextWrapped("Image: %s", currentFile.c_str());
+                        if (this->button(i18n::get_("labels.change-image"), false)) {
+                            geode::utils::file::FilePickOptions::Filter filter;
+                            filter.description = "Image files (*.png, *.jpg, *.jpeg)";
+                            filter.files = {"*.png", "*.jpg", "*.jpeg"};
+                            geode::async::spawn(
+                                geode::utils::file::pick(
+                                    geode::utils::file::PickMode::OpenFile,
+                                    {geode::Mod::get()->getSaveDir(), {std::move(filter)}}
+                                ),
+                                [settings, labelSettings](geode::utils::file::PickResult result) {
+                                    if (!result) return;
+                                    auto source = std::move(result).unwrapOr(std::nullopt);
+                                    if (!source) return;
+                                    auto extension = source->extension().string();
+                                    std::ranges::transform(extension, extension.begin(), [](unsigned char ch) {
+                                        return static_cast<char>(std::tolower(ch));
+                                    });
+                                    if (extension != ".png" && extension != ".jpg" && extension != ".jpeg") return;
 
-                    ImGui::Spacing();
-                    ImGui::TextDisabled("%s", i18n::get("labels.preview").data());
-                    ImGui::PushStyleColor(ImGuiCol_ChildBg, surface);
-                    if (ImGui::BeginChild("##label-preview", ImVec2(0.f, 52.f * scale), ImGuiChildFlags_Borders)) {
-                        auto preview = rift::format(settings->text, labels::VariableManager::get().getVariables());
-                        if (preview.isOk()) ImGui::TextWrapped("%s", preview.unwrap().c_str());
-                        else ImGui::TextWrapped("%s", preview.unwrapErr().prettyPrint().c_str());
+                                    reverb::ui::Engine::queueAfterDrawing([settings, labelSettings, source = *source, extension] {
+                                        auto const directory = geode::Mod::get()->getSaveDir() / "label-images";
+                                        std::error_code ec;
+                                        std::filesystem::create_directories(directory, ec);
+                                        if (ec) return;
+                                        auto const nonce = std::chrono::steady_clock::now().time_since_epoch().count();
+                                        auto const destination = directory / fmt::format("image-{}-{}{}", settings->id, nonce, extension);
+                                        std::filesystem::copy_file(source, destination, std::filesystem::copy_options::overwrite_existing, ec);
+                                        if (ec) return;
+                                        settings->imageLabel = true;
+                                        settings->imagePath = destination.string();
+                                        settings->text.clear();
+                                        labelSettings->triggerEditCallback();
+                                    });
+                                }
+                            );
+                        }
+                        ImGui::Spacing();
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                        ImGui::TextWrapped("%s", i18n::get("labels.image-help").data());
+                        ImGui::PopStyleColor();
+                        ImGui::Spacing();
+                        if (this->button(i18n::get_("labels.delete"), false)) {
+                            labelSettings->triggerDeleteCallback();
+                            ImGui::EndTabItem();
+                            ImGui::EndTabBar();
+                            ImGui::PopStyleColor(8);
+                            ImGui::PopStyleVar(4);
+                            ImGui::CloseCurrentPopup();
+                            return;
+                        }
+                    } else {
+                        ImGui::Text("%s", i18n::get("labels.text").data());
+                        if (ImGui::InputTextMultiline("##label-template", &settings->text,
+                                ImVec2(-FLT_MIN, 42.f * scale), ImGuiInputTextFlags_AllowTabInput)) {
+                            labelSettings->triggerEditCallback();
+                        }
+
+                        ImGui::TextDisabled("%s", i18n::get("labels.preview").data());
+                        ImGui::PushStyleColor(ImGuiCol_ChildBg, surface);
+                        if (ImGui::BeginChild("##label-preview", ImVec2(0.f, 28.f * scale), ImGuiChildFlags_Borders)) {
+                            auto preview = rift::format(settings->text, labels::VariableManager::get().getVariables());
+                            if (preview.isOk()) ImGui::TextWrapped("%s", preview.unwrap().c_str());
+                            else ImGui::TextWrapped("%s", preview.unwrapErr().prettyPrint().c_str());
+                        }
+                        ImGui::EndChild();
+                        ImGui::PopStyleColor();
                     }
-                    ImGui::EndChild();
-                    ImGui::PopStyleColor();
                     ImGui::EndTabItem();
                 }
 
                 if (ImGui::BeginTabItem("Style")) {
-                    int32_t fontIndex = labels::getFontIndex(settings->font);
-                    if (ImGui::Combo(i18n::get("labels.font").data(), &fontIndex,
-                            labels::fontNames.data(), static_cast<int>(labels::fontNames.size()))) {
-                        if (fontIndex >= 0 && fontIndex < static_cast<int>(labels::fontFiles.size())) {
-                            settings->font = labels::fontFiles[fontIndex];
+                    if (!settings->imageLabel) {
+                        int32_t fontIndex = labels::getFontIndex(settings->font);
+                        if (ImGui::Combo(i18n::get("labels.font").data(), &fontIndex,
+                                labels::fontNames.data(), static_cast<int>(labels::fontNames.size()))) {
+                            if (fontIndex >= 0 && fontIndex < static_cast<int>(labels::fontFiles.size())) {
+                                settings->font = labels::fontFiles[fontIndex];
+                                labelSettings->triggerEditCallback();
+                            }
+                        }
+                    } else {
+                        auto cornerRadius = settings->imageCornerRadius;
+                        if (ImGui::DragFloat(i18n::get("labels.image-corners").data(), &cornerRadius,
+                                acceleratedDragSpeed(0.25f), 0.f, 128.f, "%.1f", ImGuiSliderFlags_AlwaysClamp)) {
+                            settings->imageCornerRadius = std::clamp(cornerRadius, 0.f, 128.f);
                             labelSettings->triggerEditCallback();
                         }
                     }
 
                     auto labelScale = settings->scale;
                     if (ImGui::DragFloat(i18n::get("labels.scale").data(), &labelScale,
-                            acceleratedDragSpeed(0.01f), 0.f, 10.f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
-                        settings->scale = std::clamp(labelScale, 0.f, 10.f);
+                            acceleratedDragSpeed(0.005f), 0.05f, 10.f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
+                        settings->scale = std::clamp(labelScale, 0.05f, 10.f);
                         labelSettings->triggerEditCallback();
                     }
 
@@ -1108,18 +1259,27 @@ namespace reverb::ui::imgui {
                         labelSettings->triggerEditCallback();
                     }
 
-                    auto opacity = settings->color.a;
-                    if (ImGui::DragFloat(i18n::get("labels.opacity").data(), &opacity,
-                            acceleratedDragSpeed(0.01f), 0.f, 1.f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp)) {
-                        settings->color.a = opacity;
+                    auto opacityPct = settings->color.a * 100.f;
+                    if (ImGui::DragFloat(i18n::get("labels.opacity").data(), &opacityPct,
+                            acceleratedDragSpeed(0.5f), 0.f, 100.f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp)) {
+                        settings->color.a = std::clamp(opacityPct / 100.f, 0.f, 1.f);
                         labelSettings->triggerEditCallback();
                     }
 
-                    int fontAlignment = static_cast<int>(settings->fontAlignment);
-                    if (ImGui::Combo(i18n::get("labels.font-alignment").data(), &fontAlignment,
-                            labels::fontAlignmentNames.data(), static_cast<int>(labels::fontAlignmentNames.size()))) {
-                        settings->fontAlignment = static_cast<BMFontAlignment>(fontAlignment);
+                    int screenAlignment = static_cast<int>(settings->alignment);
+                    if (ImGui::Combo(i18n::get("labels.alignment").data(), &screenAlignment,
+                            labels::alignmentNames.data(), static_cast<int>(labels::alignmentNames.size()))) {
+                        settings->alignment = static_cast<labels::LabelsContainer::Alignment>(screenAlignment);
                         labelSettings->triggerEditCallback();
+                    }
+
+                    if (!settings->imageLabel) {
+                        int fontAlignment = static_cast<int>(settings->fontAlignment);
+                        if (ImGui::Combo(i18n::get("labels.font-alignment").data(), &fontAlignment,
+                                labels::fontAlignmentNames.data(), static_cast<int>(labels::fontAlignmentNames.size()))) {
+                            settings->fontAlignment = static_cast<BMFontAlignment>(fontAlignment);
+                            labelSettings->triggerEditCallback();
+                        }
                     }
                     ImGui::EndTabItem();
                 }
@@ -1199,9 +1359,14 @@ namespace reverb::ui::imgui {
                                 else event.opacity.reset();
                                 changed = true;
                             }
-                            if (hasOpacity && ImGui::DragFloat(i18n::get("labels.opacity").data(), &event.opacity.value(),
-                                    acceleratedDragSpeed(0.01f), 0.f, 1.f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp))
-                                changed = true;
+                            if (hasOpacity) {
+                                float eventOpacityPct = event.opacity.value() * 100.f;
+                                if (ImGui::DragFloat(i18n::get("labels.opacity").data(), &eventOpacityPct,
+                                        acceleratedDragSpeed(0.5f), 0.f, 100.f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp)) {
+                                    event.opacity = std::clamp(eventOpacityPct / 100.f, 0.f, 1.f);
+                                    changed = true;
+                                }
+                            }
 
                             bool hasFont = event.font.has_value();
                             if (this->checkbox(i18n::get_("labels.events.font"), hasFont, false)) {
@@ -1248,19 +1413,25 @@ namespace reverb::ui::imgui {
             }
 
             ImGui::Separator();
-            if (this->button(i18n::get_("labels.move-up"), false)) labelSettings->triggerMoveCallback(true);
-            ImGui::SameLine();
-            if (this->button(i18n::get_("labels.move-down"), false)) labelSettings->triggerMoveCallback(false);
-            ImGui::SameLine();
-            if (this->button(i18n::get_("labels.export"), false)) labelSettings->triggerExportCallback();
-            ImGui::SameLine();
-            if (this->button(i18n::get_("labels.delete"), false)) {
-                labelSettings->triggerDeleteCallback();
-                ImGui::CloseCurrentPopup();
+            if (ImGui::BeginTable("##label-actions-grid", 2, ImGuiTableFlags_SizingStretchSame)) {
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                if (this->button(i18n::get_("labels.move-up"), false)) labelSettings->triggerMoveCallback(true);
+                ImGui::TableSetColumnIndex(1);
+                if (this->button(i18n::get_("labels.move-down"), false)) labelSettings->triggerMoveCallback(false);
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                if (this->button(i18n::get_("labels.export"), false)) labelSettings->triggerExportCallback();
+                ImGui::TableSetColumnIndex(1);
+                if (this->button(i18n::get_("labels.delete"), false)) {
+                    labelSettings->triggerDeleteCallback();
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::EndTable();
             }
 
             ImGui::PopStyleColor(8);
-            ImGui::PopStyleVar(3);
+            ImGui::PopStyleVar(4);
         }, [labelSettings, settings] {
             if (labelSettings->hasKeybind())
                 handleKeybindMenu(fmt::format("label.{}", settings->id));
@@ -1305,7 +1476,24 @@ namespace reverb::ui::imgui {
         if (openPopup)
             ImGui::OpenPopup(popupName.c_str());
 
-        ImGui::SetNextWindowSizeConstraints(ImVec2(240 * tm->getGlobalScale(), 0), ImVec2(FLT_MAX, FLT_MAX));
+        auto const& displaySize = ImGui::GetIO().DisplaySize;
+        bool const isLabelSettingsPopup = popupName.starts_with("label-setting-");
+        float const maxPopupW = std::min(std::clamp(displaySize.x * 0.28f,
+                                                    isLabelSettingsPopup ? 200.f : 220.f,
+                                                    isLabelSettingsPopup ? 280.f : 320.f),
+                                         std::max(160.f, displaySize.x - 24.f));
+        float const maxPopupH = std::min(std::clamp(displaySize.y * 0.68f, 190.f, 520.f),
+                                         std::max(100.f, displaySize.y - 24.f));
+        if (openPopup) {
+            auto const anchor = ImGui::GetItemRectMin();
+            float const targetX = (anchor.x + maxPopupW > displaySize.x - 12.f)
+                ? std::max(12.f, anchor.x - maxPopupW - 8.f)
+                : std::max(12.f, anchor.x);
+            float const targetY = std::clamp(anchor.y, 12.f, std::max(12.f, displaySize.y - maxPopupH - 12.f));
+            ImGui::SetNextWindowPos(ImVec2(targetX, targetY), ImGuiCond_Appearing);
+        }
+        ImGui::SetNextWindowSize(ImVec2(maxPopupW, 0.f), ImGuiCond_Appearing);
+        ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(190.f, maxPopupW), 0.f), ImVec2(maxPopupW, maxPopupH));
         if (beginAnimatedSettingsPopup(popupName)) {
             callback();
             ImGui::EndPopup();

@@ -376,7 +376,6 @@ namespace reverb::hacks::Life {
 
         void toggleLifeDashboard() {
             bool opening = !(g_core.isVisible && g_core.isVisible());
-            geode::log::info("toggleLifeDashboard() called (opening={})", opening);
             if (opening && config::get<bool>("life.prevent-during-gameplay", true)) {
                 if (auto* pl = PlayLayer::get()) {
                     if (!pl->m_isPaused && !pl->m_hasCompletedLevel && !(pl->m_player1 && pl->m_player1->m_isDead)) {
@@ -396,7 +395,6 @@ namespace reverb::hacks::Life {
 
             g_core.toggle();
             bool nowVis = reverb::life::isOverlayVisible();
-            geode::log::info("toggleLifeDashboard() after g_core.toggle(): visible={}", nowVis);
             syncLifeVisibilityEffects(nowVis);
             if (auto* renderer = reverb::ui::imgui::ImGuiRenderer::get()) {
                 renderer->refreshDisplayState();
@@ -502,9 +500,15 @@ namespace reverb::hacks::Life {
     }
 
     class $modify(LifePlayLayerHook, PlayLayer) {
+        struct Fields {
+            double gameplayTimeSinceLifeSample = 0.0;
+        };
+
         bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
             if (!PlayLayer::init(level, useReplay, dontCreateObjects))
                 return false;
+
+            m_fields.self()->gameplayTimeSinceLifeSample = 0.0;
 
             if (level) {
                 auto [diffName, diffRank] = resolveDifficulty(level);
@@ -526,11 +530,23 @@ namespace reverb::hacks::Life {
         void postUpdate(float dt) override {
             PlayLayer::postUpdate(dt);
             if (!m_isPaused && !m_hasCompletedLevel && m_player1 && !m_player1->m_isDead) {
-                reverb::life::LifeTracker::get().onActiveGameplayTick(
-                    static_cast<double>(dt),
-                    static_cast<double>(this->getCurrentPercent()),
-                    m_isPracticeMode
-                );
+                auto& fields = *m_fields.self();
+                if (dt > 0.f && dt <= 1.f)
+                    fields.gameplayTimeSinceLifeSample += static_cast<double>(dt);
+                // Session persistence only needs a 10 Hz progress sample. The
+                // bucket retains all frame time, avoiding a mutex and a clock
+                // query on every rendered frame while preserving playtime.
+                if (fields.gameplayTimeSinceLifeSample >= 0.1) {
+                    auto const elapsed = fields.gameplayTimeSinceLifeSample;
+                    fields.gameplayTimeSinceLifeSample = 0.0;
+                    reverb::life::LifeTracker::get().onActiveGameplayTick(
+                        elapsed,
+                        static_cast<double>(this->getCurrentPercent()),
+                        m_isPracticeMode
+                    );
+                }
+            } else {
+                m_fields.self()->gameplayTimeSinceLifeSample = 0.0;
             }
         }
 
