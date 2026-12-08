@@ -9,7 +9,6 @@
 #include <Geode/modify/PlayerObject.hpp>
 #include <array>
 #include <cctype>
-#include <chrono>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -18,7 +17,6 @@
 namespace reverb::hacks::Level {
     namespace {
         std::unordered_map<cocos2d::CCParticleSystemQuad*, bool> s_originalParticleVisibility;
-        std::chrono::steady_clock::time_point s_lastParticleScan{};
         bool s_lastMasterState = false;
         bool s_hideEveryCategory = false;
 
@@ -172,13 +170,12 @@ namespace reverb::hacks::Level {
                 if (s_lastMasterState) onHideParticles(false);
                 return;
             }
-            // Some emitters are inserted outside spawnParticle. Poll those
-            // lists periodically instead of walking them every simulation tick.
-            auto const now = std::chrono::steady_clock::now();
-            if (now - s_lastParticleScan < std::chrono::milliseconds(160)) return;
-            s_lastParticleScan = now;
+            // Some emitters are inserted outside spawnParticle; the shared
+            // scheduler runs this fallback scan at the declared 160 ms cadence.
             onHideParticles(true);
         }
+
+        float updateInterval() const override { return 0.16f; }
 
         [[nodiscard]] const char* getId() const override { return "No Particles"; }
     };

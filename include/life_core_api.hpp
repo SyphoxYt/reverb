@@ -10,7 +10,7 @@ extern "C" {
         bool dirty = false;
     };
 
-    using FnLifeCoreInit = bool (*)(const wchar_t* dataFilePath, const wchar_t* lifeDir);
+    using FnLifeCoreInit = bool (*)(const wchar_t* dataFilePath, const wchar_t* lifeDir, int viewportW, int viewportH);
     using FnLifeCoreShutdown = void (*)();
     using FnLifeCoreSetOpen = void (*)(bool open);
     using FnLifeCoreToggle = void (*)();

@@ -1,4 +1,5 @@
 #include <ranges>
+#include <chrono>
 #include <modules/config/config.hpp>
 #include <modules/gui/color.hpp>
 #include <modules/gui/gui.hpp>
@@ -16,6 +17,16 @@
 namespace reverb::hacks::Level {
     static bool s_isDead = false;
     static GameObject* s_collisionObject = nullptr;
+    static GameObject* s_noclipFlashObject = nullptr;
+    static std::chrono::steady_clock::time_point s_noclipFlashUntil{};
+    static bool s_wasNoclipDying = false;
+    static bool s_noclipFlashRendered = false;
+
+    static bool isNoclipHitboxFlashActive() {
+        return config::get<bool>("level.showhitboxes.ondeath", false) &&
+            config::get<bool>("level.showhitboxes.ondeath.noclip", true) &&
+            std::chrono::steady_clock::now() < s_noclipFlashUntil;
+    }
 
     struct PlayerTrailEntry {
         cocos2d::CCPoint hitboxPos;
@@ -97,12 +108,18 @@ namespace reverb::hacks::Level {
 
         static bool shouldShowHitboxes() {
             return config::get<"level.showhitboxes", bool>()
-                || (s_isDead && config::get<"level.showhitboxes.ondeath", bool>());
+                || ((s_isDead || isNoclipHitboxFlashActive()) &&
+                    config::get<"level.showhitboxes.ondeath", bool>());
         }
 
         void visitHitboxes() {
             auto* drawNode = m_fields->m_drawNode;
             if (!drawNode) return;
+
+            bool noclipFlash = isNoclipHitboxFlashActive();
+            // Keep the already-drawn flash on screen until it expires. In
+            // particular, don't traverse all active level sections every frame.
+            if (noclipFlash && s_noclipFlashRendered) return;
 
             drawNode->clear();
 
@@ -120,7 +137,7 @@ namespace reverb::hacks::Level {
 
             auto fillAlpha = config::get<"level.showhitboxes.fillalpha", double>(0.25f);
             auto fillAlphaToggle = config::get<"level.showhitboxes.fillalpha.toggle", bool>(true);
-            auto borderSize = config::get<"level.showhitboxes.bordersize", double>(0.25f);
+            auto borderSize = config::get<"level.showhitboxes.bordersize", double>(0.5f);
             auto renderTriggers = config::get<"level.showhitboxes.showtriggers", bool>(false);
 
             auto solidColorFill = reverb::ui::Color(solidColor, fillAlphaToggle ? fillAlpha : 0.f);
@@ -248,7 +265,13 @@ namespace reverb::hacks::Level {
                 }
             };
 
-            if (
+            if (noclipFlash && config::get<bool>("level.showhitboxes.ondeath.player", false)) {
+                if (s_noclipFlashObject) visitObject(s_noclipFlashObject);
+            } else if (noclipFlash) {
+                // Match regular Hitboxes On Death: show the whole active hitbox
+                // set unless Only Show Death Object was explicitly enabled.
+                forEachObject(this, visitObject);
+            } else if (
                 config::get<"level.showhitboxes.ondeath", bool>(false) && s_isDead &&
                 config::get<"level.showhitboxes.ondeath.player", bool>(false) && s_collisionObject
             ) {
@@ -314,6 +337,8 @@ namespace reverb::hacks::Level {
             if (m_gameState.m_isDualMode) {
                 drawPlayer(m_player2);
             }
+
+            if (noclipFlash) s_noclipFlashRendered = true;
         }
 
         void updateHitboxes(bool isHalfTick) {
@@ -368,7 +393,20 @@ namespace reverb::hacks::Level {
 
         void updateVisibility(float dt) override {
             PlayLayer::updateVisibility(dt);
-            s_isDead = m_player1->m_isDead;
+            s_isDead = (m_player1 && m_player1->m_isDead) || (m_player2 && m_player2->m_isDead);
+
+            // Noclip suppresses the game's death callback, so watch its existing
+            // collision signal and start one short flash on the rising edge.
+            bool noclipDying = config::get<bool>("player.noclip", false) &&
+                config::get<bool>("level.showhitboxes.ondeath", false) &&
+                config::get<bool>("level.showhitboxes.ondeath.noclip", true) &&
+                config::getTemp<bool>("noclipDying", false);
+            if (noclipDying && !s_wasNoclipDying) {
+                s_noclipFlashObject = s_collisionObject;
+                s_noclipFlashRendered = false;
+                s_noclipFlashUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
+            }
+            s_wasNoclipDying = noclipDying;
             $hitbox->visitHitboxes();
         }
 
@@ -377,6 +415,10 @@ namespace reverb::hacks::Level {
 
             s_isDead = false;
             s_collisionObject = nullptr;
+            s_noclipFlashObject = nullptr;
+            s_noclipFlashUntil = {};
+            s_wasNoclipDying = false;
+            s_noclipFlashRendered = false;
 
             s_playerTrail1.clear();
             s_playerTrail2.clear();
@@ -428,6 +470,10 @@ namespace reverb::hacks::Level {
 
             s_isDead = false;
             s_collisionObject = nullptr;
+            s_noclipFlashObject = nullptr;
+            s_noclipFlashUntil = {};
+            s_wasNoclipDying = false;
+            s_noclipFlashRendered = false;
 
             s_playerTrail1.clear();
             s_playerTrail2.clear();
@@ -440,7 +486,7 @@ namespace reverb::hacks::Level {
             auto toggle = tab->addToggle("level.showhitboxes")->handleKeybinds()->setDescription();
 
             config::setIfEmpty("level.showhitboxes.editor", true);
-            config::setIfEmpty("level.showhitboxes.bordersize", 0.25f);
+            config::setIfEmpty("level.showhitboxes.bordersize", 0.5f);
             config::setIfEmpty("level.showhitboxes.fillalpha", 0.25f);
             config::setIfEmpty("level.showhitboxes.traillength", 240.0f);
             config::setIfEmpty("level.showhitboxes.fillalpha.toggle", true);
@@ -452,6 +498,7 @@ namespace reverb::hacks::Level {
             config::setIfEmpty("level.showhitboxes.other_color", reverb::ui::Colors::GREEN);
             config::setIfEmpty("level.showhitboxes.passable_color", reverb::ui::Color(0, 1, 1));
             config::setIfEmpty("level.showhitboxes.triggers_color", reverb::ui::Color(1, 0, 0.9f));
+            config::setIfEmpty("level.showhitboxes.ondeath.noclip", true);
 
             size_t size = static_cast<size_t>(config::get<"level.showhitboxes.traillength", double>(240.0));
             s_playerTrail1.resize(size);
@@ -484,6 +531,7 @@ namespace reverb::hacks::Level {
             tab->addToggle("level.showhitboxes.ondeath")
                 ->handleKeybinds()
                 ->addOptions([](auto optionsOnDeath) {
+                    optionsOnDeath->addToggle("level.showhitboxes.ondeath.noclip");
                     optionsOnDeath->addToggle("level.showhitboxes.ondeath.player");
                 });
 

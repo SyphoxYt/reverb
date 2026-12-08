@@ -211,8 +211,13 @@ namespace reverb::keybinds {
     }
 
     void Manager::update() {
-        if (m_keyStates.empty() && m_lastKeyStates.empty()) return;
-        m_lastKeyStates = m_keyStates;
+        // Keep the existing snapshot nodes and only refresh their values.
+        // Copy-assigning the whole unordered_map here rebuilt its allocation
+        // set once per rendered frame, which showed up as avoidable gameplay
+        // overhead at high FPS even while the menu was closed.
+        for (auto& [key, state] : m_keyStates) {
+            m_lastKeyStates.insert_or_assign(key, state);
+        }
     }
 
     void Manager::setKeybindState(std::string_view id, bool state) {

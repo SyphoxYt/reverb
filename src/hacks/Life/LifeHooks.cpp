@@ -25,6 +25,7 @@
 #include <Geode/utils/file.hpp>
 
 #include <atomic>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -34,6 +35,7 @@
 
 #ifdef GEODE_IS_WINDOWS
 #include <windows.h>
+#include <cwchar>
 #endif
 
 namespace {
@@ -76,6 +78,37 @@ namespace {
     LifeCoreRuntime g_core;
     std::mutex g_unpackMutex;
     std::atomic<bool> g_unpackInFlight{false};
+
+    #ifdef GEODE_IS_WINDOWS
+    bool hasConflictingQtRuntime(std::filesystem::path const& lifeDir) {
+        // Qt libraries have identical DLL names across mods. Windows may reuse
+        // an already-loaded module by name, which can mix Qt builds and crash
+        // later in QML text/font layout. Refuse that unsafe combination early.
+        static constexpr wchar_t const* qtLibraries[] = {
+            L"Qt6Core.dll", L"Qt6Gui.dll", L"Qt6Qml.dll", L"Qt6Quick.dll",
+            L"Qt6OpenGL.dll", L"Qt6QuickControls2.dll", L"Qt6QuickTemplates2.dll"
+        };
+        auto expectedDir = std::filesystem::weakly_canonical(lifeDir).wstring();
+        for (auto const* name : qtLibraries) {
+            auto module = GetModuleHandleW(name);
+            if (!module) continue;
+            std::wstring loadedPath(32768, L'\0');
+            auto length = GetModuleFileNameW(module, loadedPath.data(), static_cast<DWORD>(loadedPath.size()));
+            if (!length || length >= loadedPath.size()) continue;
+            loadedPath.resize(length);
+            auto loadedDir = std::filesystem::path(loadedPath).parent_path().wstring();
+            if (_wcsicmp(loadedDir.c_str(), expectedDir.c_str()) != 0) {
+                geode::log::error(
+                    "Cannot start Reverb Life: {} is already loaded from a different Qt runtime ({})",
+                    geode::utils::string::pathToString(std::filesystem::path(name)),
+                    geode::utils::string::pathToString(loadedPath)
+                );
+                return true;
+            }
+        }
+        return false;
+    }
+    #endif
 
     std::filesystem::path ensureLifeCoreExtracted() {
         std::lock_guard lock(g_unpackMutex);
@@ -126,6 +159,14 @@ namespace {
             return false;
         }
 
+        if (hasConflictingQtRuntime(lifeDir)) {
+            geode::Notification::create(
+                "Reverb Life could not start because another Qt runtime is already loaded. Check the Geode log for the conflicting mod.",
+                geode::NotificationIcon::Error
+            )->show();
+            return false;
+        }
+
         if (!g_core.loaded) {
             SetDllDirectoryW(lifeDir.wstring().c_str());
             auto dllPath = lifeDir / "ReverbLifeCore.dll";
@@ -161,7 +202,16 @@ namespace {
         }
 
         auto dataPath = reverb::life::LifeTracker::get().getDataPath();
-        if (!g_core.init(dataPath.wstring().c_str(), lifeDir.wstring().c_str())) {
+        int viewportW = 1280;
+        int viewportH = 720;
+        if (ImGui::GetCurrentContext()) {
+            auto const displaySize = ImGui::GetIO().DisplaySize;
+            if (displaySize.x > 0.f && displaySize.y > 0.f) {
+                viewportW = static_cast<int>(std::lround(displaySize.x));
+                viewportH = static_cast<int>(std::lround(displaySize.y));
+            }
+        }
+        if (!g_core.init(dataPath.wstring().c_str(), lifeDir.wstring().c_str(), viewportW, viewportH)) {
             geode::log::error("life_core_init() returned false (lifeDir={})", geode::utils::string::pathToString(lifeDir));
             geode::Notification::create("Reverb Life failed to initialize (check logs)", geode::NotificationIcon::Error)->show();
             return false;

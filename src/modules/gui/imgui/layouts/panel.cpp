@@ -126,27 +126,6 @@ namespace reverb::ui::imgui {
                 1.6f
             );
 
-            float const t = static_cast<float>(ImGui::GetTime());
-            auto* winDl = ImGui::GetWindowDrawList();
-            winDl->PushClipRect(winPos, ImVec2(winPos.x + winSize.x, winPos.y + winSize.y), true);
-            {
-                ImVec2 const orb1(
-                    winPos.x + winSize.x * (0.18f + 0.06f * std::sin(t * 0.55f)),
-                    winPos.y + winSize.y * (0.24f + 0.05f * std::cos(t * 0.42f))
-                );
-                ImVec2 const orb2(
-                    winPos.x + winSize.x * (0.82f + 0.06f * std::cos(t * 0.48f)),
-                    winPos.y + winSize.y * (0.76f + 0.06f * std::sin(t * 0.52f))
-                );
-                float const r1 = std::min(winSize.x, winSize.y) * 0.34f;
-                float const r2 = std::min(winSize.x, winSize.y) * 0.38f;
-                winDl->AddCircleFilled(orb1, r1, ImGui::GetColorU32(ImVec4(accent.x, accent.y, accent.z, 0.050f * eased)), 36);
-                winDl->AddCircleFilled(orb1, r1 * 0.55f, ImGui::GetColorU32(ImVec4(accent.x, accent.y, accent.z, 0.060f * eased)), 32);
-                winDl->AddCircleFilled(orb2, r2, ImGui::GetColorU32(ImVec4(btnHover.x, btnHover.y, btnHover.z, 0.045f * eased)), 36);
-                winDl->AddCircleFilled(orb2, r2 * 0.52f, ImGui::GetColorU32(ImVec4(btnHover.x, btnHover.y, btnHover.z, 0.055f * eased)), 32);
-            }
-            winDl->PopClipRect();
-
             auto& currentTabs = Engine::get().getTabs();
             if (m_selectedTab >= m_tabs.size()) m_selectedTab = 0;
             auto const activeTitle = m_selectedTab < currentTabs.size()
@@ -171,9 +150,8 @@ namespace reverb::ui::imgui {
                 );
 
                 auto* hdrDl = ImGui::GetWindowDrawList();
-                float const pulse = 0.55f + 0.45f * std::sin(t * 2.6f);
                 ImVec2 const dotCenter(hPos.x + 14.f * scale, hPos.y + hSize.y * 0.5f);
-                hdrDl->AddCircleFilled(dotCenter, 7.5f * scale, ImGui::GetColorU32(ImVec4(accent.x, accent.y, accent.z, 0.24f * pulse * eased)), 16);
+                hdrDl->AddCircleFilled(dotCenter, 7.5f * scale, ImGui::GetColorU32(ImVec4(accent.x, accent.y, accent.z, 0.24f * eased)), 16);
                 hdrDl->AddCircleFilled(dotCenter, 4.0f * scale, ImGui::GetColorU32(ImVec4(accent.x, accent.y, accent.z, eased)), 16);
                 hdrDl->AddLine(
                     ImVec2(hPos.x + 10.f * scale, hPos.y + hSize.y - 1.f),

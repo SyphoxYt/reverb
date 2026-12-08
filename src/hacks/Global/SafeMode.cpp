@@ -110,10 +110,12 @@ namespace reverb::hacks::Global {
             return s_trippedLastAttempt || hasCheats();
         }
 
-        static void updateCheatStates() {
+        static bool updateCheatStates() {
+            bool hasActiveCheats = false;
             for (auto const& hack : hack::getCheatingHacks()) {
                 if (hack->isCheating()) {
                     s_attemptCheats[hack->getId()] = true;
+                    hasActiveCheats = true;
                 } else if (s_attemptCheats.contains(hack->getId())) {
                     s_attemptCheats[hack->getId()] = false;
                 }
@@ -121,10 +123,12 @@ namespace reverb::hacks::Global {
             for (auto& [id, active] : api::getCheats()) {
                 if (active()) {
                     s_attemptCheats[id] = true;
+                    hasActiveCheats = true;
                 } else if (s_attemptCheats.contains(id)) {
                     s_attemptCheats[id] = false;
                 }
             }
+            return hasActiveCheats;
         }
 
         static std::string constructMessage() {
@@ -167,16 +171,15 @@ namespace reverb::hacks::Global {
         }
 
         void update() override {
-            static auto s_lastCheck = std::chrono::steady_clock::time_point{};
-            auto const now = std::chrono::steady_clock::now();
-            if (now - s_lastCheck < std::chrono::milliseconds(100)) return;
-            s_lastCheck = now;
-            this->updateCheatStates();
-            auto hasCheats = this->hasCheats();
+            // This pass already evaluates every local and external callback.
+            // Reuse the result instead of scanning all modules a second time.
+            auto hasCheats = this->updateCheatStates();
             s_trippedLastAttempt |= hasCheats;
             config::setTemp("hasCheats", hasCheats);
             config::setTemp("trippedSafeMode", s_trippedLastAttempt);
         }
+
+        float updateInterval() const override { return 0.1f; }
 
         [[nodiscard]] const char* getId() const override { return "Auto Safe Mode"; }
     };

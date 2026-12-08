@@ -92,14 +92,18 @@ namespace reverb::ui::imgui {
         auto const* viewport = ImGui::GetMainViewport();
         auto const workPos = viewport ? viewport->WorkPos : ImVec2(0.f, 0.f);
         auto const workSize = viewport ? viewport->WorkSize : ImGui::GetIO().DisplaySize;
+        auto const uiScale = std::max(ThemeManager::get()->getGlobalScale(), 0.5f);
         if (isLabelPopup) {
             // Apply the cap before BeginPopup calculates its auto-fit size.
             // Resizing after drawing only clips the settings page and does not
             // give ImGui a chance to create a scrollable viewport.
-            auto const maxWidth = std::max(180.f, std::min(360.f, workSize.x - 16.f));
-            auto const maxHeight = std::max(140.f, std::min(620.f, workSize.y - 16.f));
+            auto const edge = 16.f * uiScale;
+            auto const maxWidth = std::max(1.f,
+                std::min(420.f * uiScale, workSize.x - edge));
+            auto const maxHeight = std::max(1.f,
+                std::min(720.f * uiScale, workSize.y - edge));
             ImGui::SetNextWindowSizeConstraints(
-                ImVec2(std::min(240.f, maxWidth), 120.f),
+                ImVec2(std::min(260.f * uiScale, maxWidth), 120.f * uiScale),
                 ImVec2(maxWidth, maxHeight),
                 nullptr
             );
@@ -116,19 +120,20 @@ namespace reverb::ui::imgui {
             // the opening anchor can provide.
             auto const displaySize = workSize;
             auto popupSize = ImGui::GetWindowSize();
-            auto const maxWidth = std::min(isLabelPopup ? 360.f : 420.f,
-                                           std::max(120.f, displaySize.x - 16.f));
-            auto const maxHeight = std::max(100.f, displaySize.y - 16.f);
+            auto const edge = 8.f * uiScale;
+            auto const maxWidth = std::min((isLabelPopup ? 420.f : 480.f) * uiScale,
+                                           std::max(120.f * uiScale, displaySize.x - edge * 2.f));
+            auto const maxHeight = std::max(100.f * uiScale, displaySize.y - edge * 2.f);
             if (popupSize.x > maxWidth || popupSize.y > maxHeight) {
                 popupSize.x = std::min(popupSize.x, maxWidth);
                 popupSize.y = std::min(popupSize.y, maxHeight);
                 ImGui::SetWindowSize(popupSize, ImGuiCond_Always);
             }
             auto popupPosition = ImGui::GetWindowPos();
-            popupPosition.x = std::clamp(popupPosition.x, workPos.x + 8.f,
-                std::max(workPos.x + 8.f, workPos.x + displaySize.x - popupSize.x - 8.f));
-            popupPosition.y = std::clamp(popupPosition.y, workPos.y + 8.f,
-                std::max(workPos.y + 8.f, workPos.y + displaySize.y - popupSize.y - 8.f));
+            popupPosition.x = std::clamp(popupPosition.x, workPos.x + edge,
+                std::max(workPos.x + edge, workPos.x + displaySize.x - popupSize.x - edge));
+            popupPosition.y = std::clamp(popupPosition.y, workPos.y + edge,
+                std::max(workPos.y + edge, workPos.y + displaySize.y - popupSize.y - edge));
             ImGui::SetWindowPos(popupPosition, ImGuiCond_Always);
             auto& state = s_settingsPopupPositions[id];
             state.ownerPosition = ownerPosition;

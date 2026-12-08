@@ -13,6 +13,7 @@
 #include <iterator>
 #include <unordered_set>
 #include <cstdlib>
+#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <functional>
@@ -563,8 +564,27 @@ public:
     }
 
     void update(float dt) override {
-        for (const auto& hack : hack::getUpdatedHacks())
-            hack->update();
+        // Most background tasks only poll config or external state. Keep those
+        // at their declared cadence; input-sensitive hacks retain per-frame
+        // updates. This avoids repeating the same work at very high FPS.
+        using Clock = std::chrono::steady_clock;
+        static std::vector<Clock::time_point> lastUpdateByHack;
+        auto const& updated = hack::getUpdatedHacks();
+        if (lastUpdateByHack.size() != updated.size()) lastUpdateByHack.resize(updated.size());
+        auto const now = Clock::now();
+        for (size_t i = 0; i < updated.size(); ++i) {
+            auto const interval = updated[i]->updateInterval();
+            if (interval <= 0.f) {
+                updated[i]->update();
+                continue;
+            }
+            auto& lastUpdate = lastUpdateByHack[i];
+            if (lastUpdate == Clock::time_point{} ||
+                now - lastUpdate >= std::chrono::duration<float>(interval)) {
+                lastUpdate = now;
+                updated[i]->update();
+            }
+        }
 
         keybinds::Manager::get()->update();
         reverb::ui::blur::update(dt);

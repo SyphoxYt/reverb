@@ -311,7 +311,10 @@ namespace reverb::ui::imgui {
         m_wasDraggingWindow = isDragging;
 
         // Reset dragging state
-        config::setTemp("draggingWindow", false);
+        // Window::draw only sets this flag when a drag really occurs. Avoid
+        // replacing the temporary JSON value on every idle menu frame.
+        if (config::getTemp<bool>("draggingWindow", false))
+            config::setTemp("draggingWindow", false);
 
         if (m_actions.empty()) {
             m_canForceKeyboardFocus = false;

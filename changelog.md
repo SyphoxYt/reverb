@@ -1,5 +1,25 @@
 # Reverb — Changelog
 
+## v1.1.2 — Life stability, gameplay overhead, and ultrawide support
+
+### Fixed
+- Added an enabled-by-default **Show with Noclip** option under Hitboxes On Death. It follows **Only Show Death Object**, flashes for 100 ms, and draws once per collision flash to avoid repeated level scans.
+- Set the fresh-install Show Hitboxes border-size default to 0.5.
+
+### Fixed
+- Prevented Reverb Life from initializing against an incompatible Qt runtime already loaded by another Geode mod. The loader now reports the conflicting runtime instead of allowing a later Qt Quick text-layout access violation.
+- Rejected a Qt Core-only application host before creating Qt Quick objects; Reverb Life now logs a clear initialization error instead of proceeding without a valid GUI application.
+- Set a known-good application font for the embedded QML runtime and aligned Life's starting scene dimensions with its initialized viewport before rendering.
+- Kept Reverb Life's live viewport sizing tied to the game display dimensions, including 2560×1080 ultrawide displays.
+
+### Performance
+- Added per-hack update intervals for low-frequency background polling. Discord RPC, Auto Safe Mode, No Particles, and Click Teleport no longer repeat polling work at the game's full render rate; cursor locking and frame-sensitive label/FPS sampling retain per-frame updates.
+- Removed Auto Safe Mode's duplicate full scan of Reverb and external cheat callbacks on each poll.
+- Kept these changes active while the Reverb menu is closed, targeting gameplay-time overhead rather than requiring the overlay to be open.
+
+### Release
+- Updated the mod manifest, in-game version labels, Life metadata, README, About page, and release notes to v1.1.2.
+
 ## v1.1.1 — Label handling & image label fixes
 
 ### Fixed
@@ -18,6 +38,9 @@
 - Restored full-resolution Reverb Life rendering and explicitly clear its transparent target on each redraw to prevent stale black bars at viewport edges.
 - Use a fenced pixel-buffer readback for Reverb Life on supported OpenGL drivers, so full-resolution frames reach the game without waiting synchronously for the GPU; retain a compatibility fallback.
 - Cached the ImGui style inputs so the full style/color table is rebuilt only when the theme, scale, or layout metrics change.
+- Removed the full-screen panel's continuously animated multi-circle glow layer while keeping its open/close animation, reducing per-frame UI geometry work.
+- Stopped writing an unchanged idle drag flag into the temporary config every menu frame.
+- Scaled label-settings popup bounds with the interface scale and clamped them to the viewport so settings stay usable on high-DPI and ultrawide displays.
 - Made Reverb Life's in-game backdrop blur default to off on fresh installs; saved user-selected blur values are preserved.
 - Batch Reverb Life's gameplay-time bookkeeping to 10 Hz while retaining accumulated frame time, avoiding a mutex and system-clock query on every gameplay frame.
 - Updated in-game version strings, README, About, and release notes to v1.1.1.

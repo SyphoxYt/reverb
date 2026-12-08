@@ -19,6 +19,7 @@
 #include <QOpenGLFramebufferObjectFormat>
 #include <QOpenGLFunctions>
 #include <QPointer>
+#include <QFont>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -161,9 +162,14 @@ namespace {
     }
 }
 
-extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath, const wchar_t* lifeDir) {
+extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath, const wchar_t* lifeDir, int viewportW, int viewportH) {
     if (g_state && g_state->initialized) return true;
     if (!dataFilePath || !lifeDir) return false;
+
+    // Take the host's actual backbuffer size before QML creates its text and
+    // layout tree. It avoids a 1280x720 first pass on ultrawide displays.
+    viewportW = std::clamp(viewportW, 1, 8192);
+    viewportH = std::clamp(viewportH, 1, 8192);
 
     WglRestoreGuard wglGuard;
     auto st = std::make_unique<LifeCoreState>();
@@ -208,6 +214,10 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
         st->app->setOrganizationName("Reverb");
         st->app->setApplicationName("ReverbLife");
         st->app->setQuitOnLastWindowClosed(false);
+        st->app->setFont(QFont(QStringLiteral("Segoe UI"), 10));
+    } else if (!qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
+        qCritical("ReverbLifeCore: another Qt Core application exists without a GUI application; refusing unsafe Qt Quick initialization");
+        return false;
     }
 
     QCoreApplication::addLibraryPath(lifeRoot);
@@ -259,10 +269,11 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
     }
 
     st->backend = std::make_unique<lifeui::LifeBackend>(dataPath);
+    st->backend->setViewportSize(viewportW, viewportH);
     st->renderControl = std::make_unique<QQuickRenderControl>();
     st->quickWindow = std::make_unique<QQuickWindow>(st->renderControl.get());
     st->quickWindow->setColor(Qt::transparent);
-    st->quickWindow->setGeometry(0, 0, 1280, 720);
+    st->quickWindow->setGeometry(0, 0, viewportW, viewportH);
     st->quickWindow->setGraphicsDevice(QQuickGraphicsDevice::fromOpenGLContext(st->glContext.get()));
 
     if (!st->renderControl->initialize()) {
@@ -288,6 +299,13 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
     }
 
     QObject* created = st->qmlComponent->create();
+    if (!created) {
+        for (auto const& err : st->qmlComponent->errors()) {
+            qWarning() << "QML Create Error:" << err.toString();
+        }
+        st->glContext->doneCurrent();
+        return false;
+    }
     st->rootItem = qobject_cast<QQuickItem*>(created);
     if (!st->rootItem) {
         qWarning("ReverbLifeCore: main.qml root must be a QQuickItem");
@@ -296,7 +314,7 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
         return false;
     }
     st->rootItem->setParentItem(st->quickWindow->contentItem());
-    st->rootItem->setSize(QSizeF(1280, 720));
+    st->rootItem->setSize(QSizeF(viewportW, viewportH));
 
     LifeCoreState* rawState = st.get();
     QObject::connect(st->renderControl.get(), &QQuickRenderControl::renderRequested, st->quickWindow.get(), [rawState]() {

@@ -79,6 +79,8 @@ namespace reverb::hacks::Player {
             PlatformToolbox::showCursor();
         }
 
+        float updateInterval() const override { return 1.f / 30.f; }
+
         [[nodiscard]] bool isCheating() const override { return config::get<"player.clicktp", bool>(); }
         [[nodiscard]] const char* getId() const override { return "Click Teleport"; }
     };

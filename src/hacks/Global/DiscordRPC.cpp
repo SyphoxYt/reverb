@@ -355,6 +355,8 @@ namespace reverb::hacks::Global {
             }
         }
 
+        float updateInterval() const override { return 0.25f; }
+
         [[nodiscard]] const char* getId() const override { return "Discord RPC"; }
     };
 

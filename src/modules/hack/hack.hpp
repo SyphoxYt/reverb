@@ -121,6 +121,10 @@ namespace reverb::hack {
         /// @brief Callback for CCSchedule::update, called every frame.
         virtual void update() {}
 
+        /// @brief Minimum interval for non-frame-critical background polling.
+        /// Zero keeps the legacy per-frame cadence for input/render-sensitive hacks.
+        [[nodiscard]] virtual float updateInterval() const { return 0.f; }
+
         /// @brief Check whether the hack should trip the safe mode.
         [[nodiscard]] virtual bool isCheating() const { return false; }
 
