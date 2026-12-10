@@ -16,11 +16,13 @@ Item {
     property real auraPhase: 0.0
 
     NumberAnimation on auraPhase {
-        running: art.unlocked && !Motion.reduced && (art.rarity === "Legendary" || art.rarity === "Mythic" || art.rarity === "Secret" || art.rarity === "Epic")
+        running: LifeBackend.panelVisible && art.visible && art.unlocked && !Motion.reduced && (art.rarity === "Legendary" || art.rarity === "Mythic" || art.rarity === "Secret" || art.rarity === "Epic")
         from: 0.0
         to: Math.PI * 2
         duration: (art.rarity === "Mythic" || art.rarity === "Secret") ? 4600 : 7800
-        loops: Animation.Infinite
+        // One shimmer pass when shown. Endless canvas repaints on every rare
+        // badge kept the whole dashboard re-rendering at full frame rate.
+        loops: 1
     }
 
     onAuraPhaseChanged: if (unlocked) canvas.requestPaint()

@@ -2,6 +2,7 @@
 
 #include <functional.hpp>
 #include <string>
+#include <type_traits>
 #include <vector>
 #include <matjson.hpp>
 
@@ -19,6 +20,10 @@ namespace reverb::config {
 
     /// @brief Used internally to trigger callbacks for a value change
     void executeCallbacks(std::string_view name);
+
+    /// @brief Clear cached values and run every delegate once. Call after
+    /// replacing many keys in storage at once (settings import).
+    void refreshLiveState();
 
     /// @brief Used internally to trigger callbacks for a value change in temporary storage
     void executeTempCallbacks(std::string_view name);
@@ -54,8 +59,21 @@ namespace reverb::config {
     /// @param key Key to get the value from.
     /// @param defaultValue Default value to return if the key does not exist.
     /// @return Value from the configuration or the default value if the key does not exist.
+    /// @brief Cached numeric read. Returns false when the key is missing or
+    /// not a number. Invalidated together with the bool cache.
+    bool getFastNumber(std::string_view key, double& out);
+
     template<typename T>
     T get(std::string_view key, T const& defaultValue) {
+        // The config object is a flat list searched by name, so every read
+        // used to compare against every stored key (~400). Features read
+        // speeds, sizes and percentages every frame, so numbers are cached
+        // like bools. 64-bit ints stay uncached to keep their full precision.
+        if constexpr (std::is_same_v<T, double> || std::is_same_v<T, float> || std::is_same_v<T, int>) {
+            double value = 0.0;
+            if (!getFastNumber(key, value)) return defaultValue;
+            return static_cast<T>(value);
+        }
         auto res = getStorage().get(key);
         if (!res) return defaultValue;
         auto valueRes = res.unwrap().as<T>();
@@ -206,8 +224,12 @@ namespace reverb::config {
     /// @brief Cached version of get function to avoid multiple lookups.
     template <__impl::Key key, typename T>
     T get(T const& defaultValue = T{}) {
+        // Remember the call site's default. The refresh used to fall back to
+        // T{} (0, false, black), so a removed key (settings import, reset)
+        // turned e.g. Physics Bypass into 0 TPS instead of its 240 default.
+        static T const fallback = defaultValue;
         static T value = (addDelegate(key, [] {
-            value = get<T>(key, T{});
+            value = get<T>(key, fallback);
         }, true), get<T>(key, defaultValue));
         return value;
     }
@@ -215,8 +237,9 @@ namespace reverb::config {
     /// @brief Cached version of getTemp function to avoid multiple lookups.
     template <__impl::Key key, typename T>
     T getTemp(T const& defaultValue = T{}) {
+        static T const fallback = defaultValue;
         static T value = (addTempDelegate(key, [] {
-            value = getTemp<T>(key, T{});
+            value = getTemp<T>(key, fallback);
         }, true), getTemp<T>(key, defaultValue));
         return value;
     }

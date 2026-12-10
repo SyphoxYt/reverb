@@ -699,7 +699,17 @@ namespace reverb::labels {
             m_variables["objects"] = static_cast<int64_t>(ed->m_objects->count());
         }
 
-        fetchLevelData(gameLayer->m_level);
+        // Level info (name, rating, orbs, best) only changes between attempts,
+        // but building it costs dictionary lookups and string formatting.
+        // Refresh it at 4 Hz, or straight away when the level changes.
+        static GJGameLevel* s_lastLevel = nullptr;
+        static auto s_lastLevelFetch = std::chrono::steady_clock::time_point{};
+        auto const now = std::chrono::steady_clock::now();
+        if (gameLayer->m_level != s_lastLevel || now - s_lastLevelFetch >= std::chrono::milliseconds(250)) {
+            s_lastLevel = gameLayer->m_level;
+            s_lastLevelFetch = now;
+            fetchLevelData(gameLayer->m_level);
+        }
         fetchPlayerData(gameLayer->m_player1, false);
         fetchPlayerData(gameLayer->m_player2, true);
     }

@@ -213,6 +213,11 @@ namespace reverb::life {
             }
         }
 
+        // Respawn is the natural quiet moment to persist, instead of mid-run.
+        if (m_dirtySaveAccum >= 12.0) {
+            flushPeriodicSaveLocked();
+        }
+
         m_attemptHasStarted = true;
         m_attemptHasDied = false;
         m_totalAttempts += 1;
@@ -336,20 +341,29 @@ namespace reverb::life {
             }
         }
 
+        // Building the save tree walks every level, day and session on the
+        // game thread. Doing that every 12 s mid-run caused a periodic stutter
+        // for anyone with a long history, so the regular save now happens at
+        // respawn (onAttemptStart). This is only a safety net for very long
+        // attempts such as platformer levels.
         m_dirtySaveAccum += dt;
-        if (m_dirtySaveAccum >= 12.0) {
-            m_dirtySaveAccum = 0.0;
-            if (m_dailySyncAccum > 0.0) {
-                auto& day = m_daily[m_cachedDate];
-                if (day.date.empty()) day.date = m_cachedDate;
-                day.playtimeSec += m_dailySyncAccum;
-                m_dailySyncAccum = 0.0;
-            }
-            consumePendingActionsLocked();
-            evaluateBadgesLocked();
-            if (!m_asyncSaveInFlight.exchange(true)) {
-                saveLocked(false, true);
-            }
+        if (m_dirtySaveAccum >= 120.0) {
+            flushPeriodicSaveLocked();
+        }
+    }
+
+    void LifeTracker::flushPeriodicSaveLocked() {
+        m_dirtySaveAccum = 0.0;
+        if (m_dailySyncAccum > 0.0) {
+            auto& day = m_daily[m_cachedDate.empty() ? currentDateString() : m_cachedDate];
+            if (day.date.empty()) day.date = m_cachedDate.empty() ? currentDateString() : m_cachedDate;
+            day.playtimeSec += m_dailySyncAccum;
+            m_dailySyncAccum = 0.0;
+        }
+        consumePendingActionsLocked();
+        evaluateBadgesLocked();
+        if (!m_asyncSaveInFlight.exchange(true)) {
+            saveLocked(false, true);
         }
     }
 

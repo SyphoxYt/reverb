@@ -52,21 +52,28 @@ namespace lifeui {
             m_watcher.addPath(fi.absolutePath());
         }
 
-        connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this](QString const&) {
+        // Qt shares Geometry Dash's Win32 message loop, so anything that fires
+        // here while the dashboard is closed runs in the middle of gameplay.
+        // The tracker rewrites the data file while you play; parsing it on
+        // every write caused the stutters after Life had been opened once.
+        // While hidden we only remember that the file changed.
+        auto onDataFileTouched = [this](QString const&) {
             if (QFile::exists(m_dataPath) && !m_watcher.files().contains(m_dataPath)) {
                 m_watcher.addPath(m_dataPath);
             }
-            reloadData();
-        });
-        connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this](QString const&) {
-            if (QFile::exists(m_dataPath) && !m_watcher.files().contains(m_dataPath)) {
-                m_watcher.addPath(m_dataPath);
+            if (!m_panelVisible) {
+                m_reloadPending = true;
+                return;
             }
             reloadData();
-        });
+        };
+        connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, onDataFileTouched);
+        connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, onDataFileTouched);
 
+        // The poll is only a fallback for missed watcher events, so it runs
+        // while the panel is on screen and is stopped as soon as it closes.
+        m_pollTimer.setInterval(2500);
         connect(&m_pollTimer, &QTimer::timeout, this, &LifeBackend::reloadData);
-        m_pollTimer.start(2500);
 
         reloadData();
     }
@@ -82,6 +89,15 @@ namespace lifeui {
     void LifeBackend::setPanelVisibleState(bool vis) {
         if (m_panelVisible == vis) return;
         m_panelVisible = vis;
+        if (vis) {
+            if (m_reloadPending) {
+                m_reloadPending = false;
+                reloadData();
+            }
+            m_pollTimer.start();
+        } else {
+            m_pollTimer.stop();
+        }
         emit panelVisibilityChanged();
     }
 
@@ -93,16 +109,21 @@ namespace lifeui {
             {"x", settings.value("panelGeometry/x", 50).toDouble()},
             {"y", settings.value("panelGeometry/y", 30).toDouble()},
             {"width", settings.value("panelGeometry/width", 1060).toDouble()},
-            {"height", settings.value("panelGeometry/height", 660).toDouble()}
+            {"height", settings.value("panelGeometry/height", 660).toDouble()},
+            {"maximized", settings.value("panelGeometry/maximized", false).toBool()}
         };
     }
 
-    void LifeBackend::savePanelGeometry(double x, double y, double width, double height) {
+    void LifeBackend::savePanelGeometry(double x, double y, double width, double height, bool maximized) {
+        // Ignore nonsense values (NaN or a zero-sized panel) so one bad frame
+        // during a resize can't overwrite a good saved layout.
+        if (!std::isfinite(x) || !std::isfinite(y) || !(width > 1.0) || !(height > 1.0)) return;
         QSettings settings("Reverb", "ReverbLife");
         settings.setValue("panelGeometry/x", x);
         settings.setValue("panelGeometry/y", y);
         settings.setValue("panelGeometry/width", width);
         settings.setValue("panelGeometry/height", height);
+        settings.setValue("panelGeometry/maximized", maximized);
     }
 
     void LifeBackend::setThemeName(QString const& val) {
@@ -663,6 +684,51 @@ namespace lifeui {
         };
     }
 
+    QVariantMap LifeBackend::getTodaySummary() const {
+        // Today's numbers next to the average of the days you actually played,
+        // which is a fairer "normal day" than dividing by the calendar.
+        QDate const today = QDate::currentDate();
+        double todaySec = 0.0;
+        qint64 todayAttempts = 0;
+        qint64 todayDeaths = 0;
+        if (auto it = m_daily.find(today.toString("yyyy-MM-dd")); it != m_daily.end()) {
+            todaySec = it->second.playtimeSec;
+            todayAttempts = it->second.attempts;
+            todayDeaths = it->second.deaths;
+        }
+
+        double activeSec = 0.0;
+        int activeDays = 0;
+        for (auto const& [date, bucket] : m_daily) {
+            if (bucket.playtimeSec < 60.0) continue;
+            activeSec += bucket.playtimeSec;
+            ++activeDays;
+        }
+        double const avgSec = activeDays > 0 ? activeSec / activeDays : 0.0;
+
+        double weekSec = 0.0;
+        double lastWeekSec = 0.0;
+        for (int i = 0; i < 7; ++i) {
+            if (auto it = m_daily.find(today.addDays(-i).toString("yyyy-MM-dd")); it != m_daily.end())
+                weekSec += it->second.playtimeSec;
+            if (auto it = m_daily.find(today.addDays(-7 - i).toString("yyyy-MM-dd")); it != m_daily.end())
+                lastWeekSec += it->second.playtimeSec;
+        }
+
+        return {
+            {"playtimeSec", todaySec},
+            {"attempts", todayAttempts},
+            {"deaths", todayDeaths},
+            {"averageSec", avgSec},
+            {"activeDays", activeDays},
+            // 0..1 share of a normal day already played (capped for the ring).
+            {"dayProgress", avgSec > 0.0 ? std::min(1.0, todaySec / avgSec) : (todaySec > 0.0 ? 1.0 : 0.0)},
+            {"weekSec", weekSec},
+            {"lastWeekSec", lastWeekSec},
+            {"survival", todayAttempts > 0 ? 1.0 - std::min(1.0, double(todayDeaths) / double(todayAttempts)) : 0.0}
+        };
+    }
+
     QVariantList LifeBackend::getActivitySeries(int rangeMode) const {
         QVariantList out;
         QDate today = QDate::currentDate();
@@ -833,7 +899,7 @@ namespace lifeui {
             out.push_back(QVariantMap{
                 {"title", "Start Playing to Unlock Insights"},
                 {"headline", "No Sessions Yet"},
-                {"detail", "Play any level with Reverb v1.1.2 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
+                {"detail", "Play any level with Reverb v1.1.4 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
             });
             return out;
         }

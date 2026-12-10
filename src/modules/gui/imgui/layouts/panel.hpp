@@ -26,8 +26,9 @@ namespace reverb::ui::imgui {
         float m_animTarget = 0.f;
         float m_animDuration = 0.f;
         float m_animElapsed = 0.f;
-        float m_windowOffsetY = 0.f;
         float m_indicatorY = 0.f;
+        float m_time = 0.f;
+        bool m_dragging = false;
         bool m_indicatorInitialized = false;
         float m_hoverY = 0.f;
         bool m_hoverInitialized = false;

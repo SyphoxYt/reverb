@@ -1,6 +1,7 @@
 #include "Label.hpp"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <numbers>
 #include <vector>
@@ -206,9 +207,6 @@ namespace reverb::hacks::Labels {
             this->setString(m_error);
         }
 
-        auto size = this->getContentSize();
-        size.height *= m_fScaleY;
-
         // Scale changes affect the label's occupied space even when its text
         // dimensions stay constant. Invalidate the alignment layout when that
         // happens so a live Cheat Indicator edit cannot overlap or drift away.
@@ -218,31 +216,77 @@ namespace reverb::hacks::Labels {
             if (m_parentContainer) m_parentContainer->invalidate();
         }
 
-        // If the height has changed, update the container
-        if (size.height != m_lastHeight) {
-            if (m_heightMultiplier != 1.0f) {
-                float const origUnscaledH = size.height / m_fScaleY;
-                float const targetUnscaledH = origUnscaledH * m_heightMultiplier;
-                size.height *= m_heightMultiplier;
-                this->setContentSize({ size.width, targetUnscaledH });
-
-                // Shift the '.' glyph down inside the tightened box so it never
-                // clips above the top screen edge while keeping a minimal bottom gap.
-                float const yShift = -(origUnscaledH * 0.12f);
-                if (auto* children = this->getChildren()) {
-                    for (unsigned int i = 0; i < children->count(); ++i) {
-                        if (auto* child = static_cast<cocos2d::CCNode*>(children->objectAtIndex(i))) {
-                            child->setPositionY(yShift);
-                        }
-                    }
-                }
+        auto size = this->getContentSize();
+        if (m_heightMultiplier != 1.0f) {
+            // The cheat indicator's box is shrunk to hug the dot. That used to
+            // be computed from the already-shrunk height, so every scale edit
+            // shrank it by another 74% until it vanished or jumped around.
+            // Always start from the label's own height instead: if the content
+            // height is not the one we set, the label re-measured itself.
+            bool const remeasured = m_tightenedHeight < 0.f || std::abs(size.height - m_tightenedHeight) > 0.01f;
+            if (remeasured) {
+                m_naturalHeight = size.height;
+                tightenToGlyphs();
             }
+            size.height = m_tightenedHeight;
+        }
+        size.height *= m_fScaleY;
 
+        // If the occupied height has changed, update the container
+        if (std::abs(size.height - m_lastHeight) > 0.01f) {
             m_lastHeight = size.height;
             if (m_parentContainer) {
                 m_parentContainer->invalidate();
             }
         }
+    }
+
+    void SmartLabel::tightenToGlyphs() {
+        // The cheat indicator is a single "." from bigFont. Two rules:
+        //  * Its distance from the top of the screen stays exactly what it
+        //    always was (box = 26% of the line, dot moved down 12%).
+        //  * Everything under the dot is trimmed. The old box kept empty space
+        //    below the dot that grew with the indicator's size, which showed up
+        //    as a big gap to the next label at larger sizes on ultrawide setups.
+        auto* children = this->getChildren();
+        float minY = FLT_MAX;
+        float maxY = -FLT_MAX;
+        if (children) {
+            for (auto* batch : geode::cocos::CCArrayExt<cocos2d::CCNode*>(children)) {
+                if (!batch || batch == m_imageNode) continue;
+                batch->setPositionY(0.f);
+                auto* glyphs = batch->getChildren();
+                if (!glyphs) continue;
+                for (auto* glyph : geode::cocos::CCArrayExt<cocos2d::CCNode*>(glyphs)) {
+                    if (!glyph || !glyph->isVisible()) continue;
+                    auto const box = glyph->boundingBox();
+                    minY = std::min(minY, box.getMinY());
+                    maxY = std::max(maxY, box.getMaxY());
+                }
+            }
+        }
+
+        auto const width = this->getContentSize().width;
+        if (minY == FLT_MAX || maxY <= minY) {
+            // Nothing measurable (empty string): fall back to the ratio.
+            m_tightenedHeight = m_naturalHeight * m_heightMultiplier;
+            this->setContentSize({ width, m_tightenedHeight });
+            return;
+        }
+
+        // Where the top of the dot used to sit below the top of the box.
+        float const classicBox = m_naturalHeight * m_heightMultiplier;
+        float const classicShift = -(m_naturalHeight * 0.12f);
+        float const topGap = std::max(0.f, classicBox - (maxY + classicShift));
+
+        constexpr float pad = 1.f;
+        float const dotHeight = maxY - minY;
+        float const shift = pad - minY; // dot bottom sits `pad` above the box bottom
+        for (auto* batch : geode::cocos::CCArrayExt<cocos2d::CCNode*>(children)) {
+            if (batch && batch != m_imageNode) batch->setPositionY(shift);
+        }
+        m_tightenedHeight = pad + dotHeight + topGap;
+        this->setContentSize({ width, m_tightenedHeight });
     }
 
     bool SmartLabel::setImage(std::string const& path, float cornerRadius) {

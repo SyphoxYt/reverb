@@ -202,6 +202,9 @@ namespace reverb::keybinds {
         /// @brief Load keybinds from config.
         void init();
 
+        /// @brief Re-read every keybind from config, e.g. after a settings import.
+        void reloadFromConfig();
+
         /// @brief Sets up the keybind manager UI tab.
         void setupTab();
 

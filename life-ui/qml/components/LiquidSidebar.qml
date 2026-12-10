@@ -108,7 +108,7 @@ Item {
                             font.letterSpacing: 1.0
                         }
                         Text {
-                            text: "LIFE  v1.1.2"
+                            text: "LIFE  v1.1.4"
                             color: LiquidTheme.accentCyan
                             font.family: LiquidTheme.bodyFont
                             font.pixelSize: 11
@@ -263,8 +263,12 @@ Item {
                         color: LiquidTheme.accentEmerald
 
                         SequentialAnimation on opacity {
-                            running: !Motion.reduced
-                            loops: Animation.Infinite
+                            // Endless animations keep Qt's animation timer alive.
+                            // Stop it with the panel so gameplay pays nothing.
+                            running: LifeBackend.panelVisible && !Motion.reduced
+                            // A few pulses on open, then rest: an endless loop
+                            // forced a full re-render + frame copy every frame.
+                            loops: 3
                             NumberAnimation { from: 1.0; to: 0.35; duration: 1400; easing.type: Easing.InOutSine }
                             NumberAnimation { from: 0.35; to: 1.0; duration: 1400; easing.type: Easing.InOutSine }
                         }

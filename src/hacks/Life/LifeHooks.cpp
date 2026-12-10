@@ -126,7 +126,12 @@ namespace {
                 std::ifstream in(stampFile);
                 in >> recordedStamp;
             }
-            auto const expectedStamp = std::to_string(zipSize) + ":" + mod->getVersion().toVString();
+            // Size + version alone missed rebuilds that kept the same version
+            // (and, rarely, the same size), so an old Life DLL kept running.
+            // The zip's write time changes on every package build.
+            auto const zipTime = std::filesystem::last_write_time(resZip, ec).time_since_epoch().count();
+            auto const expectedStamp = std::to_string(zipSize) + ":" + mod->getVersion().toVString() +
+                ":" + std::to_string(zipTime);
             if (ec || zipSize == 0 || !std::filesystem::exists(saveDll, ec) || recordedStamp != expectedStamp) {
                 // This directory only contains the unpacked Qt runtime. Clear it
                 // before extraction so an older DLL cannot survive an update.
@@ -259,6 +264,15 @@ namespace reverb::life {
 
     bool isOverlayVisible() {
         return g_core.initialized && g_core.isVisible && g_core.isVisible();
+    }
+
+    void syncOverlayState() {
+        if (!g_core.wasVisible) return;
+        if (isOverlayVisible()) return;
+        // The panel closed on its own. Before this existed the external blur
+        // stayed active after closing, re-rendering the whole scene through
+        // two blur passes every frame, which is where the lag came from.
+        syncLifeVisibilityEffects(false);
     }
 
     void renderOverlayFrame() {

@@ -45,6 +45,12 @@ namespace reverb::hacks::Labels {
         bool setImage(std::string const& path, float cornerRadius);
 
     private:
+        /// @brief Shrink the box to the visible glyphs (cheat indicator).
+        void tightenToGlyphs();
+
+    public:
+
+    private:
         cocos2d::CCPoint m_customPosition = {0, 0};
         float m_heightMultiplier = 1.0f;
         std::unique_ptr<rift::Script> m_script = nullptr;
@@ -54,6 +60,10 @@ namespace reverb::hacks::Labels {
         // Used to check if the label should call updateLayout on the parent container
         float m_lastHeight = 0.f;
         float m_lastScale = -1.f;
+        // Height multiplier bookkeeping (cheat indicator). m_naturalHeight is
+        // the label's own unscaled height, m_tightenedHeight what we set.
+        float m_naturalHeight = 0.f;
+        float m_tightenedHeight = -1.f;
         bool m_wasVisible = false;
         LabelsContainer* m_parentContainer = nullptr;
         cocos2d::CCNode* m_imageNode = nullptr;

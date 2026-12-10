@@ -181,6 +181,13 @@ namespace reverb::ui {
         auto activeLayout = m_layoutMode;
         float const previousFontSize = m_fontSize;
         auto const previousPalette = getPalette();
+        // Scale, font and component style are the player's choices, not part
+        // of a colour theme. Letting each theme file overwrite them made every
+        // switch resize the menu and rebuild the font texture, which is the
+        // flicker/stutter seen when picking themes (worst in Panel).
+        float const previousUiScale = m_uiScale;
+        auto const previousFont = m_selectedFont;
+        auto const previousComponentTheme = m_componentTheme;
         setDefaults();
         m_schemaVersion = schemaResult.unwrap();
 
@@ -203,7 +210,7 @@ namespace reverb::ui {
                 this->setLayoutMode(resolved);
             }
         }
-        if (theme && *theme >= 0 && *theme <= static_cast<int>(imgui::ComponentTheme::OpenHack))
+        if (!wasInitialized && theme && *theme >= 0 && *theme <= static_cast<int>(imgui::ComponentTheme::OpenHack))
             this->setComponentTheme(static_cast<imgui::ComponentTheme>(*theme));
 
         // force renderer to cocos2d on launch
@@ -212,13 +219,19 @@ namespace reverb::ui {
         #endif
 
         auto other = json["other"];
-        try_assign(m_uiScale, other, "uiScale");
-        std::string selectedFont;
-        try_assign(selectedFont, other, "font");
-        if (!selectedFont.empty()) this->setSelectedFont(std::move(selectedFont));
-
         float fontSize = m_fontSize;
-        try_assign(fontSize, other, "fontSize");
+        if (wasInitialized) {
+            m_uiScale = previousUiScale;
+            m_selectedFont = previousFont;
+            m_componentTheme = previousComponentTheme;
+            fontSize = previousFontSize;
+        } else {
+            try_assign(m_uiScale, other, "uiScale");
+            std::string selectedFont;
+            try_assign(selectedFont, other, "font");
+            if (!selectedFont.empty()) this->setSelectedFont(std::move(selectedFont));
+            try_assign(fontSize, other, "fontSize");
+        }
         fontSize = std::clamp(fontSize, 10.f, 64.f);
         this->setFontSize(fontSize);
         config::setTemp("fontSize", fontSize);

@@ -53,6 +53,176 @@ using namespace reverb;
 
 static bool s_isInitialized = false;
 static bool s_settingsImportPromptQueued = false;
+
+// ---------------------------------------------------------------------------
+// Reverb settings export / import
+//
+// Export writes the whole config plus the active theme and every custom theme.
+// Import makes the importer's settings match the file exactly: values in the
+// file are applied, and settings the exporter never changed go back to their
+// defaults. The old import skipped any setting the importer had never touched
+// and left the importer's own toggles on, then wrote values behind the cached
+// on/off states, so features ended up half on, which is what showed up as
+// random modules enabling and lag after importing someone else's file.
+// ---------------------------------------------------------------------------
+namespace reverb::hacks::Labels {
+    void reloadLabelsFromConfig(); // Labels.cpp
+}
+
+namespace settings_transfer {
+    constexpr int kFormatVersion = 2;
+
+    // Values that belong to this computer or this install rather than to the
+    // player's setup: one-time upgrade markers, window positions measured for
+    // this screen, list indexes that depend on what is installed locally.
+    bool isLocalOnlySetting(std::string_view key) {
+        static constexpr std::array<std::string_view, 9> exact = {
+            "windows", "themeIndex", "fontIndex", "language.index", "profileName",
+            "reverb.profile-name", "reverb.manage-theme-index",
+            "menu.lastAutoSortedVersion", "menu.lastAutoSortedLayoutRevision",
+        };
+        if (std::ranges::find(exact, key) != exact.end()) return true;
+
+        std::string lower(key);
+        std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (lower.find("migration") != std::string::npos) return true;
+
+        // Upgrade markers carry a version tag: ".v622", "-v110", "-v618-fix1"
+        // or a camel-case "...RefreshV2". Real settings never do.
+        for (size_t i = 1; i + 1 < key.size(); ++i) {
+            bool const isTag = (key[i] == 'v' && (key[i - 1] == '.' || key[i - 1] == '-' || key[i - 1] == '_')) ||
+                (key[i] == 'V' && std::islower(static_cast<unsigned char>(key[i - 1])));
+            if (isTag && std::isdigit(static_cast<unsigned char>(key[i + 1]))) return true;
+        }
+        return false;
+    }
+
+    std::filesystem::path customThemeDir() {
+        return geode::Mod::get()->getConfigDir() / "themes";
+    }
+
+    geode::Result<> exportTo(std::filesystem::path output) {
+        if (output.extension() != ".json") output.replace_extension(".json");
+        reverb::ui::ThemeManager::get()->saveTheme();
+        config::save();
+
+        matjson::Value values = matjson::Value::object();
+        for (auto const& entry : config::getStorage()) {
+            auto key = entry.getKey();
+            if (key && !isLocalOnlySetting(*key)) values.set(*key, entry);
+        }
+
+        matjson::Value bundle = matjson::Value::object();
+        bundle.set("format", "reverb.settings");
+        bundle.set("version", kFormatVersion);
+        bundle.set("modVersion", geode::Mod::get()->getVersion().toVString());
+        bundle.set("config", values);
+
+        auto theme = geode::utils::file::readJson(geode::Mod::get()->getSaveDir() / "theme.json");
+        if (theme.isOk() && theme.unwrap().isObject()) bundle.set("theme", theme.unwrap());
+
+        // Custom themes live as separate files; ship them so a theme created
+        // with Custom Themes still exists on the other computer.
+        matjson::Value customThemes = matjson::Value::object();
+        std::error_code ec;
+        for (auto const& file : std::filesystem::directory_iterator(customThemeDir(), ec)) {
+            if (!file.is_regular_file(ec) || file.path().extension() != ".json") continue;
+            auto parsed = geode::utils::file::readJson(file.path());
+            if (parsed.isOk() && parsed.unwrap().isObject())
+                customThemes.set(geode::utils::string::pathToString(file.path().filename()), parsed.unwrap());
+        }
+        if (customThemes.size() > 0) bundle.set("customThemes", customThemes);
+
+        GEODE_UNWRAP(geode::utils::file::writeStringSafe(output, bundle.dump(2)));
+        return geode::Ok();
+    }
+
+    struct ImportSummary {
+        size_t applied = 0;
+        size_t resetToDefault = 0;
+        size_t skipped = 0;
+        size_t customThemes = 0;
+        bool theme = false;
+    };
+
+    geode::Result<ImportSummary> importFrom(std::filesystem::path const& path) {
+        auto parsed = geode::utils::file::readJson(path);
+        if (parsed.isErr() || !parsed.unwrap().isObject())
+            return geode::Err("This is not a valid Reverb settings file");
+        auto const& root = parsed.unwrap();
+        auto format = root["format"].as<std::string>();
+        bool const isBundle = format.isOk() && format.unwrap() == "reverb.settings";
+        // Older exports were either a bundle or the raw config.json itself.
+        auto const& values = isBundle ? root["config"] : root;
+        if (!values.isObject() || values.size() == 0)
+            return geode::Err("The settings file has no settings in it");
+
+        ImportSummary summary;
+        auto& storage = config::getStorage();
+
+        // Build the new config in one go so a bad file can't leave it half applied.
+        matjson::Value next = matjson::Value::object();
+        for (auto const& entry : storage) {
+            auto key = entry.getKey();
+            if (key && isLocalOnlySetting(*key)) next.set(*key, entry);
+        }
+        for (auto const& entry : values) {
+            auto key = entry.getKey();
+            if (!key || isLocalOnlySetting(*key)) continue;
+            // A value whose type doesn't match ours (hand-edited or corrupted
+            // file) would break the feature reading it; keep ours instead.
+            if (storage.contains(*key) && storage[*key].type() != entry.type() &&
+                !(storage[*key].isNumber() && entry.isNumber())) {
+                next.set(*key, storage[*key]);
+                ++summary.skipped;
+                continue;
+            }
+            next.set(*key, entry);
+            ++summary.applied;
+        }
+        for (auto const& entry : storage) {
+            auto key = entry.getKey();
+            if (key && !next.contains(*key)) ++summary.resetToDefault;
+        }
+
+        storage = std::move(next);
+        // An import must never leave the menu without a way to open it.
+        if (!config::has("menu.toggleKey") ||
+            config::get<keybinds::KeybindProps>("menu.toggleKey", keybinds::KeybindProps{keybinds::Keys::Tab}).key == keybinds::Keys::None)
+            storage.set("menu.toggleKey", keybinds::KeybindProps{keybinds::Keys::Tab});
+        config::refreshLiveState();
+        keybinds::Manager::get()->reloadFromConfig();
+        reverb::hacks::Labels::reloadLabelsFromConfig();
+
+        if (isBundle && root["customThemes"].isObject()) {
+            std::error_code ec;
+            std::filesystem::create_directories(customThemeDir(), ec);
+            for (auto const& themeEntry : root["customThemes"]) {
+                auto name = themeEntry.getKey();
+                if (!name || !themeEntry.isObject()) continue;
+                // Never let a file name from the settings file escape the folder.
+                auto fileName = std::filesystem::path(*name).filename();
+                if (fileName.empty() || fileName.extension() != ".json") continue;
+                if (geode::utils::file::writeStringSafe(customThemeDir() / fileName, themeEntry.dump(2)).isOk())
+                    ++summary.customThemes;
+            }
+        }
+
+        if (isBundle && root["theme"].isObject()) {
+            auto temporaryTheme = geode::Mod::get()->getSaveDir() / "theme-import.json";
+            auto savedTheme = geode::utils::file::writeStringSafe(temporaryTheme, root["theme"].dump(2));
+            if (savedTheme.isOk() && reverb::ui::ThemeManager::get()->loadTheme(temporaryTheme)) {
+                reverb::ui::ThemeManager::get()->saveTheme();
+                summary.theme = true;
+            }
+            std::error_code ec;
+            std::filesystem::remove(temporaryTheme, ec);
+        }
+
+        config::save();
+        return geode::Ok(summary);
+    }
+}
 static bool s_initialDisplayModeQueued = false;
 
 static void applyDisplayMode(std::string const& mode) {
@@ -255,8 +425,14 @@ static size_t importMenuSettings(MenuSettingsSource const& source) {
             for (auto const& entry : *node) {
                 if (++visited >= 50000) break;
                 auto key = entry.getKey();
+                if (key && settings_transfer::isLocalOnlySetting(*key)) {
+                    // Eclipse shares key names with us; its window positions
+                    // and upgrade markers must not overwrite ours.
+                    continue;
+                }
                 if (key && current.contains(*key) && current[*key].type() == entry.type()) {
                     current.set(*key, entry);
+                    config::invalidateFastBool(*key);
                     config::executeCallbacks(*key);
                     ++imported;
                 } else if (entry.isObject() || entry.isArray()) {
@@ -292,6 +468,8 @@ static size_t importMenuSettings(MenuSettingsSource const& source) {
         if (!storage.contains(target) || storage[target].type() != value.type()) return false;
         auto key = std::string(target);
         storage.set(key, std::move(value));
+        // Bool reads are cached; without this the feature keeps its old state.
+        config::invalidateFastBool(key);
         config::executeCallbacks(key);
         ++imported;
         return true;
@@ -985,17 +1163,7 @@ $on_mod(Loaded) {
                     if (!result) return;
                     auto path = std::move(result).unwrap();
                     if (!path) return;
-                    auto output = *path;
-                    if (output.extension() != ".json") output.replace_extension(".json");
-                    reverb::ui::ThemeManager::get()->saveTheme();
-                    matjson::Value bundle = matjson::Value::object();
-                    bundle.set("format", "reverb.settings");
-                    bundle.set("version", 1);
-                    bundle.set("config", config::getStorage());
-                    auto themePath = geode::Mod::get()->getSaveDir() / "theme.json";
-                    auto theme = geode::utils::file::readJson(themePath);
-                    if (theme.isOk() && theme.unwrap().isObject()) bundle.set("theme", theme.unwrap());
-                    auto written = geode::utils::file::writeStringSafe(output, bundle.dump(2));
+                    auto written = settings_transfer::exportTo(*path);
                     if (written.isErr()) {
                         geode::Notification::create("Settings export failed", geode::NotificationIcon::Error)->show();
                         geode::log::error("Failed to export Reverb settings: {}", written.unwrapErr());
@@ -1015,49 +1183,29 @@ $on_mod(Loaded) {
                         auto path = std::move(result).unwrap();
                         if (!path) return;
                         reverb::ui::Engine::queueAfterDrawing([path = *path] {
-                            auto parsed = geode::utils::file::readJson(path);
-                            if (parsed.isErr() || !parsed.unwrap().isObject()) {
-                                geode::Notification::create("Invalid Reverb settings file", geode::NotificationIcon::Error)->show();
+                            auto result = settings_transfer::importFrom(path);
+                            if (result.isErr()) {
+                                geode::Notification::create(result.unwrapErr(), geode::NotificationIcon::Error)->show();
                                 return;
                             }
-                            auto const& root = parsed.unwrap();
-                            auto format = root["format"].as<std::string>();
-                            bool isBundle = format.isOk() &&
-                                (format.unwrap() == "reverb.settings");
-                            auto const& values = isBundle ? root["config"] : root;
-                            if (!values.isObject()) {
-                                geode::Notification::create("Settings file has no valid config object", geode::NotificationIcon::Error)->show();
-                                return;
-                            }
-                            auto& current = config::getStorage();
-                            size_t imported = 0;
-                            for (auto const& entry : values) {
-                                auto key = entry.getKey();
-                                if (!key || !current.contains(*key) || current[*key].type() != entry.type()) continue;
-                                current.set(*key, entry);
-                                config::executeCallbacks(*key);
-                                ++imported;
-                            }
-                            bool themeImported = false;
-                            if (isBundle && root["theme"].isObject()) {
-                                auto temporaryTheme = geode::Mod::get()->getSaveDir() / "theme-import.json";
-                                auto savedTheme = geode::utils::file::writeStringSafe(temporaryTheme, root["theme"].dump(2));
-                                if (savedTheme.isOk() && reverb::ui::ThemeManager::get()->loadTheme(temporaryTheme)) {
-                                    reverb::ui::ThemeManager::get()->saveTheme();
-                                    themeImported = true;
-                                }
-                                std::error_code ec;
-                                std::filesystem::remove(temporaryTheme, ec);
-                            }
-                            config::save();
-                            geode::Notification::create(fmt::format("Imported {} compatible settings{}", imported,
-                                themeImported ? " and the selected theme" : ""), geode::NotificationIcon::Info)->show();
+                            auto const summary = result.unwrap();
+                            geode::log::info(
+                                "Settings import: {} applied, {} reset to default, {} kept (type mismatch), {} custom themes, theme={}",
+                                summary.applied, summary.resetToDefault, summary.skipped, summary.customThemes, summary.theme);
+                            // The menu's widgets were built from the old values.
+                            if (auto* cocos = reverb::ui::cocos::CocosRenderer::get()) cocos->refreshPage();
+                            std::string message = fmt::format("Imported {} settings", summary.applied);
+                            if (summary.theme) message += " and the theme";
+                            if (summary.customThemes > 0)
+                                message += fmt::format(" (+{} custom theme{}, listed after a restart)",
+                                    summary.customThemes, summary.customThemes == 1 ? "" : "s");
+                            geode::Notification::create(message, geode::NotificationIcon::Success)->show();
                         });
                     }
                 );
             };
             geode::createQuickPopup("Import Reverb Settings",
-                "Matching settings in this file will replace their current values. Continue?",
+                "Your settings will be replaced with the ones in this file, including which modules are on. Continue?",
                 "Cancel", "Choose File", [importSettingsFrom](auto*, bool confirmed) {
                     if (confirmed) importSettingsFrom();
                 });

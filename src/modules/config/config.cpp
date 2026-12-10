@@ -59,11 +59,51 @@ namespace reverb::config {
         return encoded < 0 ? defaultValue : (encoded != 0);
     }
 
+    struct CachedNumber {
+        bool valid = false;
+        double value = 0.0;
+    };
+    using FastNumberMap = std::unordered_map<std::string, CachedNumber, TransparentStringHash, std::equal_to<>>;
+
+    FastNumberMap& getFastNumberCache() {
+        static FastNumberMap cache;
+        return cache;
+    }
+
+    bool getFastNumber(std::string_view key, double& out) {
+        auto& cache = getFastNumberCache();
+        if (auto it = cache.find(key); it != cache.end()) {
+            out = it->second.value;
+            return it->second.valid;
+        }
+        CachedNumber entry;
+        if (auto res = getStorage().get(key); res && res.unwrap().isNumber()) {
+            if (auto val = res.unwrap().as<double>(); val) {
+                entry.valid = true;
+                entry.value = val.unwrap();
+            }
+        }
+        cache.emplace(std::string(key), entry);
+        out = entry.value;
+        return entry.valid;
+    }
+
+    // Every write path (set, erase) comes through here, so this is the one
+    // place both caches drop a changed key.
     void invalidateFastBool(std::string_view key) {
         auto& cache = getFastBoolCache();
         if (auto it = cache.find(key); it != cache.end()) {
             cache.erase(it);
         }
+        auto& numbers = getFastNumberCache();
+        if (auto it = numbers.find(key); it != numbers.end()) {
+            numbers.erase(it);
+        }
+    }
+
+    void clearFastCaches() {
+        getFastBoolCache().clear();
+        getFastNumberCache().clear();
     }
 
     bool getFastTempBool(std::string_view key, bool defaultValue) {
@@ -121,7 +161,7 @@ namespace reverb::config {
 
         geode::log::debug("Loaded config file");
         storage = std::move(res).unwrap();
-        getFastBoolCache().clear();
+        clearFastCaches();
         return true;
     }
 
@@ -214,6 +254,17 @@ namespace reverb::config {
             executeCallbacks(name);
         }
         save();
+    }
+
+    void refreshLiveState() {
+        // Everything that reads a bool goes through the fast cache, so a bulk
+        // change to storage must clear it, then every feature's delegate runs
+        // once so hooks, overlays and labels match the new values.
+        clearFastCaches();
+        for (auto const& [name, callbacks] : getCallbacks()) {
+            (void)callbacks;
+            executeCallbacks(name);
+        }
     }
 
     void deleteProfile(std::string_view profile) {

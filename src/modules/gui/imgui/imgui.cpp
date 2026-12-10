@@ -335,6 +335,11 @@ namespace reverb::ui::imgui {
         if (life::isOverlayVisible()) {
             ImGuiCocos::get().setInputMode(ImGuiCocos::InputMode::Blocking);
             life::renderOverlayFrame();
+        } else {
+            // Life can close itself (X button, Escape, end of its close
+            // animation). Nothing calls renderOverlayFrame after that, so
+            // release its blur, cursor and input capture from here.
+            life::syncOverlayState();
         }
         #ifdef REVERB_DEBUG_BUILD
         showTracingPopup();

@@ -75,7 +75,7 @@ namespace lifeui {
         void setViewportSize(int w, int h);
         Q_INVOKABLE void setPanelVisibleState(bool vis);
         Q_INVOKABLE QVariantMap loadPanelGeometry() const;
-        Q_INVOKABLE void savePanelGeometry(double x, double y, double width, double height);
+        Q_INVOKABLE void savePanelGeometry(double x, double y, double width, double height, bool maximized = false);
 
         double totalHours() const { return m_totalPlaytimeSec / 3600.0; }
         double totalDays() const { return m_totalPlaytimeSec / 86400.0; }
@@ -135,6 +135,7 @@ namespace lifeui {
 
         Q_INVOKABLE void reloadData();
         Q_INVOKABLE QVariantList getActivitySeries(int rangeMode) const; // 0=7d, 1=30d, 2=12m, 3=AllTime
+        Q_INVOKABLE QVariantMap getTodaySummary() const;
         Q_INVOKABLE QVariantList getHeatmapData() const;
         Q_INVOKABLE QVariantList getMilestonesList() const;
         Q_INVOKABLE QVariantList getRecordsList() const;
@@ -235,5 +236,6 @@ namespace lifeui {
         int m_viewportWidth = 1280;
         int m_viewportHeight = 720;
         bool m_panelVisible = false;
+        bool m_reloadPending = false;
     };
 }

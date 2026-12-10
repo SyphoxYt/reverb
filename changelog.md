@@ -1,5 +1,46 @@
 # Reverb — Changelog
 
+## v1.1.4 — Smoother gameplay, Frame Extrapolation rework, and complete settings sharing
+
+### Added
+- **Reverb Life: Today card.** A ring shows how much of your usual day you've played (based on the days you actually play), with today's attempts, deaths, survival rate, and this week compared with last week.
+- **Reverb Life: Career Rank.** A level and tier (Rookie → Jumper → Climber → Grinder → Veteran → Elite → Master → Legend) earned from playtime, clears, attempts, badges, and your longest streak, with a progress ring to the next level.
+- **Reverb Life: greeting and clock** at the top of the Overview.
+- **Animated version watermark:** the bottom-right version stamp slides and fades in when the menu opens, draws an accent underline, and plays in reverse when the menu closes, in step with the windows.
+- **No Wave Trail Pulse** in Custom Wave Trail settings. Keeps the wave trail at a fixed width instead of pulsing to the music, and works together with Scale, Legacy Wave Trail, and Level → No Pulse (which used to shrink the trail to the orb size). Anyone who had turned the old "Wave Trail Pulse" switch off gets this enabled automatically.
+- Settings exports now include every custom theme made with **Custom Themes**, so the other player gets them too.
+- Reverb Life now remembers whether it was maximized.
+
+### Reworked
+- **Panel layout redesign.** New header with a pulsing status dot, the active tab's name, the version, and a round close button; a navigation rail with a smoothly sliding selection and hover highlight and a dot on tabs that match your search; a content area with a section title whose underline draws in on tab change; an accent edge glow and a slow highlight along the top. Ultrawide screens get a sensibly proportioned panel instead of a very wide one.
+- **Frame Extrapolation** now predicts at draw time instead of during the physics update. The player, camera, ground, middleground, and background are moved to where they will be at the moment the frame is shown, drawn, then put back exactly as they were, so physics never sees the prediction. The old version moved only the icon, clamped away half of every tick and left the camera stepping in tick-sized jumps, which looked like random speed changes. It respects Physics Bypass, CBF Extrapolate, pausing, death, respawns, the level flip animation, and the end of the level.
+- **Settings import** now makes your settings match the file exactly: every setting in the file is applied (including ones you had never changed), settings the exporter never changed go back to their defaults, and modules the exporter didn't use are turned off. Values with the wrong type are ignored instead of breaking a feature, and window positions and one-time upgrade markers stay local. Keybinds, labels, and the menu update immediately.
+- **Settings export** skips data that only makes sense on the exporting computer (window positions, list indexes, upgrade markers) and records the Reverb version it came from.
+
+### Fixed
+- **Themes flickering and stuttering when picked** (worst in Panel). Each theme file carried its own UI scale, font, and font size, so every switch resized the menu and rebuilt the font texture, which showed a blank frame. Switching themes now only changes colors and keeps your scale and font.
+- **Panel layout bugs:** the window was nudged every frame to fake a slide-in, which fought with dragging and made it drift; dragging could start when pressing the close button; and module content stayed fully opaque while the panel faded. Opening now fades cleanly, dragging only starts from empty header space, and everything fades together.
+- **Settings popups (e.g. Status label settings) glitching when closing the menu.** While the windows flew off-screen, the popup was clamped to the screen edge, then vanished all at once. It now moves out with its window.
+- **Cheat Indicator gap to the labels below it at larger sizes (seen on 2560×1080).** Its box kept empty space under the dot that grew with the indicator's size. That space is now trimmed to the dot, while the dot stays at the same spot at the top of the screen as before.
+- **Stretched Resolution glitching at the start of attempts.** Every respawn and resume turned off the "fix the view if the game resets it" check for 0.35 s; it now stays on and repairs the view immediately. Entering a level also applies the stretch on the first frame instead of after a delay.
+- **Settings resetting to 0 instead of their default** when a setting was removed (for example by an import or reset): Physics Bypass could read 0 TPS. Cached settings now fall back to the feature's real default.
+- **Lag after opening and closing Reverb Life.** Its Qt runtime shares Geometry Dash's message loop; once opened, it kept re-reading the whole career file every 2.5 s and on every tracker save, and kept its looping animations running while closed. All of that now stops when the dashboard closes, and a pending refresh runs once when it is reopened.
+- **Blur, cursor, and menu input staying active after closing Reverb Life** with its X button, Escape, or the end of its close animation. The background blur kept rendering the whole scene twice per frame, which was a large part of the lag after closing.
+- **Reverb Life position and size not being remembered.** The layout was saved but never loaded back, and at startup the window's width arrived before its height, so the first "keep on screen" pass ran against a 1-pixel-tall window, shrank and moved the panel, and that result replaced your layout. Life now keeps the layout you chose separately from what fits on screen: it is only changed by dragging, resizing, or maximizing, is saved shortly after you stop, and is restored exactly the next time you open Life or start the game.
+- Reverb Life's runtime is now re-extracted whenever the packaged copy changes, not only when its size or the mod version changes, so an old Life DLL can't keep running after an update.
+- **Custom icon colors reverting after one attempt** when changed from the pause menu's icon kit. The level re-applied the colors it started with on every reset; your chosen colors, second color, and glow are now re-applied each attempt.
+- **Custom Particle Color not visibly working.** It recolored only 4 of the player's 11 emitters; the cube ground dust, ship and UFO fire, robot boost, landing puffs, and vehicle ground particles kept their stock colors. All 11 are now covered, including particles already on screen.
+- Custom Particle Color's **Color Mode**, **Fade Color A**, **Fade Color B**, and **Fade Speed** showed raw setting names; they now have proper names.
+- **Cheat Indicator disappearing or jumping after changing its scale.** Its box was re-shrunk from the already-shrunk height on every scale change, collapsing it after a few edits. It now always starts from the label's real height.
+- **Settings import turning random modules on and causing lag.** Imported values were written behind the cache that every on/off check reads, so features stayed in their old state while the menu showed the new one. The first-launch Mega Hack / Eclipse import had the same problem and could also copy Eclipse's window positions and internal markers into Reverb; both are fixed.
+
+### Performance
+- **Faster setting reads everywhere.** Settings are stored as one long list that was searched by name on every read (about 400 entries), and features read their speeds, sizes, and percentages every frame. Number settings are now cached like on/off settings, which cuts a lot of per-frame work across all modules.
+- **Reverb Life renders only when something changes.** Endless pulse and shimmer animations kept it redrawing and copying a full-screen frame to the game every frame while open; they now play a few times when Life opens and then rest.
+- Custom Particle Color's per-particle hook (it runs for every particle on screen, every frame) is now only installed while the feature is on.
+- Reverb Life's tracker no longer rebuilds the whole career save on the game thread every 12 s while you play; it saves at respawn instead, with a 2-minute safety save for very long attempts.
+- Labels skip the variable refresh entirely when only the Cheat Indicator is shown, and refresh level information (name, rating, orbs, best) 4 times per second instead of every frame.
+
 ## v1.1.2 — Life stability, gameplay overhead, and ultrawide support
 
 ### Fixed

@@ -80,8 +80,9 @@ namespace reverb::ui::imgui {
         auto isOpen = ImGui::IsPopupOpen(popupName.c_str());
         auto stateIt = s_settingsPopupPositions.find(id);
 
-        if (renderer && renderer->isClosing() && isOpen &&
-            stateIt != s_settingsPopupPositions.end() && stateIt->second.active) {
+        bool const followingOwner = renderer && renderer->isClosing() && isOpen &&
+            stateIt != s_settingsPopupPositions.end() && stateIt->second.active;
+        if (followingOwner) {
             auto const delta = ImVec2(ownerPosition.x - stateIt->second.ownerPosition.x,
                                       ownerPosition.y - stateIt->second.ownerPosition.y);
             ImGui::SetNextWindowPos(ImVec2(stateIt->second.popupPosition.x + delta.x,
@@ -113,6 +114,14 @@ namespace reverb::ui::imgui {
             popupName.c_str(),
             isLabelPopup ? ImGuiWindowFlags_AlwaysVerticalScrollbar : ImGuiWindowFlags_None
         );
+        if (begun && followingOwner) {
+            // Closing: ride along with the window that owns this popup. The
+            // on-screen clamp below used to run here too and pinned wide popups
+            // (label settings) to the screen edge while their window flew off,
+            // then they vanished all at once. Keep the last open position as the
+            // reference so the offset stays the same for the whole animation.
+            return true;
+        }
         if (begun) {
             // Popups are allowed to auto-size from their contents. Keep their
             // final rectangle inside the actual viewport even when a long

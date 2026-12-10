@@ -11,6 +11,7 @@
 #include <Geode/modify/CharacterColorPage.hpp>
 #include <Geode/modify/GJGarageLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
+#include <Geode/modify/PlayLayer.hpp>
 #include <Geode/ui/BasedButtonSprite.hpp>
 
 namespace reverb::hacks::Player {
@@ -84,6 +85,11 @@ namespace reverb::hacks::Player {
             plr->updatePlayerGlow();
         }
 
+        // Set once the icon kit is used from the pause menu. The level keeps
+        // its own copy of the colours it started with and puts them back on
+        // every reset, so after an edit we re-apply ours each new attempt.
+        bool s_iconsEditedInLevel = false;
+
         void syncPlayLayerPlayers() {
             auto* pl = PlayLayer::get();
             auto* gm = GameManager::get();
@@ -92,6 +98,23 @@ namespace reverb::hacks::Player {
             if (pl->m_player2) {
                 syncPlayerFromGameManager(pl->m_player2, gm);
             }
+        }
+
+        // Colours only: icon frames survive a reset, and reloading textures
+        // on every respawn would add a hitch to each attempt.
+        void reapplyPlayerColors(PlayerObject* plr, GameManager* gm) {
+            if (!plr || !gm) return;
+            auto c1 = gm->colorForIdx(gm->getPlayerColor());
+            auto c2 = gm->colorForIdx(gm->getPlayerColor2());
+            auto glowCol = gm->colorForIdx(gm->getPlayerGlowColor());
+            plr->m_playerColor1 = c1;
+            plr->m_playerColor2 = c2;
+            plr->setColor(c1);
+            plr->setSecondColor(c2);
+            plr->m_hasGlow = gm->getPlayerGlow();
+            plr->m_glowColor = glowCol;
+            plr->setGlowColor(glowCol);
+            plr->updatePlayerGlow();
         }
     }
 
@@ -162,6 +185,21 @@ namespace reverb::hacks::Player {
         }
     };
 
+    class $modify(PauseIconKitPlayLayerHook, PlayLayer) {
+        bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+            s_iconsEditedInLevel = false;
+            return PlayLayer::init(level, useReplay, dontCreateObjects);
+        }
+
+        void resetLevel() override {
+            PlayLayer::resetLevel();
+            if (!s_iconsEditedInLevel) return;
+            auto* gm = GameManager::get();
+            reapplyPlayerColors(m_player1, gm);
+            if (m_player2) reapplyPlayerColors(m_player2, gm);
+        }
+    };
+
     class $modify(PauseIconKitCCLayerHook, cocos2d::CCLayer) {
         void onEnter() override {
             if (auto* pl = geode::cast::typeinfo_cast<PlayLayer*>(this)) {
@@ -184,6 +222,7 @@ namespace reverb::hacks::Player {
 
         void onBack(cocos2d::CCObject* sender) {
             if (PlayLayer::get()) {
+                s_iconsEditedInLevel = true;
                 syncPlayLayerPlayers();
                 cocos2d::CCDirector::get()->popSceneWithTransition(
                     0.5f,
@@ -252,6 +291,7 @@ namespace reverb::hacks::Player {
             auto* gm = GameManager::get();
             auto* plr = getTargetPlayer(PlayLayer::get());
             if (!gm || !plr) return;
+            s_iconsEditedInLevel = true;
 
             auto col = gm->colorForIdx(sender->getTag());
             if (m_colorMode == 0) {

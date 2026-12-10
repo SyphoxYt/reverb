@@ -115,6 +115,9 @@ namespace reverb::life {
         std::filesystem::path m_backupPath;
         std::filesystem::path m_actionsPath;
         void consumePendingActionsLocked();
+        // Folds pending playtime into today's bucket and writes the save in
+        // the background. Caller must hold m_mutex.
+        void flushPeriodicSaveLocked();
 
         std::unordered_map<std::string, LevelStats> m_levels;
         std::unordered_map<std::string, DailyActivity> m_daily;

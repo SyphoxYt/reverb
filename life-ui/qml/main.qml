@@ -30,6 +30,21 @@ Item {
     property real panelH: 660
     property bool _posInitialized: false
 
+    // Where the player put the panel (loaded from the save, changed only by
+    // dragging, resizing or maximizing). panelX/Y/W/H above are what is on
+    // screen right now: the wanted layout clamped to the current window.
+    //
+    // Keeping them apart fixes "Life doesn't remember where I closed it".
+    // At startup the width arrives before the height, so the first clamp ran
+    // against a 1px-tall window, shrank the panel to its minimum and moved it,
+    // and that clamped result then replaced the saved layout.
+    property real wantX: 0
+    property real wantY: 0
+    property real wantW: 0
+    property real wantH: 0
+    property bool hasWant: false
+    property bool _clamping: false
+
     readonly property int resizeMargin: 8
     function clampPanelWidth(value, available) {
         available = Math.max(1, available)
@@ -51,27 +66,78 @@ Item {
     ]
 
     function clampPanelBounds() {
-        var vw = Math.max(1, root.width)
-        var vh = Math.max(1, root.height)
+        // Until both dimensions are real there is nothing sensible to fit to.
+        if (root.width < 200 || root.height < 200) return
+        var vw = root.width
+        var vh = root.height
         if (!_posInitialized) {
+            var saved = LifeBackend.loadPanelGeometry()
+            if (saved.valid && saved.width > 0 && saved.height > 0) {
+                wantW = saved.width
+                wantH = saved.height
+                wantX = saved.x
+                wantY = saved.y
+                hasWant = true
+                isMaximized = saved.maximized === true
+            }
+            _posInitialized = true
+        }
+
+        _clamping = true
+        if (hasWant) {
+            // Fit the wanted layout into this window without changing it, so a
+            // smaller window (or a startup frame) can never erase it.
+            panelW = clampPanelWidth(wantW, vw - 24)
+            panelH = clampPanelHeight(wantH, vh - 24)
+            var mx = Math.min(12, Math.max(0, (vw - panelW) / 2))
+            var my = Math.min(12, Math.max(0, (vh - panelH) / 2))
+            panelX = Math.max(mx, Math.min(vw - panelW - mx, wantX))
+            panelY = Math.max(my, Math.min(vh - panelH - my, wantY))
+        } else {
+            // First run: centred default.
             panelW = Math.min(1120, Math.round(vw * 0.86))
             panelH = Math.min(720, Math.round(vh * 0.86))
             panelX = Math.round((vw - panelW) / 2)
             panelY = Math.round((vh - panelH) / 2)
-            _posInitialized = true
-            return
         }
-        panelW = clampPanelWidth(panelW, vw - 24)
-        panelH = clampPanelHeight(panelH, vh - 24)
-        var mx = Math.min(12, Math.max(0, (vw - panelW) / 2))
-        var my = Math.min(12, Math.max(0, (vh - panelH) / 2))
-        panelX = Math.max(mx, Math.min(vw - panelW - mx, panelX))
-        panelY = Math.max(my, Math.min(vh - panelH - my, panelY))
+        _clamping = false
     }
 
     onWidthChanged: clampPanelBounds()
     onHeightChanged: clampPanelBounds()
     Component.onCompleted: clampPanelBounds()
+
+    // Called when the player changed the layout: remember it and save it.
+    function savePanelLayout() {
+        if (!_posInitialized) return
+        wantX = panelX
+        wantY = panelY
+        wantW = panelW
+        wantH = panelH
+        hasWant = true
+        LifeBackend.savePanelGeometry(panelX, panelY, panelW, panelH, isMaximized)
+    }
+    Timer {
+        id: geometrySaveTimer
+        interval: 300
+        onTriggered: root.savePanelLayout()
+    }
+    // Only changes the player makes count; refits to the window do not.
+    function queueGeometrySave() {
+        if (_posInitialized && !_clamping && LifeBackend.panelVisible) geometrySaveTimer.restart()
+    }
+    // Flush a pending change right away (closing, game exit).
+    function flushGeometrySave() {
+        if (geometrySaveTimer.running) {
+            geometrySaveTimer.stop()
+            savePanelLayout()
+        }
+    }
+    onPanelXChanged: queueGeometrySave()
+    onPanelYChanged: queueGeometrySave()
+    onPanelWChanged: queueGeometrySave()
+    onPanelHChanged: queueGeometrySave()
+    onIsMaximizedChanged: queueGeometrySave()
 
     function openDashboard() {
         closeFinishTimer.stop()
@@ -89,9 +155,7 @@ Item {
 
     function closeDashboard(forceNow) {
         if (forceNow) {
-            if (root._posInitialized) {
-                LifeBackend.savePanelGeometry(root.panelX, root.panelY, root.panelW, root.panelH)
-            }
+            root.flushGeometrySave()
             closeFinishTimer.stop()
             panelAnim.stop()
             if (badgeModal.isOpen) badgeModal.close()
@@ -102,9 +166,7 @@ Item {
             return
         }
         if (isClosing) return
-        if (root._posInitialized) {
-            LifeBackend.savePanelGeometry(root.panelX, root.panelY, root.panelW, root.panelH)
-        }
+        root.flushGeometrySave()
         if (badgeModal.isOpen) badgeModal.close()
         isClosing = true
         if (Motion.reduced) {
@@ -441,9 +503,13 @@ Item {
                                         radius: 3
                                         color: LiquidTheme.accentCyan
 
+                                        // Life only re-renders (and copies a full frame
+                                        // back to the game) when something animates. An
+                                        // endless pulse kept that running every frame, so
+                                        // it now pulses a few times on open and rests.
                                         SequentialAnimation on opacity {
                                             running: LifeBackend.panelVisible && !Motion.reduced
-                                            loops: Animation.Infinite
+                                            loops: 3
                                             NumberAnimation { from: 1.0; to: 0.35; duration: 900; easing.type: Easing.InOutSine }
                                             NumberAnimation { from: 0.35; to: 1.0; duration: 900; easing.type: Easing.InOutSine }
                                         }

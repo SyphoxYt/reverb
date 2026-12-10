@@ -47,6 +47,10 @@ namespace reverb::hacks::Player {
             auto tab = reverb::ui::MenuTab::find("tab.player");
 
             config::setIfEmpty("player.customwavetrail.pulse", true);
+            // "No Wave Trail Pulse" replaces the old inverted "Wave Trail
+            // Pulse" switch. Carry over anyone who had already turned it off.
+            config::setIfEmpty("player.customwavetrail.nopulse",
+                !config::get<bool>("player.customwavetrail.pulse", true));
             config::setIfEmpty("player.customwavetrail.scale", 1.f);
             config::setIfEmpty("player.customwavetrail.speed", 0.5f);
             config::setIfEmpty("player.customwavetrail.saturation", 100.f);
@@ -67,7 +71,7 @@ namespace reverb::hacks::Player {
 
             tab->addToggle("player.customwavetrail")->handleKeybinds()->setDescription()
                ->addOptions([](auto options) {
-                   options->addToggle("player.customwavetrail.pulse");
+                   options->addToggle("player.customwavetrail.nopulse")->setDescription();
                    options->addInputFloat("player.customwavetrail.scale", 0.f, 25.f, "%.2f");
                    options->addToggle("player.customwavetrail.rainbow")->addOptions([](auto opt) {
                        opt->addInputFloat("player.customwavetrail.speed", 0.f, FLT_MAX, "%.2f");
@@ -254,7 +258,11 @@ namespace reverb::hacks::Player {
                 this->setColor(color.toCCColor3B());
             }
 
-            auto const pulse = config::get<"player.customwavetrail.pulse", bool>(true);
+            // With No Wave Trail Pulse the width ignores the music completely.
+            // It overrides the audio value before GD builds the stroke, so it
+            // also holds for Legacy Wave Trail and for Level > No Pulse, which
+            // would otherwise shrink the trail to the orb size.
+            auto const pulse = !config::get<"player.customwavetrail.nopulse", bool>(false);
             auto const scale = static_cast<float>(std::clamp(
                 config::get<"player.customwavetrail.scale", double>(1.f), 0.0, 25.0
             ));

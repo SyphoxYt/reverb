@@ -213,6 +213,7 @@ namespace reverb::hacks::Labels {
             bool m_isEditor = false;
             bool m_lastActualVisibility = true;
             cocos2d::CCSize m_lastWinSize{};
+            size_t m_textLabelCount = 0;
         };
 
         static void positionAbsoluteLabel(SmartLabel* label, labels::LabelSettings const& setting, cocos2d::CCSize const& winSize) {
@@ -283,6 +284,7 @@ namespace reverb::hacks::Labels {
             }
 
             // Add the labels
+            fields->m_textLabelCount = 0;
             {
                 size_t i = 0;
                 auto winSize = utils::get<cocos2d::CCDirector>()->getWinSize();
@@ -297,6 +299,8 @@ namespace reverb::hacks::Labels {
                     label->setVisible(setting.visible);
                     label->setAlignment(setting.fontAlignment);
                     label->setSettings(&setting);
+                    // Event conditions are scripts too, so they also need variables.
+                    if (!setting.imageLabel || setting.hasEvents()) ++fields->m_textLabelCount;
                     if (setting.imageLabel && !setting.imagePath.empty() &&
                         !label->setImage(setting.imagePath, setting.imageCornerRadius)) {
                         geode::log::warn("Could not load custom label image: {}", setting.imagePath);
@@ -370,7 +374,10 @@ namespace reverb::hacks::Labels {
             if (now - s_lastLabelRefresh < std::chrono::milliseconds(16)) return;
             s_lastLabelRefresh = now;
 
-            labels::VariableManager::get().refetch();
+            // The cheat indicator needs no variables. Skip the whole refresh
+            // when it is the only thing on screen.
+            if (fields->m_textLabelCount > 0)
+                labels::VariableManager::get().refetch();
 
             for (auto& container : fields->m_containers) {
                 container->setVisible(true);
@@ -425,6 +432,7 @@ namespace reverb::hacks::Labels {
         static std::vector<labels::LabelSettings> const DEFAULT_LABELS;
 
         void init() override {
+            s_labelsInstance = this;
             auto tab = reverb::ui::MenuTab::find("tab.labels");
             config::setIfEmpty("labels.visible", true);
             config::setIfEmpty("labels.cheat-indicator.endscreen", true);
@@ -737,7 +745,17 @@ namespace reverb::hacks::Labels {
         }
 
         std::vector<reverb::ui::LabelSettingsComponent*> m_labelToggles;
+        static inline Labels* s_labelsInstance = nullptr;
     };
+
+    // Called after a settings import replaced the "labels" config value. The
+    // menu rows and the in-level labels keep pointers into s_labels, so both
+    // are rebuilt right after the list is swapped.
+    void reloadLabelsFromConfig() {
+        s_labels = config::get<std::vector<labels::LabelSettings>>("labels", Labels::DEFAULT_LABELS);
+        if (Labels::s_labelsInstance) Labels::s_labelsInstance->createLabelComponent();
+        Labels::updateLabels(true);
+    }
 
     std::vector<labels::LabelSettings> const Labels::DEFAULT_LABELS = {
         {"FPS", "FPS: {round(fps)}", false},

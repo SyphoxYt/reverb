@@ -7,6 +7,9 @@
 #include <modules/gui/imgui/imgui.hpp>
 #include <modules/gui/theming/manager.hpp>
 #include <Geode/loader/Mod.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
 
 namespace reverb::ui::imgui {
     namespace {
@@ -219,38 +222,7 @@ namespace reverb::ui::imgui {
             window.draw(hadActions);
         }
 
-        // A quiet version stamp mirrors the reference's low-opacity watermark
-        // without competing with the game or the menu controls.
-        auto const& io = ImGui::GetIO();
-        auto const markScale = ThemeManager::get()->getGlobalScale();
-        auto versionText = geode::Mod::get()->getVersion().toVString();
-        if (!versionText.empty()) versionText.front() = 'v';
-        auto const fontSize = std::clamp(ThemeManager::get()->getFontSize() * markScale * 5.8f, 68.f, 116.f);
-        auto const baseFontSize = std::max(ImGui::GetFontSize(), 1.f);
-        auto const textSize = ImGui::CalcTextSize(versionText.c_str());
-        auto const textWidth = textSize.x * (fontSize / baseFontSize);
-        auto const padX = 16.f * markScale;
-        auto const padY = 9.f * markScale;
-        auto const width = std::min(std::max(0.f, io.DisplaySize.x - 12.f * markScale), textWidth + padX * 2.f);
-        auto const height = fontSize + padY * 2.f;
-        auto const min = ImVec2(std::max(6.f * markScale, io.DisplaySize.x - width - 8.f * markScale),
-                                std::max(6.f * markScale, io.DisplaySize.y - height - 8.f * markScale));
-        auto const max = ImVec2(min.x + width, min.y + height);
-        auto* watermark = ImGui::GetForegroundDrawList();
-        watermark->AddRectFilled(min, max, IM_COL32(18, 19, 28, 92));
-        // A restrained four-pass offset gives the version mark a bold weight
-        // even when a bold font atlas is not available in the active theme.
-        constexpr std::array<ImVec2, 8> boldOffsets = {{
-            {1.f, 0.f}, {-1.f, 0.f}, {0.f, 1.f}, {0.f, -1.f},
-            {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}
-        }};
-        for (auto const& offset : boldOffsets) {
-            watermark->AddText(nullptr, fontSize,
-                ImVec2(min.x + padX + offset.x, min.y + padY + offset.y),
-                IM_COL32(196, 197, 207, 32), versionText.c_str());
-        }
-        watermark->AddText(nullptr, fontSize, ImVec2(min.x + padX, min.y + padY),
-                           IM_COL32(196, 197, 207, 112), versionText.c_str());
+        drawWatermark();
 
         // Arrange panels once for a fresh layout. Re-stacking every frame makes
         // manually dragged windows snap back as soon as the mouse is released.
@@ -318,6 +290,72 @@ namespace reverb::ui::imgui {
 
         if (m_actions.empty()) {
             m_canForceKeyboardFocus = false;
+        }
+    }
+
+    // Bottom-right version stamp. It slides in from the right edge and fades
+    // up when the menu opens, an accent underline draws itself in after the
+    // text, and the whole thing plays backwards when the menu closes. It uses
+    // the same duration setting as the windows so both finish together.
+    void TabbedLayout::drawWatermark() {
+        auto const& io = ImGui::GetIO();
+        bool const open = Engine::get().isToggled();
+        bool const animate = config::get<bool>("menu.animateWindows", true);
+        float const duration = animate
+            ? static_cast<float>(std::clamp(config::get("menu.animationDuration", 0.3), 0.05, 10.0)) * 1.15f
+            : 0.f;
+        float const step = duration > 0.f ? std::clamp(io.DeltaTime, 0.f, 0.05f) / duration : 1.f;
+        m_watermarkProgress = std::clamp(m_watermarkProgress + (open ? step : -step), 0.f, 1.f);
+        if (m_watermarkProgress <= 0.001f) return;
+
+        // Opening eases out (fast then settles); closing eases in, so the
+        // stamp leaves quickly instead of lingering behind the windows.
+        float const p = m_watermarkProgress;
+        float const ease = open ? 1.f - std::pow(1.f - p, 3.f) : p * p * p;
+        float const lineEase = std::clamp((p - 0.35f) / 0.65f, 0.f, 1.f);
+        float const lineT = 1.f - std::pow(1.f - lineEase, 3.f);
+
+        auto const markScale = ThemeManager::get()->getGlobalScale();
+        auto versionText = geode::Mod::get()->getVersion().toVString();
+        if (!versionText.empty()) versionText.front() = 'v';
+        auto const fontSize = std::clamp(ThemeManager::get()->getFontSize() * markScale * 5.8f, 68.f, 116.f);
+        auto const baseFontSize = std::max(ImGui::GetFontSize(), 1.f);
+        auto const textSize = ImGui::CalcTextSize(versionText.c_str());
+        auto const textWidth = textSize.x * (fontSize / baseFontSize);
+        auto const padX = 16.f * markScale;
+        auto const padY = 9.f * markScale;
+        auto const width = std::min(std::max(0.f, io.DisplaySize.x - 12.f * markScale), textWidth + padX * 2.f);
+        auto const height = fontSize + padY * 2.f;
+        float const slide = (1.f - ease) * 48.f * markScale;
+        auto const min = ImVec2(std::max(6.f * markScale, io.DisplaySize.x - width - 8.f * markScale) + slide,
+                                std::max(6.f * markScale, io.DisplaySize.y - height - 8.f * markScale));
+        auto const max = ImVec2(min.x + width, min.y + height);
+        auto const alpha = [ease](int value) { return static_cast<int>(static_cast<float>(value) * ease); };
+
+        auto* watermark = ImGui::GetForegroundDrawList();
+        watermark->AddRectFilled(min, max, IM_COL32(18, 19, 28, alpha(92)), 6.f * markScale);
+        // A restrained eight-pass offset gives the version mark a bold weight
+        // even when a bold font atlas is not available in the active theme.
+        constexpr std::array<ImVec2, 8> boldOffsets = {{
+            {1.f, 0.f}, {-1.f, 0.f}, {0.f, 1.f}, {0.f, -1.f},
+            {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}
+        }};
+        for (auto const& offset : boldOffsets) {
+            watermark->AddText(nullptr, fontSize,
+                ImVec2(min.x + padX + offset.x, min.y + padY + offset.y),
+                IM_COL32(196, 197, 207, alpha(32)), versionText.c_str());
+        }
+        watermark->AddText(nullptr, fontSize, ImVec2(min.x + padX, min.y + padY),
+                           IM_COL32(196, 197, 207, alpha(112)), versionText.c_str());
+
+        if (lineT > 0.f) {
+            auto accent = static_cast<ImVec4>(ThemeManager::get()->getTitleBackgroundColor());
+            accent.w = 0.55f * ease;
+            float const lineY = max.y - 4.f * markScale;
+            float const lineX0 = min.x + padX;
+            float const lineW = (width - padX * 2.f) * lineT;
+            watermark->AddRectFilled(ImVec2(lineX0, lineY), ImVec2(lineX0 + lineW, lineY + 2.f * markScale),
+                ImGui::GetColorU32(accent), 1.f * markScale);
         }
     }
 

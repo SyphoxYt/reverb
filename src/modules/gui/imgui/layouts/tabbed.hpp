@@ -34,5 +34,10 @@ namespace reverb::ui::imgui {
         bool m_restackAfterScaleChange = false;
         ImVec2 m_lastDisplaySize{};
         float m_lastGlobalScale = 1.f;
+        // 0 = hidden, 1 = fully shown. Drives the version watermark's
+        // open/close animation alongside the windows.
+        float m_watermarkProgress = 0.f;
+
+        void drawWatermark();
     };
 }

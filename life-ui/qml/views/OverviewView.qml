@@ -11,11 +11,262 @@ Flickable {
 
     signal navigateRequested(int sectionIndex)
 
+    // ---- Today + Career Rank data ------------------------------------------
+    property var today: LifeBackend.getTodaySummary()
+    property date now: new Date()
+
+    Connections {
+        target: LifeBackend
+        function onDataUpdated() { view.today = LifeBackend.getTodaySummary() }
+        function onPanelVisibilityChanged() {
+            if (LifeBackend.panelVisible) {
+                view.today = LifeBackend.getTodaySummary()
+                view.now = new Date()
+            }
+        }
+    }
+
+    // Clock for the greeting. Only ticks while the dashboard is on screen.
+    Timer {
+        interval: 30000
+        repeat: true
+        running: LifeBackend.panelVisible && view.visible
+        onTriggered: view.now = new Date()
+    }
+
+    readonly property string greeting: {
+        var h = now.getHours()
+        if (h < 5) return "Late night grind"
+        if (h < 12) return "Good morning"
+        if (h < 18) return "Good afternoon"
+        return "Good evening"
+    }
+
+    // Career rank: XP from everything you've done, levels get steadily
+    // further apart (cumulative 250 * level^1.6).
+    readonly property real careerXp: LifeBackend.totalHours * 120
+        + LifeBackend.completedLevels * 400
+        + LifeBackend.totalAttempts
+        + LifeBackend.unlockedBadgesCount * 150
+        + LifeBackend.longestStreak * 50
+    function xpForLevel(l) { return 250 * Math.pow(l, 1.6) }
+    readonly property int careerLevel: Math.floor(Math.pow(Math.max(0, careerXp) / 250, 1 / 1.6))
+    readonly property real careerProgress: {
+        var lo = xpForLevel(careerLevel)
+        var hi = xpForLevel(careerLevel + 1)
+        return hi > lo ? Math.max(0, Math.min(1, (careerXp - lo) / (hi - lo))) : 0
+    }
+    readonly property var careerTier: {
+        var l = careerLevel
+        if (l >= 110) return { name: "Legend",  color: "#FF5E9A" }
+        if (l >= 80)  return { name: "Master",  color: "#B98CFF" }
+        if (l >= 55)  return { name: "Elite",   color: "#5EC8FF" }
+        if (l >= 35)  return { name: "Veteran", color: "#47DF8C" }
+        if (l >= 20)  return { name: "Grinder", color: "#F7C348" }
+        if (l >= 10)  return { name: "Climber", color: "#FF9F43" }
+        if (l >= 5)   return { name: "Jumper",  color: "#9FB4CC" }
+        return { name: "Rookie", color: "#74839B" }
+    }
+
+    function shortDuration(sec) {
+        if (sec < 60) return Math.round(sec) + "s"
+        var m = Math.floor(sec / 60)
+        if (m < 60) return m + "m"
+        var h = Math.floor(m / 60)
+        var r = m % 60
+        return r > 0 ? (h + "h " + r + "m") : (h + "h")
+    }
+
     ColumnLayout {
         id: col
         width: view.width - 8
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 16
+
+        // Greeting line
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 2
+            spacing: 10
+            Text {
+                text: view.greeting
+                color: LiquidTheme.textPrimary
+                font.family: LiquidTheme.displayFont
+                font.pixelSize: 20
+                font.weight: Font.Bold
+            }
+            Text {
+                text: Qt.formatTime(view.now, "hh:mm") + "  ·  " + Qt.formatDate(view.now, "dddd, MMM d")
+                color: LiquidTheme.textMuted
+                font.family: LiquidTheme.bodyFont
+                font.pixelSize: 12
+                Layout.alignment: Qt.AlignBottom
+                Layout.bottomMargin: 3
+            }
+            Item { Layout.fillWidth: true }
+        }
+
+        // Today + Career Rank
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: LiquidTheme.gapGrid
+
+            GlassSurface {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 3
+                implicitHeight: 138
+                radius: LiquidTheme.radiusCard
+                elevation: 1
+                enterIndex: 0
+                accentGlow: Qt.rgba(LiquidTheme.accentCyan.r, LiquidTheme.accentCyan.g, LiquidTheme.accentCyan.b, 0.10)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    spacing: 18
+
+                    ProgressRing {
+                        Layout.preferredWidth: 100
+                        Layout.preferredHeight: 100
+                        value: view.today.dayProgress || 0
+                        color: LiquidTheme.accentCyan
+                        centerText: view.shortDuration(view.today.playtimeSec || 0)
+                        centerSubText: "TODAY"
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Text {
+                            text: "TODAY'S SESSION"
+                            color: LiquidTheme.accentCyan
+                            font.family: LiquidTheme.bodyFont
+                            font.pixelSize: 11
+                            font.weight: Font.Bold
+                            font.letterSpacing: 1.4
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: (view.today.averageSec || 0) > 0
+                                ? ((view.today.dayProgress || 0) >= 1
+                                    ? "Past your usual day of " + view.shortDuration(view.today.averageSec)
+                                    : Math.round(100 * (view.today.dayProgress || 0)) + "% of your usual " + view.shortDuration(view.today.averageSec))
+                                : "Play a level to start today's tracking"
+                            color: LiquidTheme.textSecondary
+                            font.family: LiquidTheme.bodyFont
+                            font.pixelSize: 12
+                            elide: Text.ElideRight
+                        }
+
+                        Row {
+                            spacing: 16
+                            Repeater {
+                                model: [
+                                    { k: "Attempts", v: (view.today.attempts || 0).toLocaleString(), c: LiquidTheme.accentViolet },
+                                    { k: "Deaths", v: (view.today.deaths || 0).toLocaleString(), c: LiquidTheme.accentCoral },
+                                    { k: "Survival", v: Math.round(100 * (view.today.survival || 0)) + "%", c: LiquidTheme.accentEmerald }
+                                ]
+                                Column {
+                                    spacing: 1
+                                    Text {
+                                        text: modelData.v
+                                        color: modelData.c
+                                        font.family: LiquidTheme.displayFont
+                                        font.pixelSize: 18
+                                        font.weight: Font.Bold
+                                    }
+                                    Text {
+                                        text: modelData.k.toUpperCase()
+                                        color: LiquidTheme.textMuted
+                                        font.family: LiquidTheme.bodyFont
+                                        font.pixelSize: 9
+                                        font.weight: Font.Bold
+                                        font.letterSpacing: 0.8
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            readonly property real delta: (view.today.weekSec || 0) - (view.today.lastWeekSec || 0)
+                            visible: (view.today.weekSec || 0) > 0 || (view.today.lastWeekSec || 0) > 0
+                            text: "This week " + view.shortDuration(view.today.weekSec || 0)
+                                + (delta >= 0 ? "  ▲ " : "  ▼ ") + view.shortDuration(Math.abs(delta)) + " vs last week"
+                            color: delta >= 0 ? LiquidTheme.accentEmerald : LiquidTheme.accentAmber
+                            font.family: LiquidTheme.bodyFont
+                            font.pixelSize: 11
+                        }
+                    }
+                }
+            }
+
+            GlassSurface {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 2
+                implicitHeight: 138
+                radius: LiquidTheme.radiusCard
+                elevation: 1
+                enterIndex: 1
+                accentGlow: Qt.rgba(Qt.color(view.careerTier.color).r, Qt.color(view.careerTier.color).g, Qt.color(view.careerTier.color).b, 0.12)
+                interactive: true
+                onClicked: view.navigateRequested(5)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    spacing: 16
+
+                    ProgressRing {
+                        Layout.preferredWidth: 100
+                        Layout.preferredHeight: 100
+                        value: view.careerProgress
+                        color: view.careerTier.color
+                        centerText: "Lv " + view.careerLevel
+                        centerSubText: Math.round(view.careerProgress * 100) + "%"
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 5
+                        Text {
+                            text: "CAREER RANK"
+                            color: LiquidTheme.textMuted
+                            font.family: LiquidTheme.bodyFont
+                            font.pixelSize: 11
+                            font.weight: Font.Bold
+                            font.letterSpacing: 1.4
+                        }
+                        Text {
+                            text: view.careerTier.name
+                            color: view.careerTier.color
+                            font.family: LiquidTheme.displayFont
+                            font.pixelSize: 26
+                            font.weight: Font.Bold
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: Math.max(0, Math.ceil(view.xpForLevel(view.careerLevel + 1) - view.careerXp)).toLocaleString()
+                                + " XP to level " + (view.careerLevel + 1)
+                            color: LiquidTheme.textSecondary
+                            font.family: LiquidTheme.bodyFont
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Earned from playtime, clears, attempts, badges and streaks"
+                            color: LiquidTheme.textMuted
+                            font.family: LiquidTheme.bodyFont
+                            font.pixelSize: 10
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+        }
 
         // Hero Banner — Total Time Played + Vault Showcase
         GlassSurface {

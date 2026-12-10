@@ -277,7 +277,10 @@ namespace reverb::hacks::Global {
 
         void scheduleReliableStretchApply() {
             if (s_currentMode <= 0) return;
-            s_gameplayStretchArmed = false;
+            // Apply now as well as after the delays, so the first frames of the
+            // level are already stretched; the delayed passes catch GD's own
+            // late viewport reset when the level finishes loading.
+            applyStretchResolution();
             this->stopActionByTag(kDelayedStretchActionTag);
             auto* sequence = cocos2d::CCSequence::create(
                 cocos2d::CCDelayTime::create(0.35f),
@@ -320,14 +323,25 @@ namespace reverb::hacks::Global {
             scheduleReliableStretchApply();
         }
 
+        // Respawning and resuming used to go through scheduleReliableStretchApply,
+        // which switched the per-frame repair off for the next 0.35 s. Any view
+        // reset GD did in that window showed as a short black bar or wrong
+        // scale at the start of every attempt. These keep the repair armed and
+        // fix the view right away instead.
+        void keepStretchArmed() {
+            if (s_currentMode <= 0) return;
+            s_gameplayStretchArmed = true;
+            if (stretchResolutionNeedsApply()) applyStretchResolution();
+        }
+
         void resume() {
             PlayLayer::resume();
-            scheduleReliableStretchApply();
+            keepStretchArmed();
         }
 
         void resetLevel() override {
             PlayLayer::resetLevel();
-            scheduleReliableStretchApply();
+            keepStretchArmed();
         }
 
         void onExit() override {

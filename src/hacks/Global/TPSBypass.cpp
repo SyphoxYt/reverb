@@ -10,6 +10,9 @@
 
 #include <sinaps.hpp>
 
+#include <algorithm>
+#include <cmath>
+
 constexpr double MIN_TPS = 0.f;
 constexpr double MAX_TPS = 1000000.f;
 
@@ -361,6 +364,29 @@ namespace reverb::hacks::Global {
 
     inline TPSBypassGJBGLHook::Fields* getFields(GJBaseGameLayer* self) {
         return reinterpret_cast<TPSBypassGJBGLHook*>(self)->m_fields.self();
+    }
+
+    // Frame Extrapolation needs to know how much real time is still waiting
+    // to be simulated. With Physics Bypass on that remainder lives in our own
+    // accumulator above, otherwise it is Geometry Dash's m_extraDelta.
+    double getPendingPhysicsTime(GJBaseGameLayer* layer) {
+        if (!layer) return 0.0;
+        if (config::get<"global.tpsbypass.toggle", bool>(false))
+            return getFields(layer)->m_extraDelta;
+        return layer->m_extraDelta;
+    }
+
+    // Length of one physics tick in the same units as the remainder above.
+    double getPhysicsTimestep(GJBaseGameLayer* layer) {
+        double warp = layer ? static_cast<double>(layer->m_gameState.m_timeWarp) : 1.0;
+        if (!std::isfinite(warp) || warp <= 0.0) warp = 1.0;
+        if (config::get<"global.tpsbypass.toggle", bool>(false)) {
+            double tps = config::get<"global.tpsbypass", double>(240.0);
+            if (!std::isfinite(tps) || tps <= 0.0) tps = 240.0;
+            // Same step the update hook above uses: 1 / (tps / warp).
+            return warp / tps;
+        }
+        return std::min(warp, 1.0) / 240.0;
     }
 
     class $modify(TPSBypassPLHook, PlayLayer) {

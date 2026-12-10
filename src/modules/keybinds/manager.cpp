@@ -210,6 +210,29 @@ namespace reverb::keybinds {
         m_initialized = true;
     }
 
+    void Manager::reloadFromConfig() {
+        // Same rules as init(), but for keybinds that are already live. A
+        // settings import changes the stored keys; without this the old keys
+        // kept firing until the game was restarted.
+        for (auto& keybind : m_keybinds) {
+            if (keybind.getId() == "life.toggle") {
+                auto k = config::get<KeybindProps>("life.toggleKey", KeybindProps{Keys::N, geode::KeyboardModifier::Control});
+                if (k.key == Keys::None) k = KeybindProps{Keys::N, geode::KeyboardModifier::Control};
+                keybind.setKey(k);
+                keybind.setInitialized(true);
+                continue;
+            }
+            if (keybind.isInternal()) {
+                // Internal binds (like opening the menu) must never be cleared
+                // by a file that simply doesn't mention them.
+                if (config::has(keybind.getId())) keybind.setKey(getCfgKeyInternal(keybind.getId()));
+                continue;
+            }
+            keybind.setKey(getCfgKey(keybind.getId()));
+            this->setKeybindState(keybind.getId(), getCfgState(keybind.getId()));
+        }
+    }
+
     void Manager::update() {
         // Keep the existing snapshot nodes and only refresh their values.
         // Copy-assigning the whole unordered_map here rebuilt its allocation
