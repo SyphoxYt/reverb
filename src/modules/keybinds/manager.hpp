@@ -241,6 +241,7 @@ namespace reverb::keybinds {
         std::vector<Function<bool(KeyEvent)>> m_globalListeners;
         std::unordered_map<Keys, bool> m_keyStates;
         std::unordered_map<Keys, bool> m_lastKeyStates;
+        bool m_keyStatesChanged = false;
         size_t m_menuKeybindUID = 0;
         bool m_initialized = false;
 

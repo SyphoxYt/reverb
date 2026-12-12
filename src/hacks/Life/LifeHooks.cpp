@@ -216,7 +216,8 @@ namespace {
                 viewportH = static_cast<int>(std::lround(displaySize.y));
             }
         }
-        if (!g_core.init(dataPath.wstring().c_str(), lifeDir.wstring().c_str(), viewportW, viewportH)) {
+        auto const version = geode::Mod::get()->getVersion().toVString();
+        if (!g_core.init(dataPath.wstring().c_str(), lifeDir.wstring().c_str(), viewportW, viewportH, version.c_str())) {
             geode::log::error("life_core_init() returned false (lifeDir={})", geode::utils::string::pathToString(lifeDir));
             geode::Notification::create("Reverb Life failed to initialize (check logs)", geode::NotificationIcon::Error)->show();
             return false;

@@ -26,6 +26,36 @@ namespace reverb::updater {
 
         void tryShowPendingUpdate();
 
+        // Replaces the installed package, or changes nothing and says why.
+        geode::Result<> installPackage(web::WebResponse& response) {
+            auto* mod = Mod::get();
+            auto const tempDir = geode::dirs::getTempDir();
+            auto const download = tempDir / "reverb-update.geode";
+            GEODE_UNWRAP(response.into(download));
+
+            // A broken download, or one for another game or Geode version, would
+            // only show up as "failed to load" after the restart.
+            auto const metadata = ModMetadata::createFromGeodeFile(download);
+            if (metadata.hasErrors() || metadata.getID() != mod->getID())
+                return Err("the download is damaged, please try again");
+            GEODE_UNWRAP(metadata.checkGameVersion());
+            GEODE_UNWRAP(metadata.checkGeodeVersion());
+
+            std::error_code ec;
+            std::filesystem::rename(download, mod->getPackagePath(), ec);
+            if (ec) return Err("could not replace the mod file: {}", ec.message());
+
+            // On the next launch Geode empties our folder before it unpacks the
+            // new version. Windows can't delete a DLL while the closing game
+            // still has it loaded, and then Geode reports that the mod failed
+            // to load. It can be moved though, so take it out of the way now.
+            auto const oldBinary = tempDir / "reverb-old.dll";
+            std::filesystem::remove(oldBinary, ec);
+            std::filesystem::rename(mod->getBinaryPath(), oldBinary, ec);
+            if (ec) log::warn("Updater: could not move the old binary: {}", ec.message());
+            return Ok();
+        }
+
         class UpdateInstallPopup : public geode::Popup {
         protected:
             CCLabelBMFont* m_statusLabel = nullptr;
@@ -68,28 +98,9 @@ namespace reverb::updater {
                             m_statusLabel->setString("Installing update...");
                         }
 
-                        // Stage in Geode's update directory (applied automatically on restart)
-                        // and also update the active package path if writable.
-                        std::error_code ec;
-                        auto updateDir = geode::dirs::getGeodeDir() / "update";
-                        std::filesystem::create_directories(updateDir, ec);
-                        auto updatePath = updateDir / "reverb.mod.geode";
-
-                        auto writeRes = response.into(updatePath);
-                        if (writeRes.isErr()) {
-                            // Fallback directly to package path
-                            auto pkgRes = response.into(Mod::get()->getPackagePath());
-                            if (pkgRes.isErr()) {
-                                this->showError(fmt::format("Failed to save update: {}", writeRes.unwrapErr()));
-                                return;
-                            }
-                        } else {
-                            std::filesystem::copy_file(
-                                updatePath,
-                                Mod::get()->getPackagePath(),
-                                std::filesystem::copy_options::overwrite_existing,
-                                ec
-                            );
+                        if (auto res = installPackage(response); res.isErr()) {
+                            this->showError(fmt::format("Update failed: {}", res.unwrapErr()));
+                            return;
                         }
 
                         this->onClose(nullptr);

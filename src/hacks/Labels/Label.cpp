@@ -233,6 +233,8 @@ namespace reverb::hacks::Labels {
         }
         size.height *= m_fScaleY;
 
+        this->alignToIndicator();
+
         // If the occupied height has changed, update the container
         if (std::abs(size.height - m_lastHeight) > 0.01f) {
             m_lastHeight = size.height;
@@ -257,6 +259,38 @@ namespace reverb::hacks::Labels {
         }
         if (maxY <= minY) return std::nullopt;
         return std::pair{minY, maxY};
+    }
+
+    float SmartLabel::getSideOverhang() const {
+        if (m_imageNode) return 0.f;
+        bool const right = m_parentContainer->isRightAligned();
+        float reach = -FLT_MAX;
+        for (auto const& line : m_lines) {
+            if (line.empty()) continue;
+            auto const box = (right ? line.back() : line.front())->boundingBox();
+            reach = std::max(reach, right ? box.getMaxX() - m_obContentSize.width : -box.getMinX());
+        }
+        return reach == -FLT_MAX ? 0.f : reach * std::abs(m_fScaleX);
+    }
+
+    void SmartLabel::alignToIndicator() {
+        // Every character has a side offset set by the font. GD's own is 0, but
+        // the fonts of texture packs push the dot of the cheat indicator out
+        // much further than letters, so the text under it sat too far inside.
+        if (!m_parentContainer || !m_parentContainer->isSideAligned()) return;
+        if (m_sideFont != m_fontConfig || m_sideScale != m_fScaleX) {
+            m_sideFont = m_fontConfig;
+            m_sideScale = m_fScaleX;
+            m_sideOverhang = -FLT_MAX;
+        }
+        m_sideOverhang = std::max(m_sideOverhang, this->getSideOverhang());
+
+        auto const* indicator = m_parentContainer->getIndicator();
+        if (!indicator || indicator == this || m_imageNode || !indicator->m_sideFont) return;
+        float const outward = (indicator->m_sideOverhang - m_sideOverhang) / std::max(0.01f, std::abs(m_fScaleX));
+        float const shift = m_parentContainer->isRightAligned() ? outward : -outward;
+        for (auto* batch : geode::cocos::CCArrayExt<cocos2d::CCNode*>(m_pChildren))
+            if (batch && batch->getPositionX() != shift) batch->setPositionX(shift);
     }
 
     bool SmartLabel::measureNeighbour() {

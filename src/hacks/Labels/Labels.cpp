@@ -306,6 +306,7 @@ namespace reverb::hacks::Labels {
                 cheatIndicator->setID("cheat-indicator"_spr);
                 auto* container = fields->m_containers[config::get<int>("labels.cheat-indicator.alignment", 0)];
                 container->addLabel(cheatIndicator);
+                container->setIndicator(cheatIndicator);
             }
 
             // Add the labels

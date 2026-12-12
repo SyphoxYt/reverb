@@ -53,6 +53,13 @@ namespace reverb::hacks::Labels {
         /// @return Lowest and highest point, unscaled, or nullopt without any.
         [[nodiscard]] std::optional<std::pair<float, float>> getGlyphRange() const;
 
+        /// @brief How far the text reaches past its box on the side the labels
+        /// line up on, in screen units. Depends on the font's own spacing.
+        [[nodiscard]] float getSideOverhang() const;
+
+        /// @brief Line the text up with the cheat indicator.
+        void alignToIndicator();
+
         /// @brief Measure the empty space of the next label on the side that
         /// faces this one.
         /// @return True if it changed.
@@ -81,6 +88,11 @@ namespace reverb::hacks::Labels {
         SmartLabel* m_neighbour = nullptr;
         float m_neighbourScale = 0.f;
         float m_neighbourMargin = 0.f;
+        // Largest overhang seen so far, so the label stays still while its
+        // text changes, and the font and scale it belongs to.
+        float m_sideOverhang = 0.f;
+        float m_sideScale = 0.f;
+        BMFontConfiguration const* m_sideFont = nullptr;
         bool m_wasVisible = false;
         LabelsContainer* m_parentContainer = nullptr;
         cocos2d::CCNode* m_imageNode = nullptr;

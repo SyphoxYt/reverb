@@ -88,10 +88,10 @@ namespace reverb::iconkit {
             float m_width = 540.f;
             CCNode* m_page = nullptr;
             // The moving icons and the round buttons. Only made again for
-            // another page or player, the rest of a page is cheap.
+            // another page, the rest of a page is cheap.
             CCNode* m_head = nullptr;
             int m_headMode = MAIN_PAGE - 1;
-            int m_headPlayer = 0;
+            std::array<Preview*, MODES> m_previews{};
             // Icons already made for the grid. Loading them is the slow part,
             // so they are kept while this gamemode is open.
             std::unordered_map<int, geode::Ref<SimplePlayer>> m_shelf;
@@ -275,11 +275,10 @@ namespace reverb::iconkit {
                 m_mainLayer->addChild(m_page, 2);
                 m_mark = nullptr;
                 m_closeBtn->setVisible(m_mode == MAIN_PAGE);
-                if (m_headMode != m_mode || (m_mode == MAIN_PAGE && m_headPlayer != m_player)) {
+                if (m_headMode != m_mode) {
                     geode::Ref<CCNode> const oldHead = m_head;
                     if (oldHead) oldHead->removeFromParentAndCleanup(true);
                     m_headMode = m_mode;
-                    m_headPlayer = m_player;
                     m_head = CCNode::create();
                     m_mainLayer->addChild(m_head, 1);
                     if (m_mode == MAIN_PAGE) this->buildMainHead();
@@ -292,9 +291,9 @@ namespace reverb::iconkit {
 
             void buildMainHead() {
                 auto* open = addMenu(m_head, 0);
+                float const fit = std::min(1.f, m_width / 500.f);
                 for (int m = 0; m < MODES; ++m) {
                     CCPoint const at{m_width * (.115f + .0965f * m), GROUND_TOP + 15.5f};
-                    float const fit = std::min(1.f, m_width / 500.f);
                     // The whole column is a button too.
                     auto* area = CCNode::create();
                     area->setContentSize({48.f * fit, 78.f});
@@ -305,6 +304,7 @@ namespace reverb::iconkit {
                     preview->setPosition(at);
                     preview->setScale(fit);
                     m_head->addChild(preview, 1);
+                    m_previews[m] = preview;
                     this->enterPage(preview, .025f * m);
                 }
 
@@ -345,11 +345,13 @@ namespace reverb::iconkit {
                 star->setScale(inside * .74f / star->getContentSize().width);
                 round(star, false, MODES + 1, [this] { this->go(DEATH_PAGE); });
                 // Which player the previews show and the pages edit.
-                auto* number = CCLabelBMFont::create("2", "goldFont.fnt");
+                auto* number = CCLabelBMFont::create(m_player == 1 ? "2" : "1", "goldFont.fnt");
                 number->setScale(inside * .66f / number->getContentSize().height);
-                round(number, m_player == 1, MODES + 2, [this] {
+                // Nothing else on this page depends on the player.
+                round(number, false, MODES + 2, [this, number, fit] {
                     m_player = 1 - m_player;
-                    this->rebuild(Enter::Page);
+                    number->setString(m_player == 1 ? "2" : "1");
+                    for (int m = 0; m < MODES; ++m) m_previews[m]->turnTo(m_player, fit, .015f * m);
                 });
             }
 
@@ -417,6 +419,7 @@ namespace reverb::iconkit {
                     auto* preview = Preview::create(p, shown, Preview::Style::Trail);
                     preview->setPosition({m_width * (p ? .74f : .3f), GROUND_TOP + (shown == WAVE_MODE ? 32.f : 15.5f)});
                     m_head->addChild(preview);
+                    m_previews[p] = preview;
                     this->enterPage(preview, .05f * p);
                 }
             }
@@ -445,6 +448,9 @@ namespace reverb::iconkit {
 
             void buildEditor() {
                 auto& kit = Kit::get();
+                // This can run before their own update, and the colour page
+                // asks them whether the icon is painted.
+                for (int p = 0; p < 2; ++p) m_previews[p]->update(0.f);
                 auto* top = addMenu(m_page, 5);
 
                 auto* arrow = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
@@ -498,7 +504,7 @@ namespace reverb::iconkit {
                 for (int i = 0; i < count; ++i) {
                     auto* tab = textButton(all[i].name, {std::min(step - 5.f, 120.f), 27.f}, i == m_tab ? Style::Green : Style::Gray, [this, i] {
                         if (m_tab != i) this->openTab(i);
-                    });
+                    }, true);
                     addTo(row, tab, m_width / 2.f + step * (i - (count - 1) / 2.f), 188.f);
                     this->enterPage(tab, .03f * i);
                 }
@@ -740,7 +746,14 @@ namespace reverb::iconkit {
                 auto px = [unit](float x) { return 9.f + x * unit; };
                 auto py = [unit](float y) { return 170.f - y * unit; };
 
-                CCPoint const boxes{px(344.f), py(84.f)};
+                // Picking a colour for a painted icon means that it should get
+                // that colour. Col 1 and Col 2 recolour the picture, Extra
+                // tints it as it was drawn, so the last one picked counts.
+                bool const main = part == Part::Col1 || part == Part::Col2;
+                bool const painted = (main || part == Part::Extra) && m_mode < MODES && m_previews[m_player]->painted();
+                bool const recolored = kit.resolve(m_player, mode, 0, true).recolor;
+
+                CCPoint const boxes{px(344.f), py(124.f)};
                 bool enabled = true;
                 if (part == Part::Glow) {
                     enabled = kit.resolve(m_player, mode, 0, true).glow;
@@ -750,15 +763,32 @@ namespace reverb::iconkit {
                     });
                 } else if (part == Part::Extra || perPlayer) {
                     enabled = kit.overridden(m_player, mode, part);
-                    addCheckbox(m_page, "iconkit.override", boxes, enabled, [this, mode, part](bool on) {
+                    addCheckbox(m_page, "iconkit.override", boxes, enabled, [this, mode, part, painted](bool on) {
                         Kit::get().setOverride(m_player, mode, part, on);
+                        if (painted && on) Kit::get().setRecolor(m_player, mode, false);
                         this->changed();
                     });
                 }
                 if (!perPlayer) {
-                    addCheckbox(m_page, "iconkit.same-colors", {boxes.x, py(112.f)}, kit.sharedColors, [this, mode](bool on) {
+                    addCheckbox(m_page, "iconkit.same-colors", {boxes.x, py(143.f)}, kit.sharedColors, [this, mode](bool on) {
                         Kit::get().setSharedColors(on, mode);
                         this->changed();
+                    });
+                }
+
+                // Gives the picture its own colours back.
+                if (painted && main) {
+                    addCheckbox(m_page, "iconkit.recolor", boxes, recolored, [this, mode](bool on) {
+                        Kit::get().setRecolor(m_player, mode, on);
+                        this->changed();
+                    });
+                }
+
+                if (part == Part::Wave) {
+                    // Reverb's own hack, the same switch as in the main menu.
+                    constexpr auto SOLID = "player.solidwavetrail";
+                    addCheckbox(m_page, SOLID, {boxes.x, py(143.f)}, config::get<bool>(SOLID, false), [](bool) {
+                        flip({SOLID});
                     });
                 }
 
@@ -772,11 +802,15 @@ namespace reverb::iconkit {
 
                 // Takes the stored effect settings along, so going back to a
                 // fade later still has its colours.
-                auto choose = [this, mode, part, bracket](Effect effect, int index, CCPoint at) {
+                auto choose = [this, mode, part, bracket, painted, recolored, main](Effect effect, int index, CCPoint at) {
                     auto choice = Kit::get().color(m_player, mode, part);
                     choice.effect = effect;
                     if (index >= 0) choice.index = index;
                     Kit::get().setColor(m_player, mode, part, choice);
+                    if (painted && recolored != main) {
+                        Kit::get().setRecolor(m_player, mode, main);
+                        return this->changed();
+                    }
                     applyToLevel();
                     this->select(at, bracket);
                 };
@@ -798,14 +832,22 @@ namespace reverb::iconkit {
                     if (enabled && current.effect == Effect::Solid && current.index == swatch.index) this->select(at, bracket);
                 }
 
-                for (int e = 1; e < EFFECTS; ++e) {
+                // The game draws the normal trail in one colour.
+                bool const gradients = part != Part::Trail;
+                std::vector<CCNode*> names;
+                float nameScale = 1.f;
+                for (int e = 1; e < (gradients ? EFFECTS : EFFECTS - 1); ++e) {
                     auto choice = current;
                     choice.effect = static_cast<Effect>(e);
-                    CCPoint const at{px(352.f + 36.f * (e - 1)), py(30.f)};
+                    // Two rows of three.
+                    float const top = 53.f * ((e - 1) / 3);
+                    CCPoint const at{px(361.f + 64.f * ((e - 1) % 3)), py(top + 30.f)};
 
-                    auto* name = makeLabel(effectName(choice.effect), 34.f * unit, 12.f * unit);
-                    name->setPosition({at.x, py(13.f)});
+                    auto* name = makeLabel(effectName(choice.effect), 54.f * unit, 12.f * unit);
+                    name->setPosition({at.x, py(top + 13.f)});
                     m_page->addChild(name, 2);
+                    names.push_back(name);
+                    nameScale = std::min(nameScale, name->getScale());
 
                     auto* live = LiveSwatch::create(choice, size);
                     live->setOpacity(opacity);
@@ -817,20 +859,23 @@ namespace reverb::iconkit {
                     auto* plus = CCSprite::createWithSpriteFrameName("GJ_plus3Btn_001.png");
                     plus->setScale(size * .95f / plus->getContentSize().width);
                     plus->setOpacity(opacity);
-                    addTo(grid, CCMenuItemExt::createSpriteExtra(plus, [this, mode, part, effect = choice.effect](auto*) {
+                    addTo(grid, CCMenuItemExt::createSpriteExtra(plus, [this, mode, part, painted, main, effect = choice.effect](auto*) {
                         auto edit = Kit::get().color(m_player, mode, part);
                         edit.effect = effect;
                         // Changing an effect's settings also picks it. This
                         // page waits for the settings to close: buttons made
                         // while they are open would take their clicks.
                         openEffectSettings(edit,
-                            [player = m_player, mode, part](ColorChoice const& edited) {
+                            [player = m_player, mode, part, painted, main](ColorChoice const& edited) {
                                 Kit::get().setColor(player, mode, part, edited);
+                                if (painted) Kit::get().setRecolor(player, mode, main);
                                 applyToLevel();
                             },
                             [self = geode::Ref(this)] { self->rebuild(); });
-                    }), at.x, py(50.f));
+                    }), at.x, py(top + 49.f));
                 }
+                // All the same size, as small as the longest one needs.
+                for (auto* name : names) name->setScale(nameScale);
             }
 
         public:

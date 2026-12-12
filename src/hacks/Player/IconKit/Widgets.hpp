@@ -16,7 +16,7 @@ namespace reverb::iconkit {
     // A translated label, scaled down to fit.
     cocos2d::CCNode* makeLabel(char const* key, float maxWidth, float height, char const* font = "bigFont.fnt");
     enum class Style { Green, Cyan, Gray, Blue };
-    CCMenuItemSpriteExtra* textButton(char const* key, cocos2d::CCSize size, Style style, geode::Function<void()> callback);
+    CCMenuItemSpriteExtra* textButton(char const* key, cocos2d::CCSize size, Style style, geode::Function<void()> callback, bool oneLine = false);
     // Gives a text button another colour without making a new one.
     void restyle(CCMenuItemSpriteExtra* button, Style style);
     CCMenuItemSpriteExtra* roundButton(cocos2d::CCNode* icon, bool on, float size, geode::Function<void()> callback);
@@ -51,6 +51,11 @@ namespace reverb::iconkit {
         };
         static Preview* create(int player, int mode, Style style);
         void update(float dt) override;
+        // Turns around, and shows the other player's icon on its back.
+        void turnTo(int player, float scale, float delay);
+        // Whether the icon is a picture that Col 1 and Col 2 don't reach by
+        // themselves.
+        [[nodiscard]] bool painted() const { return m_painted; }
 
     private:
         void wear(Resolved const& look);
@@ -61,6 +66,7 @@ namespace reverb::iconkit {
         cocos2d::CCDrawNode* m_trail = nullptr;
         Resolved m_look;
         std::string m_worn;
+        bool m_painted = false;
         double m_popped = 0.0;
         int m_player = 0;
         int m_mode = 0;

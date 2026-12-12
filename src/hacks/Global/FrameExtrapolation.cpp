@@ -94,7 +94,9 @@ namespace reverb::hacks::Global {
         bool cbfExtrapolateOwnsRendering() {
             // CBF Extrapolate runs its own render-time predictor. Two
             // predictors stacked on top of each other double the offset.
-            return config::get<bool>("square3ang.cbfextrapolate.toggle", false);
+            // getTemp: CBFToggle.cpp mirrors the mod's switch there. Reading the
+            // saved config always said "off", so both ran at the same time.
+            return config::getTemp<bool>("square3ang.cbfextrapolate.toggle", false);
         }
     }
 
@@ -221,8 +223,13 @@ namespace reverb::hacks::Global {
 
             refreshNodeList();
             auto* fields = m_fields.self();
-            for (auto& entry : fields->nodes) entry.before = readPose(entry.node.data());
             double const pendingBefore = getPendingPhysicsTime(this);
+            // A tick runs once half of one is due. Above 240 FPS most frames
+            // have none, and then nothing moves and nothing needs measuring.
+            bool const mayTick = pendingBefore + static_cast<double>(dt) > getPhysicsTimestep(this) * 0.45;
+            if (mayTick) {
+                for (auto& entry : fields->nodes) entry.before = readPose(entry.node.data());
+            }
 
             GJBaseGameLayer::update(dt);
 
@@ -241,7 +248,7 @@ namespace reverb::hacks::Global {
                 return;
             }
             // No tick this frame (FPS above TPS): keep the last measurement.
-            if (ticks < 1.0) return;
+            if (ticks < 1.0 || !mayTick) return;
 
             auto const inv = static_cast<float>(1.0 / ticks);
             for (auto& entry : fields->nodes) measure(entry, inv, timestep);

@@ -132,7 +132,7 @@ namespace reverb::hacks::Level {
             config::setIfEmpty("level.noparticles.noportalparticles", true);
             config::setIfEmpty("level.noparticles.noplayerbursts", true);
             for (auto const& [id, _] : EFFECTS)
-                config::setIfEmpty(std::string("level.noparticles.effect.") + std::string(id), false);
+                config::setIfEmpty(std::string("level.noparticles.effect.") + std::string(id), true);
 
             // Older releases defaulted these categories off, which made the
             // master No Particles switch leave visible effects behind. Migrate
@@ -143,6 +143,14 @@ namespace reverb::hacks::Level {
                 config::set("level.noparticles.noportalparticles", true);
                 config::set("level.noparticles.noplayerbursts", true);
                 config::set("level.noparticles.categoryDefaults.v622", true);
+                config::save();
+            }
+
+            // The single effects were off by default until v1.1.6. Same one-time move.
+            if (!config::get<bool>("level.noparticles.effectDefaults.v116", false)) {
+                for (auto const& [id, _] : EFFECTS)
+                    config::set(std::string("level.noparticles.effect.") + std::string(id), true);
+                config::set("level.noparticles.effectDefaults.v116", true);
                 config::save();
             }
 

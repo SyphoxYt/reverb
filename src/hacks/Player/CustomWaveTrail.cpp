@@ -44,6 +44,13 @@ namespace reverb::hacks::Player {
         };
     }
 
+    // Put back the color GD gives the trail: the player's primary color, or the
+    // secondary one with GD's own "Switch Wave Trail Color" option.
+    static void restoreWaveTrailColor(PlayerObject* player) {
+        if (player && player->m_waveTrail)
+            player->m_waveTrail->setColor(iconkit::plainWaveColor(player));
+    }
+
     class $hack(CustomWaveTrail) {
         void init() override {
             auto tab = reverb::ui::MenuTab::find("tab.player");
@@ -70,6 +77,13 @@ namespace reverb::hacks::Player {
             config::setIfEmpty("player.customwavetrail.p2.saturation", 100.f);
             config::setIfEmpty("player.customwavetrail.p2.value", 100.f);
             config::setIfEmpty("player.customwavetrail.p2.color", reverb::ui::Color{0.25f, 0.75f, 1.f, 1.f});
+
+            config::addDelegate("player.customwavetrail", [] {
+                auto* layer = utils::get<PlayLayer>();
+                if (!layer || config::get<bool>("player.customwavetrail", false)) return;
+                restoreWaveTrailColor(layer->m_player1);
+                restoreWaveTrailColor(layer->m_player2);
+            });
 
             tab->addToggle("player.customwavetrail")->handleKeybinds()->setDescription()
                ->addOptions([](auto options) {
@@ -262,6 +276,11 @@ namespace reverb::hacks::Player {
             } else if (config::get<"player.customwavetrail.customcolor", bool>(false)) {
                 auto color = config::get<"player.customwavetrail.color", reverb::ui::Color>(reverb::ui::Colors::WHITE);
                 this->setColor(color.toCCColor3B());
+            } else if (auto* layer = utils::get<PlayLayer>()) {
+                // GD only colors the trail when the icon colors change, so the
+                // last custom color would stay on it.
+                for (auto* player : {layer->m_player1, layer->m_player2})
+                    if (player && player->m_waveTrail == this) restoreWaveTrailColor(player);
             }
 
             // With No Wave Trail Pulse the width ignores the music completely.

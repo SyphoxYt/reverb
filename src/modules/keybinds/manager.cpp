@@ -238,6 +238,7 @@ namespace reverb::keybinds {
         // Copy-assigning the whole unordered_map here rebuilt its allocation
         // set once per rendered frame, which showed up as avoidable gameplay
         // overhead at high FPS even while the menu was closed.
+        if (!std::exchange(m_keyStatesChanged, false)) return;
         for (auto& [key, state] : m_keyStates) {
             m_lastKeyStates.insert_or_assign(key, state);
         }
@@ -331,6 +332,7 @@ namespace reverb::keybinds {
     void Manager::registerKeyPress(KeyEvent key) {
         auto wasDown = m_keyStates[key.props.key];
         m_keyStates[key.props.key] = true;
+        m_keyStatesChanged = true;
 
         // Some platforms report a held-key repeat as another Press before a
         // Repeat event arrives. Treat it as one press so toggles cannot reopen
@@ -429,6 +431,7 @@ namespace reverb::keybinds {
 
     void Manager::registerKeyRelease(KeyEvent key) {
         m_keyStates[key.props.key] = false;
+        m_keyStatesChanged = true;
         if (reverb::life::isTextInputFocused()) return;
         for (auto& listener : m_globalListeners) {
             if (listener(key)) {

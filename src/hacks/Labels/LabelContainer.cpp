@@ -163,6 +163,7 @@ namespace reverb::hacks::Labels {
 
         if (it != m_labels.end()) {
             m_labels.erase(it);
+            if (m_indicator == label) m_indicator = nullptr;
             removeChild(label);
         }
     }

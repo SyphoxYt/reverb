@@ -94,7 +94,8 @@ namespace reverb::iconkit {
             case Effect::Solid: return GameManager::get()->colorForIdx(index);
             case Effect::RGB: return hsv(phase, 1.0, 1.0);
             case Effect::Pastel: return hsv(phase, 0.45, 1.0);
-            case Effect::Custom: return colors[0];
+            case Effect::Custom:
+            case Effect::Gradient: return colors[0];
             case Effect::Fade2: {
                 double const t = (phase - std::floor(phase)) * 2.0;
                 return t < 1.0 ? mix(colors[0], colors[1], t) : mix(colors[1], colors[0], t - 1.0);
@@ -135,6 +136,7 @@ namespace reverb::iconkit {
                 for (int m = 0; m < MODES; ++m) {
                     look.icons[m] = std::max<int>(1, in["icons"][m].asInt().unwrapOr(1));
                     look.custom[m] = in["custom"][m].asString().unwrapOr("");
+                    look.recolor[m] = in["recolor"][m].asBool().unwrapOr(false);
                     for (int c = 0; c < PARTS; ++c) {
                         look.colors[m][c] = read(in["colors"][m][c]);
                         look.overrides[m][c] = in["overrides"][m][c].asBool().unwrapOr(false);
@@ -162,8 +164,12 @@ namespace reverb::iconkit {
         auto* gm = GameManager::get();
         auto& look = players[0];
         for (int m = 0; m < MODES; ++m) {
-            look.icons[m] = gameIcon(m);
-            if (custom::available()) look.custom[m] = custom::nameOf(custom::active(MODE_TYPES[m]));
+            int const icon = gameIcon(m);
+            auto const name = custom::available() ? custom::nameOf(custom::active(MODE_TYPES[m])) : look.custom[m];
+            // Another icon picked in GD's own icon kit starts as it was drawn.
+            if (name != look.custom[m] || (name.empty() && icon != look.icons[m])) look.recolor[m] = false;
+            look.icons[m] = icon;
+            look.custom[m] = name;
         }
         ++m_icons;
         look.glow = gm->getPlayerGlow();
@@ -232,11 +238,13 @@ namespace reverb::iconkit {
             out["ship-fire"] = look.shipFire;
             auto icons = matjson::Value::array();
             auto customs = matjson::Value::array();
+            auto recolor = matjson::Value::array();
             auto colors = matjson::Value::array();
             auto overrides = matjson::Value::array();
             for (int m = 0; m < MODES; ++m) {
                 icons.push(look.icons[m]);
                 customs.push(look.custom[m]);
+                recolor.push(static_cast<bool>(look.recolor[m]));
                 auto modeColors = matjson::Value::array();
                 auto modeOverrides = matjson::Value::array();
                 for (int c = 0; c < PARTS; ++c) {
@@ -248,6 +256,7 @@ namespace reverb::iconkit {
             }
             out["icons"] = icons;
             out["custom"] = customs;
+            out["recolor"] = recolor;
             out["colors"] = colors;
             out["overrides"] = overrides;
             list.push(out);
@@ -294,7 +303,10 @@ namespace reverb::iconkit {
         if (own) {
             out.col1 = this->color(player, mode, Part::Col1).at(seconds);
             out.col2 = this->color(player, mode, Part::Col2).at(seconds);
+            out.gradient1 = this->color(player, mode, Part::Col1).gradient();
+            out.gradient2 = this->color(player, mode, Part::Col2).gradient();
             out.glowColor = this->color(player, mode, Part::Glow).at(seconds);
+            out.gradientGlow = this->color(player, mode, Part::Glow).gradient();
             out.glow = players[linked ? 0 : player].glow;
         } else {
             auto* gm = GameManager::get();
@@ -310,12 +322,30 @@ namespace reverb::iconkit {
             out.col1 = gm->colorForIdx(random[mirror ? 1 : 0]);
             out.col2 = gm->colorForIdx(random[mirror ? 0 : 1]);
             out.glowColor = gm->colorForIdx(random[2]);
+            out.gradient1 = out.gradient2 = out.gradientGlow = {};
         }
+        // An icon gradient has no plain colour; its last palette colour is one.
+        auto plain = [&](Part part, cocos2d::ccColor3B shown, Gradient const& gradient) {
+            return gradient.on ? GameManager::get()->colorForIdx(this->color(player, mode, part).index) : shown;
+        };
+        out.trail1 = plain(Part::Col1, out.col1, out.gradient1);
+        out.trail2 = plain(Part::Col2, out.col2, out.gradient2);
         if (!own) return out;
+        if (saved || !m_random.icons) {
+            auto const& recolor = players[linked ? 0 : player].recolor;
+            out.recolor = recolor[mode];
+            out.recolorCube = recolor[0];
+        }
         out.hasExtra = this->overridden(player, mode, Part::Extra);
-        if (out.hasExtra) out.extra = this->color(player, mode, Part::Extra).at(seconds);
+        if (out.hasExtra) {
+            out.extra = this->color(player, mode, Part::Extra).at(seconds);
+            out.gradientExtra = this->color(player, mode, Part::Extra).gradient();
+        }
         out.hasWave = this->overridden(player, mode, Part::Wave);
-        if (out.hasWave) out.wave = this->color(player, mode, Part::Wave).at(seconds);
+        if (out.hasWave) {
+            out.wave = this->color(player, mode, Part::Wave).at(seconds);
+            out.gradientWave = this->color(player, mode, Part::Wave).gradient();
+        }
         out.hasTrail = this->overridden(player, mode, Part::Trail);
         if (out.hasTrail) out.trail = this->color(player, mode, Part::Trail).at(seconds);
         return out;
@@ -323,6 +353,7 @@ namespace reverb::iconkit {
 
     void Kit::setIcon(int player, int mode, int id) {
         auto& look = players[linked ? 0 : player];
+        if (look.icons[mode] != id || !look.custom[mode].empty()) look.recolor[mode] = false;
         look.icons[mode] = id;
         look.custom[mode].clear();
         ++m_icons;
@@ -330,7 +361,9 @@ namespace reverb::iconkit {
     }
 
     void Kit::setCustom(int player, int mode, std::string name) {
-        players[linked ? 0 : player].custom[mode] = std::move(name);
+        auto& look = players[linked ? 0 : player];
+        if (look.custom[mode] != name) look.recolor[mode] = false;
+        look.custom[mode] = std::move(name);
         ++m_icons;
         this->save();
     }
@@ -366,6 +399,13 @@ namespace reverb::iconkit {
         if (perPlayer(part)) look.overrides[0][c] = enabled;
         else if (sharedColors) for (auto& overrides : look.overrides) overrides[c] = enabled;
         else look.overrides[mode][c] = enabled;
+        this->save();
+    }
+
+    void Kit::setRecolor(int player, int mode, bool enabled) {
+        auto& recolor = players[linked ? 0 : player].recolor[mode];
+        if (recolor == enabled) return;
+        recolor = enabled;
         this->save();
     }
 

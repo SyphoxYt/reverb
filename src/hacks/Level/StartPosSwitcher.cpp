@@ -17,6 +17,8 @@ namespace reverb::hacks::Level {
     static std::vector<StartPosObject*> startPosObjects;
     static bool levelFinishedLoading = false;
     static int32_t currentStartPosIndex = 0;
+    // Which way the last switch went: 1 next, -1 previous, 0 none yet.
+    static int32_t lastSwitchDirection = 0;
     static cocos2d::CCSequence* startPosSwitcherSequence = nullptr;
     static size_t startPosSwitcherGeneration = 0;
 
@@ -45,6 +47,7 @@ namespace reverb::hacks::Level {
                    options->addToggle("level.startpos_switcher.reset_camera");
                    options->addInputFloat("level.startpos_switcher.delay", 0.f, 10.f, "%.2fs");
                    options->addToggle("level.startpos_switcher.label")
+                          ->setDescription()
                           ->addOptions([](auto options) {
                               options->addInputFloat("label.startpos_switcher.scale", 0.1f, 2.f, "%.2fx");
                               options->addInputFloat("label.startpos_switcher.alpha_mod", 0.f, 1.f);
@@ -92,6 +95,9 @@ namespace reverb::hacks::Level {
         static void pickStartPos(PlayLayer* playLayer, int32_t index) {
             if (!playLayer || startPosObjects.empty() || !levelFinishedLoading) return;
 
+            // Before wrapping around, so going past the last one still counts as next.
+            if (index != currentStartPosIndex) lastSwitchDirection = index > currentStartPosIndex ? 1 : -1;
+
             auto count = static_cast<int32_t>(startPosObjects.size());
             if (index >= count)
                 index = -1;
@@ -137,6 +143,14 @@ namespace reverb::hacks::Level {
     };
 
     REGISTER_HACK(StartPosSwitcher)
+
+    // The number the switcher's label shows for the StartPos this attempt
+    // started from, or 0 without one. Used by Auto Deafen.
+    int getStartPosNumber(GJBaseGameLayer* layer) {
+        if (!layer || !layer->m_startPosObject) return 0;
+        auto const it = std::ranges::find(startPosObjects, layer->m_startPosObject);
+        return it == startPosObjects.end() ? 0 : static_cast<int>(it - startPosObjects.begin()) + 1;
+    }
 
     class StartposSwitcherNode : public cocos2d::CCMenu {
     public:
@@ -213,15 +227,41 @@ namespace reverb::hacks::Level {
         }
 
         void update(float dt) override {
-            if (!config::get<"level.startpos_switcher", bool>() ||
-                !config::get<"level.startpos_switcher.label", bool>(true)) {
+            if (!config::get<"level.startpos_switcher", bool>()) {
                 setVisibility(false);
-                m_timeSinceAction = 0.f;
                 return;
             }
 
-            setVisibility(true);
             m_timeSinceAction += dt;
+            auto label = fmt::format("{}/{}", currentStartPosIndex + 1, startPosObjects.size());
+            if (label != m_labelText) {
+                m_labelText = label;
+                m_label->setCString(m_labelText.c_str());
+                m_timeSinceAction = 0.f;
+            }
+
+            // With the label turned off it still answers a switch: shown for a
+            // second, then faded out completely.
+            constexpr float animationTime = 0.2f;
+            bool const keepLabel = config::get<"level.startpos_switcher.label", bool>(true);
+            float const holdTime = keepLabel ? 3.f : 1.f;
+            if (!keepLabel && m_timeSinceAction >= holdTime + animationTime) {
+                setVisibility(false);
+                return;
+            }
+            setVisibility(true);
+
+            // After a switch only the arrow of that direction shows. With the
+            // label kept on screen the other one comes back as the label dims,
+            // so it can still be clicked.
+            float const fade = std::clamp(m_timeSinceAction - holdTime, 0.f, animationTime) / animationTime;
+            auto showArrow = [&](CCMenuItemSpriteExtra* arrow, int32_t direction) {
+                bool const other = lastSwitchDirection == -direction;
+                if (other && !keepLabel) arrow->setVisible(false);
+                arrow->setOpacity(static_cast<GLubyte>(other ? 255.f * fade : 255.f));
+            };
+            showArrow(m_previous, -1);
+            showArrow(m_next, 1);
 
             // Update scale and color
             auto scale = config::get<"label.startpos_switcher.scale", double>(0.7f);
@@ -229,27 +269,17 @@ namespace reverb::hacks::Level {
             this->setScale(scale);
             m_label->setColor(color.toCCColor3B());
 
-
-            constexpr float animationTime = 0.5f;
-            if (m_timeSinceAction < 3.f) {
+            if (m_timeSinceAction < holdTime) {
                 this->setOpacity(color.a * 255);
             } else {
-                auto opacityMod = 1.f - config::get<"label.startpos_switcher.alpha_mod", double>(0.4f);
-                auto clampedTime = std::clamp(m_timeSinceAction - 3.f, 0.f, animationTime) / animationTime;
-                auto modifier = 1.f - (clampedTime * opacityMod);
+                auto opacityMod = keepLabel ? 1.f - config::get<"label.startpos_switcher.alpha_mod", double>(0.4f) : 1.0;
+                auto modifier = 1.f - (fade * opacityMod);
                 this->setOpacity(color.a * 255 * modifier);
             }
 
             // Center the node on the screen (center bottom)
             auto winSize = utils::get<cocos2d::CCDirector>()->getWinSize();
             this->setPosition(winSize.width / 2.f, 30.f * scale);
-
-            auto label = fmt::format("{}/{}", currentStartPosIndex + 1, startPosObjects.size());
-            if (label != m_labelText) {
-                m_labelText = label;
-                m_label->setCString(m_labelText.c_str());
-                m_timeSinceAction = 0.f;
-            }
         }
 
     private:
@@ -258,30 +288,20 @@ namespace reverb::hacks::Level {
         cocos2d::CCLabelBMFont* m_label{};
         PlayLayer* m_playLayer{};
         std::string m_labelText;
-        float m_timeSinceAction = 0.f;
+        // A hidden label stays hidden when the level opens; only a switch shows it.
+        float m_timeSinceAction = config::get<bool>("level.startpos_switcher.label", true) ? 0.f : 10.f;
     };
 
     class $modify(StartPosSwitcherPLHook, PlayLayer) {
         bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
             levelFinishedLoading = false;
             currentStartPosIndex = -1;
+            lastSwitchDirection = 0;
             ++startPosSwitcherGeneration;
             startPosSwitcherSequence = nullptr;
             startPosObjects.clear();
 
             return PlayLayer::init(level, useReplay, dontCreateObjects);
-        }
-
-        void resetLevel() {
-            if (!config::get<"level.startpos_switcher", bool>() || !config::get<"level.startpos_switcher.reset_camera", bool>()) {
-                PlayLayer::resetLevel();
-                return;
-            }
-
-            for (auto* obj : startPosObjects)
-                obj->m_startSettings->m_resetCamera = true;
-
-            PlayLayer::resetLevel();
         }
 
         void addObject(GameObject* object) {

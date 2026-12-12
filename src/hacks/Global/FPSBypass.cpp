@@ -8,6 +8,7 @@ constexpr float MIN_FPS = 10.f;
 constexpr float MAX_FPS = 100000.f;
 
 #ifdef GEODE_IS_WINDOWS
+#include <Geode/modify/CCDirector.hpp>
 #include <Geode/modify/GameManager.hpp>
 #include <immintrin.h>
 #endif
@@ -23,22 +24,24 @@ namespace reverb::hacks::Global {
         // the length of each frame.
         //
         // This keeps an absolute schedule instead: frame N is due at
-        // start + N * period. A frame that ends late is followed by a slightly
-        // shorter wait, so the average lands exactly on the chosen value.
+        // start + N * period. After a late frame the next one starts at once,
+        // so the average stays on the cap. The game is told that every frame
+        // lasted exactly one period, or the level would move in uneven steps.
+        // That also replaces the number Click Between Frames ("Precision Fix")
+        // works out, which counts in whole intervals of GD's.
         //
         // The wait sits in CCEGLView::windowShouldClose, which GD calls once
         // per loop right before it reads the clock for the next frame. GD's own
         // interval is shortened so that its check always passes.
         class FramePacer {
         public:
+            // Length of the coming frame on the schedule, in seconds. Zero when
+            // GD's own number should be used.
+            double takeStep() { return std::exchange(m_step, 0.0); }
+
             void beforeFrame() {
                 auto* app = cocos2d::CCApplication::sharedApplication();
                 if (!app) return;
-
-                if (!config::get<bool>("global.fpsbypass.toggle", false) || app->m_bVerticalSyncEnabled) {
-                    this->release(app);
-                    return;
-                }
 
                 // GD loops here many times while it waits. Only pace once per
                 // frame that was really drawn.
@@ -46,23 +49,32 @@ namespace reverb::hacks::Global {
                 if (frames == m_lastFrame) return;
                 m_lastFrame = frames;
 
+                // GD's Smooth Fix compares each frame with the interval that is
+                // shortened below, so it only works with GD's own limiter.
+                if (!config::get<bool>("global.fpsbypass.toggle", false) || app->m_bVerticalSyncEnabled || app->m_bSmoothFix) {
+                    this->release(app);
+                    return;
+                }
+
                 this->adoptInterval(app);
 
                 double now = ticks();
+                double const previous = m_next;
                 m_next += m_period;
-                if (now - m_next > m_period || m_next - now > m_period) {
-                    // Lagged past a whole frame, or just started. Begin a new
-                    // schedule; rushing out the missed frames would stutter.
-                    m_next = now;
-                    return;
-                }
+                // A few milliseconds are won back over the next frames. After a
+                // longer lag begin a new schedule; rushing out that many frames
+                // would stutter.
+                if (now - m_next > std::max(m_period, MAX_LAG * frequency())) m_next = now;
                 while (now < m_next) {
                     _mm_pause();
                     now = ticks();
                 }
+                m_step = (m_next - previous) / frequency();
             }
 
         private:
+            static constexpr double MAX_LAG = 0.006;
+
             static double ticks() {
                 LARGE_INTEGER value;
                 QueryPerformanceCounter(&value);
@@ -95,6 +107,7 @@ namespace reverb::hacks::Global {
                 // so these two have to describe the same length of time.
                 app->m_nAnimationInterval.QuadPart = m_shortTicks;
                 app->m_fAnimationInterval = static_cast<float>(static_cast<double>(m_shortTicks) / frequency());
+                if (!m_applied) m_next = ticks() - m_period;
                 m_applied = true;
             }
 
@@ -105,6 +118,7 @@ namespace reverb::hacks::Global {
             }
 
             double m_next = 0.0;
+            double m_step = 0.0;
             double m_period = 0.0;
             double m_seconds = 1.0 / 60.0;
             LONGLONG m_shortTicks = 0;
@@ -112,8 +126,9 @@ namespace reverb::hacks::Global {
             bool m_applied = false;
         };
 
+        FramePacer s_pacer;
+
         bool windowShouldCloseHook(cocos2d::CCEGLView* view) {
-            static FramePacer s_pacer;
             s_pacer.beforeFrame();
             return view->windowShouldClose();
         }
@@ -231,6 +246,16 @@ namespace reverb::hacks::Global {
     REGISTER_HACK(FPSBypass)
 
     #ifdef GEODE_IS_WINDOWS
+    class $modify(FPSBypassDirectorHook, cocos2d::CCDirector) {
+        ENABLE_FIRST_HOOKS_ALL()
+
+        void drawScene() {
+            // Physics mods read the actual one.
+            if (double const step = s_pacer.takeStep(); step > 0.0) m_fDeltaTime = m_fActualDeltaTime = static_cast<float>(step);
+            CCDirector::drawScene();
+        }
+    };
+
     class $modify(FPSBypassGMHook, GameManager) {
         void setGameVariable(char const* key, bool value) {
             GameManager::setGameVariable(key, value);

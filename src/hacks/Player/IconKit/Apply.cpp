@@ -7,6 +7,8 @@
 #include <Geode/binding/GJRobotSprite.hpp>
 #include <Geode/binding/GJSpiderSprite.hpp>
 #include <Geode/binding/HardStreak.hpp>
+#include <Geode/modify/HardStreak.hpp>
+#include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 
@@ -60,6 +62,11 @@ namespace reverb::iconkit {
             return -1;
         }
 
+        // With GD's "Default Mini Icon" a small cube is GD's own, not ours.
+        bool hasDefaultMini(PlayerObject* player) {
+            return player->m_defaultMiniIcon && player->m_vehicleSize != 1.f;
+        }
+
         // GD asks for "the icon the user picked" when a portal changes the
         // gamemode. Answer with ours. Any other id, such as the default mini
         // cube, is a deliberate choice by the game and passes through.
@@ -95,8 +102,7 @@ namespace reverb::iconkit {
 
             // Vehicles carry the cube, so it has to be updated as well.
             bool const showsCube = mode <= 2 || mode == 4;
-            bool const defaultMini = player->m_defaultMiniIcon && player->m_vehicleSize != 1.f;
-            if (showsCube && !defaultMini) player->updatePlayerFrame(kit.icon(index, 0));
+            if (showsCube && !hasDefaultMini(player)) player->updatePlayerFrame(kit.icon(index, 0));
 
             switch (mode) {
                 case 1: player->updatePlayerShipFrame(id); break;
@@ -201,6 +207,8 @@ namespace reverb::iconkit {
             if (worn.mode != mode && (mode == 6 || mode == 7)) wearIcon(player, index, mode);
             bool const fresh = force || !worn.valid || worn.mode != mode;
             bool const hadExtra = worn.valid && worn.look.hasExtra;
+            bool const hadWave = worn.valid && worn.look.hasWave;
+            bool const hadGradient = worn.valid && (worn.look.gradient1.on || worn.look.gradient2.on);
             bool const changed = fresh || !(worn.look == look);
             if (changed) {
                 worn.mode = mode;
@@ -211,8 +219,22 @@ namespace reverb::iconkit {
                 else if (hadExtra) wearExtra(player, WHITE);
             }
 
+            // GD puts the drawn icon back whenever it changes one.
+            bool const vehicle = mode == 1 || mode == 2 || mode == 4;
+            bool const defaultCube = (vehicle || mode == 0) && hasDefaultMini(player);
+            if (!defaultCube && (vehicle ? look.recolorCube : look.recolor))
+                unpaint(player->m_iconSprite, player->m_iconSpriteSecondary, player->m_iconSpriteWhitener, index, vehicle ? 0 : mode, false);
+            if (vehicle && look.recolor)
+                unpaint(player->m_vehicleSprite, player->m_vehicleSpriteSecondary, player->m_vehicleSpriteWhitener, index, mode, false);
+
+            paintIcon(player, look);
+
             // GD tints these while the level runs, so ours go on every frame.
-            if (look.hasWave && player->m_waveTrail) player->m_waveTrail->setColor(look.wave);
+            if (player->m_waveTrail) {
+                if (look.hasWave) player->m_waveTrail->setColor(look.wave);
+                else if (look.gradient1.on || look.gradient2.on || hadWave || hadGradient)
+                    player->m_waveTrail->setColor(plainWaveColor(player));
+            }
             if (look.hasTrail && player->m_regularTrail) player->m_regularTrail->setColor(look.trail);
         }
 
@@ -269,6 +291,26 @@ namespace reverb::iconkit {
         return std::nullopt;
     }
 
+    cocos2d::ccColor3B plainWaveColor(PlayerObject* player) {
+        bool const second = player->m_switchWaveTrailColor;
+        if (Kit::get().active())
+            for (auto const& worn : s_worn)
+                if (worn.valid && worn.player == player) return second ? worn.look.trail2 : worn.look.trail1;
+        return second ? player->m_playerColor2 : player->getColor();
+    }
+
+    class $modify(IconKitWaveTrailHook, HardStreak) {
+        void updateStroke(float dt) {
+            HardStreak::updateStroke(dt);
+            if (!m_drawStreak || !waveTrailColor(this)) return;
+            for (auto const& worn : s_worn) {
+                if (!worn.valid || worn.player->m_waveTrail != this) continue;
+                // About what shows behind the player at normal zoom.
+                paintTrail(this, m_currentPoint.x - this->getPositionX(), 200.f, worn.look.gradientWave, this->getColor(), this->getOpacity());
+            }
+        }
+    };
+
     class $modify(IconKitPlayLayerHook, PlayLayer) {
         bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
             s_worn = {};
@@ -297,6 +339,14 @@ namespace reverb::iconkit {
         void onQuit() {
             s_worn = {};
             PlayLayer::onQuit();
+        }
+    };
+
+    class $modify(IconKitPauseLayerHook, PauseLayer) {
+        // The level goes away without onQuit when the editor opens from here.
+        void goEdit() {
+            s_worn = {};
+            PauseLayer::goEdit();
         }
     };
 

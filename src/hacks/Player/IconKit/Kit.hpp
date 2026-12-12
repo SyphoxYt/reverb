@@ -24,20 +24,33 @@ namespace reverb::iconkit {
     constexpr int SHIP_MODE = 1;
     constexpr int WAVE_MODE = 5;
 
-    enum class Effect { Solid, RGB, Pastel, Custom, Fade2, Fade3 };
-    constexpr int EFFECTS = 6;
+    enum class Effect { Solid, RGB, Pastel, Custom, Fade2, Fade3, Gradient };
+    constexpr int EFFECTS = 7;
+
+    // Two colours over the height of the icon, or along the wave trail.
+    struct Gradient {
+        bool on = false;
+        cocos2d::ccColor3B top{}, bottom{};
+        bool operator==(Gradient const&) const = default;
+    };
 
     struct ColorChoice {
         Effect effect = Effect::Solid;
         int index = 0;                                  // Solid: GD colour index
-        std::array<cocos2d::ccColor3B, 3> colors = {{  // Custom uses the first
+        std::array<cocos2d::ccColor3B, 3> colors = {{  // Custom uses the first, Gradient the first two
             {0, 200, 255}, {255, 90, 200}, {125, 0, 255}
         }};
         float speed = 1.f;
         bool inverted = false;
 
         [[nodiscard]] cocos2d::ccColor3B at(double seconds) const;
-        [[nodiscard]] bool moves() const { return effect != Effect::Solid && effect != Effect::Custom; }
+        // Things that can only have one colour use the main one, from at().
+        [[nodiscard]] Gradient gradient() const {
+            return {effect == Effect::Gradient, colors[inverted ? 1 : 0], colors[inverted ? 0 : 1]};
+        }
+        [[nodiscard]] bool moves() const {
+            return effect != Effect::Solid && effect != Effect::Custom && effect != Effect::Gradient;
+        }
     };
 
     enum class Part { Col1, Col2, Glow, Extra, Wave, Trail };
@@ -51,6 +64,8 @@ namespace reverb::iconkit {
         // Extra, Wave and Trail only apply when switched on; otherwise GD
         // picks the colour as usual.
         std::array<std::array<bool, PARTS>, MODES> overrides{};
+        // Col 1 and Col 2 also colour an icon that is a finished picture.
+        std::array<bool, MODES> recolor{};
         bool glow = false;
         int trail = 1;
         int shipFire = 1;
@@ -62,7 +77,13 @@ namespace reverb::iconkit {
         // Goes up when any icon changed, custom ones included.
         unsigned icons = 0;
         cocos2d::ccColor3B col1{}, col2{}, glowColor{}, extra{255, 255, 255}, wave{}, trail{};
+        Gradient gradient1, gradient2, gradientGlow, gradientExtra, gradientWave;
+        // What the wave trail takes from the icon without a colour of its own.
+        // A gradient stays on the icon: the trail keeps the last plain colour.
+        cocos2d::ccColor3B trail1{}, trail2{};
         bool glow = false, hasExtra = false, hasWave = false, hasTrail = false;
+        // For this gamemode's icon, and for the cube that a vehicle carries.
+        bool recolor = false, recolorCube = false;
         bool operator==(Resolved const&) const = default;
     };
 
@@ -99,6 +120,7 @@ namespace reverb::iconkit {
         void setGlow(int player, bool enabled);
         void setColor(int player, int mode, Part part, ColorChoice const& choice);
         void setOverride(int player, int mode, Part part, bool enabled);
+        void setRecolor(int player, int mode, bool enabled);
         // The choice behind a swatch, following the link and shared options.
         [[nodiscard]] ColorChoice const& color(int player, int mode, Part part) const;
         [[nodiscard]] bool overridden(int player, int mode, Part part) const;
@@ -129,11 +151,30 @@ namespace reverb::iconkit {
     double now();
     int gameIcon(int mode);
 
+    // Gradient.cpp
+    // Colours one sprite by height: `height` units around the middle of `root`.
+    void paintGradient(cocos2d::CCSprite* sprite, cocos2d::CCNode* root, float height, Gradient const& gradient, float shade = 1.f);
+    // All colours of an icon that are a gradient. Setting a sprite's colour removes the
+    // gradient, so this runs after that, on every frame.
+    void paintIcon(SimplePlayer* icon, Resolved const& look);
+    void paintIcon(PlayerObject* player, Resolved const& look);
+    // From the main colour at headX to the accent `length` units away. Only
+    // touches what was drawn in `flat`, not the white middle of the trail.
+    void paintTrail(cocos2d::CCDrawNode* node, float headX, float length, Gradient const& gradient, cocos2d::ccColor3B flat, GLubyte opacity);
+
+    // Painted.cpp
+    // Whether the icon on these sprites is a picture GD can't colour.
+    bool isPainted(cocos2d::CCSprite* first, cocos2d::CCSprite* extra, int player, int mode, bool saved);
+    // Makes it one that takes Col 1 and Col 2. Setting the icon again undoes it.
+    void unpaint(cocos2d::CCSprite* first, cocos2d::CCSprite* second, cocos2d::CCSprite* extra, int player, int mode, bool saved);
+
     // Apply.cpp
     // Puts the current look on the players of the running level right away.
     void applyToLevel();
     // The editor's colour for this wave trail, if it has one.
     std::optional<cocos2d::ccColor3B> waveTrailColor(cocos2d::CCNode* trail);
+    // The colour the trail gets from the icon otherwise.
+    cocos2d::ccColor3B plainWaveColor(PlayerObject* player);
 
     // Popup.cpp
     void openEditor();

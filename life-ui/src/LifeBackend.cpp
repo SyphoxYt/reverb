@@ -899,7 +899,7 @@ namespace lifeui {
             out.push_back(QVariantMap{
                 {"title", "Start Playing to Unlock Insights"},
                 {"headline", "No Sessions Yet"},
-                {"detail", "Play any level with Reverb v1.1.5 loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
+                {"detail", "Play any level with Reverb loaded — playtime, efficiency trends, weekday patterns, and comparisons appear automatically."}
             });
             return out;
         }

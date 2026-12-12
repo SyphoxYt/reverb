@@ -12,12 +12,11 @@
 #include <Geode/modify/EndLevelLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
-#include <Geode/binding/TextArea.hpp>
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 #include <algorithm>
-#include <cctype>
 #include <cmath>
+#include <ranges>
 #include <vector>
 
 namespace reverb::hacks::Player {
@@ -386,254 +385,99 @@ namespace reverb::hacks::Player {
     class $modify(NoClipELLHook, EndLevelLayer) {
         struct Fields {
             std::vector<NoclipDeathInterval> m_deathIntervals;
-            cocos2d::CCLabelBMFont* m_deathsLabel = nullptr;
-            CCMenuItemSpriteExtra* m_noclipBtn = nullptr;
-            float m_origScale = 0.75f;
         };
 
         void onShowNoclipDeaths(cocos2d::CCObject*) {
             NoclipDeathsPopup::create(m_fields->m_deathIntervals)->show();
         }
 
-        void onEndscreenEntranceFinished(float) {
-            if (m_playLayer && config::get<bool>("player.noclip", false))
-                applyStatsLayout();
-        }
+        // Node IDs moves GD's lines (Attempts, Jumps, Time, Points) into this
+        // box, and other mods add theirs to it. The box shrinks its lines to fit
+        // the space above the coins and the end message. Without Node IDs,
+        // build the same box here.
+        cocos2d::CCNode* getStatsBox() {
+            if (auto* box = m_mainLayer->getChildByID("summary-container")) return box;
 
-        void placeStartPosWarningBelowStats(float centerX, float deathsBottom, float scale) {
-            auto const* endText = this->getEndText();
-            if (!endText) return;
-
-            std::string message = endText;
-            std::ranges::transform(message, message.begin(), [](unsigned char ch) {
-                return static_cast<char>(std::tolower(ch));
-            });
-            if (message.find("start pos") == std::string::npos &&
-                message.find("start position") == std::string::npos)
-                return;
-
-            std::vector<cocos2d::CCNode*> warningNodes;
-            TextArea* warningArea = nullptr;
-            auto findTextArea = [&](auto& self, cocos2d::CCNode* node) -> void {
-                if (!node) return;
-                if (auto* label = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(node)) {
-                    std::string labelText = label->getString();
-                    std::ranges::transform(labelText, labelText.begin(), [](unsigned char ch) {
-                        return static_cast<char>(std::tolower(ch));
-                    });
-                    if (labelText.find("start pos") != std::string::npos ||
-                        labelText.find("start position") != std::string::npos)
-                        warningNodes.push_back(label);
-                }
-                if (auto* textArea = geode::cast::typeinfo_cast<TextArea*>(node)) {
-                    if (!warningArea) warningArea = textArea;
-                }
-                if (auto* children = node->getChildren()) {
-                    for (auto* child : geode::cocos::CCArrayExt<cocos2d::CCNode*>(children))
-                        self(self, child);
-                }
-            };
-            findTextArea(findTextArea, m_mainLayer);
-            if (warningNodes.empty() && warningArea)
-                warningNodes.push_back(warningArea);
-
-            auto const gap = 5.f * std::max(scale, 0.25f);
-            for (auto* warning : warningNodes) {
-                if (!warning || !warning->getParent()) continue;
-                auto const size = warning->getContentSize();
-                auto const worldBottom = warning->convertToWorldSpace({0.f, 0.f});
-                auto const worldTop = warning->convertToWorldSpace({0.f, size.height});
-                auto const localBottom = m_mainLayer->convertToNodeSpace(worldBottom);
-                auto const localTop = m_mainLayer->convertToNodeSpace(worldTop);
-                auto const warningHeight = std::abs(localTop.y - localBottom.y);
-                auto const halfHeight = warningHeight * 0.5f;
-                auto const floorY = halfHeight + 4.f;
-                auto const targetCenterY = std::max(floorY, deathsBottom - gap - halfHeight);
-                auto const worldCenter = m_mainLayer->convertToWorldSpace({centerX, targetCenterY});
-                auto const parentCenter = warning->getParent()->convertToNodeSpace(worldCenter);
-                auto const anchor = warning->getAnchorPoint();
-                auto const warningScale = warning->getScale();
-                warning->setPosition({
-                    parentCenter.x + (anchor.x - 0.5f) * size.width * warningScale,
-                    parentCenter.y + (anchor.y - 0.5f) * size.height * warningScale
-                });
-            }
-        }
-
-        void applyStatsLayout() {
-            if (!m_playLayer || !m_mainLayer) return;
-            auto fields = m_fields.self();
-            bool isPlatformer = m_playLayer->m_level && m_playLayer->m_level->isPlatformer();
-            auto* noclipMenu = m_mainLayer->getChildByID("noclip-stats-menu"_spr);
-
-            auto winSize = cocos2d::CCDirector::get()->getWinSize();
-            float centerX = winSize.width * 0.5f;
-            float lowestNativeStatBottom = winSize.height * 0.5f;
-            float targetScale = fields->m_origScale;
-            cocos2d::CCLabelBMFont* timeLabel = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(m_mainLayer->getChildByID("time-label"));
-
-            auto getBottomInMainLayer = [&](cocos2d::CCNode* node, float& outCenterX, float& outBottomY, float& outEffScale) {
-                auto const size = node->getContentSize();
-                auto const worldBottomLeft = node->convertToWorldSpace({0.f, 0.f});
-                auto const worldTopRight = node->convertToWorldSpace({size.width, size.height});
-                auto const localBL = m_mainLayer->convertToNodeSpace(worldBottomLeft);
-                auto const localTR = m_mainLayer->convertToNodeSpace(worldTopRight);
-                outCenterX = (localBL.x + localTR.x) * 0.5f;
-                outBottomY = std::min(localBL.y, localTR.y);
-                outEffScale = size.height > 0.f ? std::abs(localTR.y - localBL.y) / size.height : node->getScaleY();
-            };
-
-            auto const centerBand = std::max(80.f, winSize.width * 0.22f);
-            bool foundAnyNativeStat = false;
-            auto scanNode = [&](auto& self, cocos2d::CCNode* node) -> void {
-                if (!node || node == fields->m_deathsLabel || node == fields->m_noclipBtn || node == noclipMenu)
-                    return;
-                if (auto* lbl = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(node)) {
-                    std::string text = lbl->getString();
-                    std::ranges::transform(text, text.begin(), [](unsigned char ch) {
-                        return static_cast<char>(std::tolower(ch));
-                    });
-                    float lx = 0.f, lb = 0.f, lscale = 0.75f;
-                    getBottomInMainLayer(lbl, lx, lb, lscale);
-                    if (text.starts_with("time:")) {
-                        timeLabel = lbl;
-                        centerX = lx;
-                        lowestNativeStatBottom = lb;
-                        targetScale = lscale;
-                        foundAnyNativeStat = true;
-                    } else if (lbl->isVisible() && std::abs(lx - centerX) <= centerBand && lb >= winSize.height * 0.28f && lb <= winSize.height * 0.85f) {
-                        if (!foundAnyNativeStat) {
-                            lowestNativeStatBottom = lb;
-                            foundAnyNativeStat = true;
-                        } else {
-                            lowestNativeStatBottom = std::min(lowestNativeStatBottom, lb);
-                        }
-                    }
-                }
-                if (auto* children = node->getChildren()) {
-                    for (auto* child : geode::cocos::CCArrayExt<cocos2d::CCNode*>(children)) {
-                        self(self, child);
-                    }
-                }
-            };
-            scanNode(scanNode, m_mainLayer);
-
-            if (timeLabel) {
-                float lx = 0.f, lb = 0.f, lscale = 0.75f;
-                getBottomInMainLayer(timeLabel, lx, lb, lscale);
-                centerX = lx;
-                lowestNativeStatBottom = std::min(lowestNativeStatBottom, lb);
-                targetScale = lscale;
+            std::vector<cocos2d::CCLabelBMFont*> rows;
+            for (auto* node : geode::cocos::CCArrayExt<cocos2d::CCNode*>(m_mainLayer->getChildren())) {
+                auto* row = geode::cast::typeinfo_cast<cocos2d::CCLabelBMFont*>(node);
+                if (!row) continue;
+                std::string_view const text = row->getString();
+                if (text.starts_with("Attempts") || text.starts_with("Jumps") ||
+                    text.starts_with("Time") || text.starts_with("Points"))
+                    rows.push_back(row);
             }
 
-            if (fields->m_deathsLabel) {
-                fields->m_deathsLabel->stopAllActions();
-                fields->m_deathsLabel->setOpacity(255);
+            auto* box = cocos2d::CCNode::create();
+            box->setID("summary-container");
+            box->setContentSize({200.f, 90.f});
+            box->setAnchorPoint({0.5f, 0.5f});
+            box->setPosition(cocos2d::CCDirector::get()->getWinSize() * 0.5f + cocos2d::CCSize{0.f, 8.f});
+            box->setLayout(geode::ColumnLayout::create()
+                ->setGap(3.f)
+                ->setAutoScale(true)
+                ->setDefaultScaleLimits(0.25f, 0.8f));
+            // Columns are filled from the bottom up.
+            for (auto* row : rows | std::views::reverse) {
+                geode::Ref<cocos2d::CCLabelBMFont> keep = row;
+                row->removeFromParentAndCleanup(false);
+                box->addChild(row);
             }
-
-            if (!fields->m_deathsLabel) return;
-
-            auto const deathsHeight = fields->m_deathsLabel->getContentSize().height;
-            auto const accuracyHeight = fields->m_noclipBtn ? fields->m_noclipBtn->getContentSize().height : 0.f;
-            constexpr float baseGap = 5.f;
-            auto const safeBottom = winSize.height * 0.23f;
-            auto const available = std::max(0.f, lowestNativeStatBottom - safeBottom);
-            auto const lineUnits = deathsHeight + (fields->m_noclipBtn ? accuracyHeight * 1.07f + baseGap : 0.f) + baseGap;
-            if (lineUnits > 0.f && available > 0.f)
-                targetScale = std::min(targetScale, available / lineUnits);
-            targetScale = std::max(targetScale, 0.25f);
-
-            auto placeByVisualCenter = [](cocos2d::CCNode* node, float x, float y) {
-                auto const size = node->getContentSize();
-                auto const anchor = node->getAnchorPoint();
-                auto const scale = node->getScale();
-                node->setPosition({
-                    x + (anchor.x - 0.5f) * size.width * scale,
-                    y + (anchor.y - 0.5f) * size.height * scale
-                });
-            };
-
-            auto const gap = baseGap * targetScale;
-            auto rowBottom = lowestNativeStatBottom - gap;
-
-            if (fields->m_noclipBtn) {
-                fields->m_noclipBtn->stopAllActions();
-                fields->m_noclipBtn->setScale(targetScale);
-                fields->m_noclipBtn->m_baseScale = targetScale;
-                auto const accuracyScaledHeight = accuracyHeight * targetScale * 1.07f;
-                placeByVisualCenter(fields->m_noclipBtn, centerX, rowBottom - accuracyScaledHeight * 0.5f);
-                rowBottom -= accuracyScaledHeight + gap;
-            }
-
-            fields->m_deathsLabel->setScale(targetScale);
-            auto const deathsScaledHeight = deathsHeight * targetScale;
-            placeByVisualCenter(fields->m_deathsLabel, centerX, rowBottom - deathsScaledHeight * 0.5f);
-            placeStartPosWarningBelowStats(centerX, rowBottom - deathsScaledHeight, targetScale);
-
-            if (fields->m_noclipBtn && !isPlatformer) {
-                auto pulse = cocos2d::CCSequence::create(
-                    cocos2d::CCScaleTo::create(0.65f, targetScale * 1.07f),
-                    cocos2d::CCScaleTo::create(0.65f, targetScale),
-                    nullptr
-                );
-                fields->m_noclipBtn->runAction(cocos2d::CCRepeatForever::create(pulse));
-            }
+            m_mainLayer->addChild(box);
+            return box;
         }
 
         void customSetup() override {
             EndLevelLayer::customSetup();
 
-            if (!m_playLayer || !config::get<bool>("player.noclip", false))
+            if (!m_playLayer || !config::get<bool>("player.noclip", false) ||
+                config::get<bool>("level.hideendscreenextras", false))
                 return;
 
-            auto fields = m_fields.self();
             auto* pl = reinterpret_cast<NoClipPLHook*>(m_playLayer);
-            fields->m_deathIntervals = pl->m_fields.self()->m_deathIntervals;
+            m_fields->m_deathIntervals = pl->m_fields.self()->m_deathIntervals;
 
             int deaths = config::getTemp<int>("noclipDeaths", 0);
             double accuracy = config::getTemp<double>("noclipAccuracy", 100.0);
             bool isPlatformer = m_playLayer->m_level && m_playLayer->m_level->isPlatformer();
 
-            fields->m_deathsLabel = cocos2d::CCLabelBMFont::create(
-                fmt::format("Deaths: {}", deaths).c_str(),
-                "goldFont.fnt"
-            );
-            fields->m_deathsLabel->setID("noclip-deaths-label"_spr);
-            m_mainLayer->addChild(fields->m_deathsLabel);
+            auto* box = this->getStatsBox();
+            cocos2d::CCNode* lowest = nullptr;
+            auto addBelow = [&](cocos2d::CCNode* row) {
+                // The lowest line comes first in the box.
+                box->insertBefore(row, lowest);
+                lowest = row;
+            };
 
             if (!isPlatformer) {
-                auto* noclipLabel = cocos2d::CCLabelBMFont::create(
-                    fmt::format("Noclip: {:.2f}%", accuracy).c_str(),
-                    "goldFont.fnt"
-                );
-
-                fields->m_noclipBtn = CCMenuItemSpriteExtra::create(
-                    noclipLabel,
+                auto* button = CCMenuItemSpriteExtra::create(
+                    cocos2d::CCLabelBMFont::create(fmt::format("Noclip: {:.2f}%", accuracy).c_str(), "goldFont.fnt"),
                     this,
                     menu_selector(NoClipELLHook::onShowNoclipDeaths)
                 );
-                fields->m_noclipBtn->setID("noclip-accuracy-btn"_spr);
-                fields->m_noclipBtn->m_scaleMultiplier = 1.15f;
+                button->setID("noclip-accuracy-btn"_spr);
+                button->m_scaleMultiplier = 1.15f;
+                button->runAction(cocos2d::CCRepeatForever::create(cocos2d::CCSequence::create(
+                    cocos2d::CCScaleTo::create(0.65f, 1.07f),
+                    cocos2d::CCScaleTo::create(0.65f, 1.f),
+                    nullptr
+                )));
 
+                // A menu as large as its button, so the box can lay it out as a line.
                 auto* menu = cocos2d::CCMenu::create();
                 menu->setID("noclip-stats-menu"_spr);
-                menu->setPosition({0.f, 0.f});
-                menu->addChild(fields->m_noclipBtn);
-                m_mainLayer->addChild(menu);
+                menu->ignoreAnchorPointForPosition(false);
+                menu->setContentSize(button->getContentSize());
+                button->setPosition(menu->getContentSize() * 0.5f);
+                menu->addChild(button);
+                addBelow(menu);
             }
 
-            applyStatsLayout();
-        }
+            auto* deathsLabel = cocos2d::CCLabelBMFont::create(fmt::format("Deaths: {}", deaths).c_str(), "goldFont.fnt");
+            deathsLabel->setID("noclip-deaths-label"_spr);
+            addBelow(deathsLabel);
 
-        void showLayer(bool instant) override {
-            EndLevelLayer::showLayer(instant);
-            if (m_playLayer && config::get<bool>("player.noclip", false)) {
-                applyStatsLayout();
-                // The built-in end-screen entrance action can overwrite the
-                // TextArea's position after showLayer. Apply the layout again
-                // when that movement has settled.
-                this->scheduleOnce(schedule_selector(NoClipELLHook::onEndscreenEntranceFinished), 0.8f);
-            }
+            box->updateLayout();
         }
     };
 }

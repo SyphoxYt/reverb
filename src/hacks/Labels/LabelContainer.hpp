@@ -57,6 +57,14 @@ namespace reverb::hacks::Labels {
         /// @return The alignment of the container.
         [[nodiscard]] Alignment getAlignment() const { return m_alignment; }
 
+        /// @brief Whether the labels line up on the left or right side.
+        [[nodiscard]] bool isSideAligned() const { return static_cast<int>(m_alignment) % 3 != 1; }
+        [[nodiscard]] bool isRightAligned() const { return static_cast<int>(m_alignment) % 3 == 2; }
+
+        /// @brief The cheat indicator, if it is in this container.
+        void setIndicator(SmartLabel* label) { m_indicator = label; }
+        [[nodiscard]] SmartLabel const* getIndicator() const { return m_indicator; }
+
         /// @brief Update the position of the container.
         void updatePosition();
 
@@ -65,6 +73,7 @@ namespace reverb::hacks::Labels {
         void recalculateLayout();
 
         std::vector<SmartLabel*> m_labels;
+        SmartLabel* m_indicator = nullptr;
         Alignment m_alignment = Alignment::TopLeft;
         bool m_dirty = false;
     };

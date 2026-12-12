@@ -162,7 +162,7 @@ namespace {
     }
 }
 
-extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath, const wchar_t* lifeDir, int viewportW, int viewportH) {
+extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath, const wchar_t* lifeDir, int viewportW, int viewportH, const char* version) {
     if (g_state && g_state->initialized) return true;
     if (!dataFilePath || !lifeDir) return false;
 
@@ -285,6 +285,7 @@ extern "C" __declspec(dllexport) bool life_core_init(const wchar_t* dataFilePath
     st->qmlEngine = std::make_unique<QQmlEngine>();
     st->qmlEngine->addImportPath(lifeRoot + "/qml");
     st->qmlEngine->rootContext()->setContextProperty("LifeBackend", st->backend.get());
+    st->qmlEngine->rootContext()->setContextProperty("ReverbVersion", QString::fromUtf8(version));
 
     st->qmlComponent = std::make_unique<QQmlComponent>(
         st->qmlEngine.get(),

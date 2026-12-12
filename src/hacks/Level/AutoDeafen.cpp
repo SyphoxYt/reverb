@@ -24,6 +24,9 @@
 #endif
 
 namespace reverb::hacks::Level {
+    // Lives in StartPosSwitcher.cpp, which keeps the StartPos order.
+    int getStartPosNumber(GJBaseGameLayer* layer);
+
     namespace {
         constexpr std::string_view kChordConfig = "level.autodeafen.chord";
         constexpr size_t kMaxChordKeys = 5;
@@ -194,18 +197,14 @@ namespace reverb::hacks::Level {
             if (!layer->m_startPosObject) {
                 return config::get<double>("level.autodeafen", 50.0);
             }
-            if (!config::get<bool>("level.autodeafen.startpos.enabled", false) || layer->m_levelLength <= 0.f)
+            if (!config::get<bool>("level.autodeafen.startpos.enabled", false))
                 return std::nullopt;
 
-            double const activeStart = std::clamp(
-                static_cast<double>(layer->m_startPosObject->getPositionX()) /
-                    static_cast<double>(layer->m_levelLength) * 100.0,
-                0.0, 100.0
-            );
+            int const activeNumber = getStartPosNumber(layer);
+            if (activeNumber == 0) return std::nullopt;
             for (int index = 0; index < kStartPosRuleCount; ++index) {
                 if (!config::get<bool>(startPosRuleConfig(index, "enabled"), false)) continue;
-                double const start = std::clamp(static_cast<double>(config::get<float>(startPosRuleConfig(index, "start"), 0.f)), 0.0, 99.0);
-                if (std::abs(activeStart - start) <= 1.0) {
+                if (config::get<int>(startPosRuleConfig(index, "number"), index + 1) == activeNumber) {
                     return std::clamp(static_cast<double>(config::get<float>(startPosRuleConfig(index, "deafen"), 50.f)), 1.0, 99.0);
                 }
             }
@@ -293,7 +292,7 @@ namespace reverb::hacks::Level {
             }, true);
             for (int index = 0; index < kStartPosRuleCount; ++index) {
                 config::setIfEmpty(startPosRuleConfig(index, "enabled"), false);
-                config::setIfEmpty(startPosRuleConfig(index, "start"), static_cast<float>(index * 10));
+                config::setIfEmpty(startPosRuleConfig(index, "number"), index + 1);
                 config::setIfEmpty(startPosRuleConfig(index, "deafen"), 50.f);
             }
 
@@ -335,8 +334,8 @@ namespace reverb::hacks::Level {
                                rules->addToggle(ruleId, prefix + "enabled")
                                    ->setDescription()
                                    ->addOptions([prefix](auto rule) {
-                                       rule->addInputFloat("level.autodeafen.startpos.start", prefix + "start", 0.f, 99.f, "%.0f%%")
-                                           ->setDescription();
+                                       rule->addInputInt("level.autodeafen.startpos.number", prefix + "number", 1, 999)
+                                           ->setDescription("Which StartPos this rule is for, counted from the start of the level. Same number as in StartPos Switcher.");
                                        rule->addInputFloat("level.autodeafen.startpos.deafen", prefix + "deafen", 1.f, 99.f, "%.0f%%")
                                            ->setDescription();
                                    });

@@ -75,7 +75,7 @@ namespace reverb::iconkit {
 
                 auto* buttons = addMenu(m_mainLayer);
                 int const count = m_choice.effect == Effect::Custom ? 1
-                                : m_choice.effect == Effect::Fade2 ? 2
+                                : m_choice.effect == Effect::Fade2 || m_choice.effect == Effect::Gradient ? 2
                                 : m_choice.effect == Effect::Fade3 ? 3 : 0;
                 for (int i = 0; i < count; ++i) {
                     auto* item = ui::cocos::ColorPicker::create(ui::Color(geode::cocos::to4B(m_choice.colors[i])), false, [this, i](ui::Color color) {
@@ -83,6 +83,20 @@ namespace reverb::iconkit {
                         this->changed();
                     });
                     addTo(buttons, item, 120.f + (i - (count - 1) / 2.f) * 36.f, 90.f);
+                }
+                bool const gradient = m_choice.effect == Effect::Gradient;
+                if (gradient) {
+                    for (int i = 0; i < 2; ++i) {
+                        auto* name = makeLabel(i ? "iconkit.accent" : "iconkit.main", 34.f, 9.f);
+                        name->setPosition({102.f + i * 36.f, 70.f});
+                        m_mainLayer->addChild(name);
+                    }
+                }
+                if (m_choice.moves() || gradient) {
+                    addCheckbox(m_mainLayer, "iconkit.inverted", {84.f, 26.f}, m_choice.inverted, [this](bool on) {
+                        m_choice.inverted = on;
+                        this->changed();
+                    });
                 }
                 if (!m_choice.moves()) return true;
 
@@ -100,11 +114,6 @@ namespace reverb::iconkit {
                 slider->setScale(130.f / slider->getContentSize().width);
                 slider->setPosition({148.f, 58.f});
                 m_mainLayer->addChild(slider);
-
-                addCheckbox(m_mainLayer, "iconkit.inverted", {84.f, 26.f}, m_choice.inverted, [this](bool on) {
-                    m_choice.inverted = on;
-                    this->changed();
-                });
                 return true;
             }
 
@@ -159,6 +168,7 @@ namespace reverb::iconkit {
             case Effect::Custom: return "iconkit.custom";
             case Effect::Fade2: return "iconkit.fade2";
             case Effect::Fade3: return "iconkit.fade3";
+            case Effect::Gradient: return "iconkit.gradient";
             default: return "";
         }
     }
@@ -220,12 +230,13 @@ namespace reverb::iconkit {
         }
     }
 
-    CCMenuItemSpriteExtra* textButton(char const* key, CCSize size, Style style, geode::Function<void()> callback) {
+    CCMenuItemSpriteExtra* textButton(char const* key, CCSize size, Style style, geode::Function<void()> callback, bool oneLine) {
         auto* face = CCNode::create();
         face->setContentSize(size);
         face->setAnchorPoint({.5f, .5f});
         face->addChild(makeFace(style, size));
-        auto* text = makeButtonText(key, {size.width - 10.f, size.height * .68f});
+        CCSize const room{size.width - 10.f, size.height * .68f};
+        auto* text = oneLine ? makeLabel(key, room.width, room.height) : makeButtonText(key, room);
         text->setPosition(size / 2.f + CCPoint{0.f, 1.f});
         face->addChild(text, 1);
         auto* item = CCMenuItemExt::createSpriteExtra(face, [callback = std::move(callback)](auto*) mutable { callback(); });
@@ -368,14 +379,31 @@ namespace reverb::iconkit {
     void Preview::update(float) {
         auto const look = Kit::get().resolve(m_player, m_mode, now(), true);
         if (!m_icon || !(look == m_look)) this->wear(look);
+        paintIcon(m_icon, look);
         if (m_style != Style::Still) this->move(look);
     }
 
+    void Preview::turnTo(int player, float scale, float delay) {
+        this->stopAllActions();
+        this->runAction(CCSequence::create(
+            CCDelayTime::create(delay),
+            CCEaseSineIn::create(CCScaleTo::create(.09f, scale * .02f, scale)),
+            geode::cocos::CallFuncExt::create([this, player] {
+                m_player = player;
+                this->update(0.f);
+                // The turn is the entrance, so no jump on top of it.
+                m_popped = 0.0;
+            }),
+            CCEaseSineOut::create(CCScaleTo::create(.15f, scale, scale)),
+            nullptr));
+    }
+
     void Preview::wear(Resolved const& look) {
-        if (!m_icon || look.icons != m_look.icons) {
+        if (!m_icon || look.icons != m_look.icons || look.recolor != m_look.recolor) {
             auto* custom = Kit::get().custom(m_player, m_mode, true);
             auto worn = custom ? custom::nameOf(custom) : std::to_string(look.icon);
             if (custom) worn.insert(0, "custom:");
+            if (look.recolor) worn += ":recolor";
             if (!m_icon || worn != m_worn) {
                 auto const type = MODE_TYPES[m_mode];
                 if (m_icon) {
@@ -389,6 +417,9 @@ namespace reverb::iconkit {
                 m_body->addChild(m_icon);
                 // Waves are drawn small, so they may grow a little.
                 placeIcon(m_icon, type, {0, 0}, {42.f, type == IconType::Robot || type == IconType::Spider ? 34.f : 30.f}, type == IconType::Wave ? 1.3f : 1.f);
+                auto* extra = m_icon->m_detailSprite;
+                m_painted = isPainted(m_icon->m_firstLayer, extra, m_player, m_mode, true);
+                if (look.recolor) unpaint(m_icon->m_firstLayer, m_icon->m_secondLayer, extra, m_player, m_mode, true);
                 if (m_style != Style::Still) {
                     if (type == IconType::Robot && m_icon->m_robotSprite) m_icon->m_robotSprite->runAnimation("run");
                     if (type == IconType::Spider && m_icon->m_spiderSprite) m_icon->m_spiderSprite->runAnimation("run");
@@ -444,14 +475,16 @@ namespace reverb::iconkit {
                     y = height(way);
                     rotation = way < STEP ? 45.f : -45.f;
                     m_trail->clear();
-                    // Without a custom colour GD uses the second one.
-                    auto const color = ccc4FFromccc3B(look.hasWave ? look.wave : look.col2);
+                    bool const second = GameManager::get()->getGameVariable(GameVar::SwitchWaveTrailCol);
+                    auto const flat = look.hasWave ? look.wave : second ? look.trail2 : look.trail1;
+                    auto const color = ccc4FFromccc3B(flat);
                     CCPoint from{0.f, y};
                     for (double x = -std::fmod(way, STEP); from.x > -90.f; x -= STEP) {
                         CCPoint const to{static_cast<float>(x), height(way + x)};
                         m_trail->drawSegment(from, to, 3.f, color);
                         from = to;
                     }
+                    paintTrail(m_trail, 0.f, 90.f, look.gradientWave, flat, 255);
                     break;
                 }
                 [[fallthrough]];
@@ -488,5 +521,8 @@ namespace reverb::iconkit {
         this->update(0.f);
     }
 
-    void LiveSwatch::update(float) { this->setColor(m_choice.at(now())); }
+    void LiveSwatch::update(float) {
+        this->setColor(m_choice.at(now()));
+        paintGradient(this, this, this->getContentSize().height, m_choice.gradient());
+    }
 }
