@@ -205,6 +205,31 @@ namespace reverb::hacks::Labels {
         }
     };
 
+    // A plain FPS counter uses nothing but the frame rate, which is kept up to
+    // date on its own. Collecting every other variable for it is wasted work.
+    static bool needsOnlyFrameRate() {
+        static constexpr std::array<std::string_view, 6> allowed = {"fps", "realFps", "round", "floor", "ceil", "int"};
+        for (auto const& setting : s_labels) {
+            if (setting.hasEvents()) return false;
+            if (!setting.visible || setting.imageLabel) continue;
+            std::string_view const text = setting.text;
+            int depth = 0;
+            for (size_t i = 0; i < text.size();) {
+                auto const ch = static_cast<unsigned char>(text[i]);
+                if (ch == '{') ++depth;
+                if (ch == '}') --depth;
+                if (depth <= 0 || !(std::isalpha(ch) || ch == '_')) {
+                    ++i;
+                    continue;
+                }
+                auto const start = i;
+                while (i < text.size() && (std::isalnum(static_cast<unsigned char>(text[i])) || text[i] == '_')) ++i;
+                if (std::ranges::find(allowed, text.substr(start, i - start)) == allowed.end()) return false;
+            }
+        }
+        return true;
+    }
+
     class $modify(LabelsUILHook, UILayer) {
         struct Fields {
             cocos2d::CCNode* m_mainContainer;
@@ -376,8 +401,15 @@ namespace reverb::hacks::Labels {
 
             // The cheat indicator needs no variables. Skip the whole refresh
             // when it is the only thing on screen.
-            if (fields->m_textLabelCount > 0)
-                labels::VariableManager::get().refetch();
+            if (fields->m_textLabelCount > 0) {
+                // Other mods and Discord Rich Presence can read the variables
+                // too, so they still get refreshed now and then.
+                static auto s_lastRefetch = std::chrono::steady_clock::time_point{};
+                if (!needsOnlyFrameRate() || now - s_lastRefetch >= std::chrono::milliseconds(250)) {
+                    s_lastRefetch = now;
+                    labels::VariableManager::get().refetch();
+                }
+            }
 
             for (auto& container : fields->m_containers) {
                 container->setVisible(true);

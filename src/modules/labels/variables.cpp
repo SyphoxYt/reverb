@@ -301,24 +301,26 @@ namespace reverb::labels {
     }
 
     static double getFPS() {
-        static std::chrono::time_point<std::chrono::system_clock> s_lastUpdate;
-        auto now = std::chrono::system_clock::now();
-        auto duration = now - s_lastUpdate;
+        // steady_clock: the system clock is adjusted while the game runs, and
+        // each adjustment showed up as a jump in the counter.
+        static auto s_lastUpdate = std::chrono::steady_clock::now();
+        auto now = std::chrono::steady_clock::now();
+        double seconds = std::chrono::duration<double>(now - s_lastUpdate).count();
         s_lastUpdate = now;
-        double micros = static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(duration).count());
-        return 1'000'000.0 / micros;
+        return seconds > 0.0 ? 1.0 / seconds : 0.0;
     }
 
     static double accumulateFPS(double fps) {
-        static float s_currentFps = 0.f;
-        static float s_fpsAccumDelta = 0.f;
+        static double s_currentFps = 0.0;
+        static double s_fpsAccumDelta = 0.0;
         static uint32_t s_frames = 0;
-        s_fpsAccumDelta += 1.f / fps;
+        if (fps <= 0.0) return s_currentFps;
+        s_fpsAccumDelta += 1.0 / fps;
         s_frames++;
-        if (s_fpsAccumDelta >= 0.1f) {
+        if (s_fpsAccumDelta >= 0.5) {
             s_currentFps = s_frames / s_fpsAccumDelta;
             s_frames = 0;
-            s_fpsAccumDelta = 0.f;
+            s_fpsAccumDelta = 0.0;
         }
         return s_currentFps;
     }

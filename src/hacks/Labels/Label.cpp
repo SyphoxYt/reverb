@@ -224,8 +224,9 @@ namespace reverb::hacks::Labels {
             // Always start from the label's own height instead: if the content
             // height is not the one we set, the label re-measured itself.
             bool const remeasured = m_tightenedHeight < 0.f || std::abs(size.height - m_tightenedHeight) > 0.01f;
-            if (remeasured) {
-                m_naturalHeight = size.height;
+            bool const moved = measureNeighbour();
+            if (remeasured || moved || m_tightenedScale != m_fScaleY) {
+                if (remeasured) m_naturalHeight = size.height;
                 tightenToGlyphs();
             }
             size.height = m_tightenedHeight;
@@ -241,51 +242,82 @@ namespace reverb::hacks::Labels {
         }
     }
 
-    void SmartLabel::tightenToGlyphs() {
-        // The cheat indicator is a single "." from bigFont. Two rules:
-        //  * Its distance from the top of the screen stays exactly what it
-        //    always was (box = 26% of the line, dot moved down 12%).
-        //  * Everything under the dot is trimmed. The old box kept empty space
-        //    below the dot that grew with the indicator's size, which showed up
-        //    as a big gap to the next label at larger sizes on ultrawide setups.
-        auto* children = this->getChildren();
+    std::optional<std::pair<float, float>> SmartLabel::getGlyphRange() const {
+        if (m_imageNode) return std::pair{0.f, m_obContentSize.height};
         float minY = FLT_MAX;
         float maxY = -FLT_MAX;
-        if (children) {
-            for (auto* batch : geode::cocos::CCArrayExt<cocos2d::CCNode*>(children)) {
-                if (!batch || batch == m_imageNode) continue;
-                batch->setPositionY(0.f);
-                auto* glyphs = batch->getChildren();
-                if (!glyphs) continue;
-                for (auto* glyph : geode::cocos::CCArrayExt<cocos2d::CCNode*>(glyphs)) {
-                    if (!glyph || !glyph->isVisible()) continue;
-                    auto const box = glyph->boundingBox();
-                    minY = std::min(minY, box.getMinY());
-                    maxY = std::max(maxY, box.getMaxY());
-                }
+        for (auto* batch : geode::cocos::CCArrayExt<cocos2d::CCNode*>(m_pChildren)) {
+            if (!batch) continue;
+            for (auto* glyph : geode::cocos::CCArrayExt<cocos2d::CCNode*>(batch->getChildren())) {
+                if (!glyph || !glyph->isVisible()) continue;
+                auto const box = glyph->boundingBox();
+                minY = std::min(minY, batch->getPositionY() + box.getMinY());
+                maxY = std::max(maxY, batch->getPositionY() + box.getMaxY());
             }
         }
+        if (maxY <= minY) return std::nullopt;
+        return std::pair{minY, maxY};
+    }
 
+    bool SmartLabel::measureNeighbour() {
+        auto* next = m_parentContainer ? m_parentContainer->labelAfter(this) : nullptr;
+        float const scale = next ? std::abs(next->getScaleY()) : 0.f;
+        float margin = 0.f;
+        if (next) {
+            if (auto const range = next->getGlyphRange()) {
+                // At the bottom of the screen the labels stack upwards.
+                bool const above = m_parentContainer->getAlignment() >= LabelsContainer::Alignment::BottomLeft;
+                margin = (above ? range->first : next->getContentSize().height - range->second) * scale;
+            }
+        }
+        bool const same = next == m_neighbour && scale == m_neighbourScale;
+        if (same && margin > m_neighbourMargin - 0.01f) return false;
+        m_neighbour = next;
+        m_neighbourScale = scale;
+        m_neighbourMargin = margin;
+        return true;
+    }
+
+    void SmartLabel::tightenToGlyphs() {
+        // The cheat indicator is a single "." from bigFont. Its picture has a
+        // clear margin around the dot, and the label next to it has one above
+        // its letters. The box is made smaller than the picture so the dot
+        // sits right at the edge of the screen area, and the next label starts
+        // a small, fixed gap after the dot's shadow at any scale.
+        auto* children = this->getChildren();
+        for (auto* batch : geode::cocos::CCArrayExt<cocos2d::CCNode*>(children))
+            if (batch) batch->setPositionY(0.f);
+
+        m_tightenedScale = m_fScaleY;
         auto const width = this->getContentSize().width;
-        if (minY == FLT_MAX || maxY <= minY) {
+        auto const range = this->getGlyphRange();
+        if (!range) {
             // Nothing measurable (empty string): fall back to the ratio.
             m_tightenedHeight = m_naturalHeight * m_heightMultiplier;
             this->setContentSize({ width, m_tightenedHeight });
             return;
         }
 
-        // Where the top of the dot used to sit below the top of the box.
-        float const classicBox = m_naturalHeight * m_heightMultiplier;
-        float const classicShift = -(m_naturalHeight * 0.12f);
-        float const topGap = std::max(0.f, classicBox - (maxY + classicShift));
-
-        constexpr float pad = 1.f;
+        auto const [minY, maxY] = *range;
         float const dotHeight = maxY - minY;
-        float const shift = pad - minY; // dot bottom sits `pad` above the box bottom
+        float const scale = std::max(0.1f, std::abs(m_fScaleY));
+        // How far the picture reaches out of the box. Toward the screen edge
+        // that is its clear margin and a bit more, but never off the screen.
+        float const outer = std::min(3.f, 1.f + 2.f / scale);
+        // Toward the next label, the clear margins of both pictures may
+        // overlap. The shadow is part of the dot's picture, so it stays free.
+        constexpr float GAP = 0.75f;   // on screen
+        constexpr float CLEAR = 0.5f;  // around the dot and its shadow
+        float const inner = CLEAR + (m_neighbourMargin - GAP) / scale;
+        // At the bottom of the screen the labels stack upwards.
+        bool const fromBottom = m_parentContainer &&
+            m_parentContainer->getAlignment() >= LabelsContainer::Alignment::BottomLeft;
+        float const below = fromBottom ? outer : inner;
+        m_tightenedHeight = std::max(1.f, dotHeight - outer - inner);
+        float const shift = -below - minY;
         for (auto* batch : geode::cocos::CCArrayExt<cocos2d::CCNode*>(children)) {
             if (batch && batch != m_imageNode) batch->setPositionY(shift);
         }
-        m_tightenedHeight = pad + dotHeight + topGap;
         this->setContentSize({ width, m_tightenedHeight });
     }
 

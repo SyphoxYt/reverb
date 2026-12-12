@@ -167,6 +167,15 @@ namespace reverb::hacks::Labels {
         }
     }
 
+    SmartLabel* LabelsContainer::labelAfter(SmartLabel const* label) const {
+        bool passed = false;
+        for (auto* other : m_labels) {
+            if (passed && other->isVisible() && other->getContentSize().height > 0.f) return other;
+            passed = passed || other == label;
+        }
+        return nullptr;
+    }
+
     void LabelsContainer::update() {
         if (!isVisible()) return;
 

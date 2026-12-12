@@ -6,34 +6,37 @@
 
 #include <Geode/binding/GJGroundLayer.hpp>
 #include <Geode/binding/GJMGLayer.hpp>
+#include <Geode/binding/HardStreak.hpp>
 #include <Geode/binding/PlayerObject.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstddef>
-#include <cstring>
 #include <vector>
 
 // How Frame Extrapolation works
 // -----------------------------
 // Physics runs at a fixed tick rate (240 TPS by default). When the screen
-// refreshes faster than that, or just out of step with it, some frames get
-// two ticks of movement and others get none, so the level judders even at
-// a very high FPS.
+// refreshes faster than that, or just out of step with it, some frames get two
+// ticks of movement and others get none, so the level judders even at a very
+// high FPS.
 //
-// Geometry Dash already tracks how much real time it has not simulated yet
-// (the "pending" remainder). Right before a frame is drawn we push the player
-// and the camera forward by that remainder, draw, then put everything back
-// exactly as it was. Physics never sees the predicted values; it is a purely
-// visual pass, which is the behaviour Mega Hack describes for its option.
+// Geometry Dash keeps track of the real time it has not simulated yet. That
+// remainder is always between -0.5 and +0.5 ticks, because the game rounds to
+// the nearest tick. While a frame is drawn, the icons and the camera are moved
+// by exactly that fraction of their last tick of movement, then put back.
+// Physics never sees it.
 //
-// The old version only moved the icon during update and clamped half of
-// every tick away. The camera, ground and background still moved in
-// tick-sized jumps, so it looked like random speed changes instead of
-// smooth motion.
+// What changed from the previous version, which stuttered:
+//  - It called GD's updateCamera() again for every drawn frame. That function
+//    eases the camera and is meant to run once per physics step, so extra calls
+//    made the camera wander. Camera nodes are now moved linearly like the icons.
+//  - It always predicted up to a full tick ahead, so icons dipped into the
+//    floor on every landing. The signed remainder halves that distance, and a
+//    grounded icon is never pushed vertically.
+//  - It walked and saved the whole ground/middleground tree every frame. The
+//    node list is now built once, and nodes that don't move cost nothing.
 
 namespace reverb::hacks::Global {
     // Both live in TPSBypass.cpp, where the Physics Bypass accumulator is.
@@ -55,157 +58,43 @@ namespace reverb::hacks::Global {
     REGISTER_HACK(FrameExtrapolation)
 
     namespace {
-        // A single tick at normal speed moves the icon roughly 1-3 units.
-        // Anything far bigger is a teleport, respawn or portal snap, and
-        // continuing that "velocity" would fling the icon across the screen.
-        constexpr float kMaxUnitsPerTick = 60.f;
+        // Faster than anything moves in normal play (4x speed is about 580
+        // units/s). Anything above is a teleport, a respawn, a camera snap or
+        // a ground tile wrapping around, and must not be treated as motion.
+        constexpr double MAX_SPEED = 2400.0;   // units per second
+        constexpr double MAX_SPIN = 1800.0;    // degrees per second
+        constexpr double MAX_ZOOM = 8.0;       // scale per second
+
+        struct Pose {
+            cocos2d::CCPoint position{};
+            float rotation = 0.f;
+            float scaleX = 1.f;
+            float scaleY = 1.f;
+        };
+
+        Pose readPose(cocos2d::CCNode* node) {
+            // CCNode:: on purpose: PlayerObject and the sprites override these
+            // with versions that have gameplay or batching side effects.
+            return {
+                node->CCNode::getPosition(), node->CCNode::getRotation(),
+                node->CCNode::getScaleX(), node->CCNode::getScaleY()
+            };
+        }
+
+        struct Tracked {
+            geode::Ref<cocos2d::CCNode> node;
+            Pose before;             // pose before this frame's physics
+            Pose perTick;            // movement per physics tick
+            Pose drawn;              // real pose, saved while drawing
+            bool tiled = false;      // scrolls by wrapping around
+            bool moving = false;
+            bool applied = false;
+        };
 
         bool cbfExtrapolateOwnsRendering() {
             // CBF Extrapolate runs its own render-time predictor. Two
             // predictors stacked on top of each other double the offset.
             return config::get<bool>("square3ang.cbfextrapolate.toggle", false);
-        }
-
-        // GJGameState has to be restored after the camera pass, but it also
-        // holds big containers (tweens, trigger state) we must never copy each
-        // frame. updateCamera only writes plain fields, so we snapshot the raw
-        // bytes and copy back everything except the container members.
-        struct ByteRange { size_t begin; size_t end; };
-
-        template <class F>
-        void forEachGameStateContainer(F&& f) {
-            f(&GJGameState::m_spawnChannelRelated0);
-            f(&GJGameState::m_spawnChannelRelated1);
-            f(&GJGameState::m_tweenActions);
-            f(&GJGameState::m_gameObjectPhysics);
-            f(&GJGameState::m_unkVecFloat1);
-            f(&GJGameState::m_activatedObjectIDs);
-            f(&GJGameState::m_stateObjects);
-            f(&GJGameState::m_unkMapPairGJGameEventIntVectorEventTriggerInstance);
-            f(&GJGameState::m_unkMapPairGJGameEventIntInt);
-            f(&GJGameState::m_enterEffectInstanceVectors);
-            f(&GJGameState::m_exitEffectInstanceVectors);
-            f(&GJGameState::m_enterChannelMap);
-            f(&GJGameState::m_exitChannelMap);
-            f(&GJGameState::m_moveEffectInstances);
-            f(&GJGameState::m_rotateEffectInstances);
-            f(&GJGameState::m_scaleEffectInstances);
-            f(&GJGameState::m_fadeEffectInstances);
-            f(&GJGameState::m_tintEffectInstances);
-            f(&GJGameState::m_unsortedAreaEffects);
-            f(&GJGameState::m_advanceFollowInstances);
-            f(&GJGameState::m_dynamicMoveActions);
-            f(&GJGameState::m_dynamicRotateActions);
-            f(&GJGameState::m_unkUMap8);
-            f(&GJGameState::m_proximityVolumeRelated);
-            f(&GJGameState::m_songChannelStates);
-            f(&GJGameState::m_songTriggerStateVectors);
-            f(&GJGameState::m_sfxTriggerStates);
-        }
-
-        // The plain-data stretches between the containers, worked out once.
-        std::vector<ByteRange> const& plainGameStateRanges(GJGameState const& state) {
-            static std::vector<ByteRange> ranges = [&state] {
-                auto const* base = reinterpret_cast<std::byte const*>(&state);
-                std::vector<ByteRange> containers;
-                forEachGameStateContainer([&](auto member) {
-                    auto const* field = reinterpret_cast<std::byte const*>(&(state.*member));
-                    auto const begin = static_cast<size_t>(field - base);
-                    containers.push_back({begin, begin + sizeof(state.*member)});
-                });
-                std::sort(containers.begin(), containers.end(),
-                    [](ByteRange const& a, ByteRange const& b) { return a.begin < b.begin; });
-
-                std::vector<ByteRange> plain;
-                size_t cursor = 0;
-                for (auto const& c : containers) {
-                    if (c.begin > cursor) plain.push_back({cursor, c.begin});
-                    cursor = std::max(cursor, c.end);
-                }
-                if (cursor < sizeof(GJGameState)) plain.push_back({cursor, sizeof(GJGameState)});
-                return plain;
-            }();
-            return ranges;
-        }
-
-        struct SavedNode {
-            cocos2d::CCNode* node;
-            cocos2d::CCPoint position;
-            float rotation;
-            float scaleX;
-            float scaleY;
-            bool visible;
-            bool hasOpacity;
-            GLubyte opacity;
-        };
-
-        void saveNodeTree(cocos2d::CCNode* node, std::vector<SavedNode>& out) {
-            if (!node) return;
-            GLubyte opacity = 255;
-            bool hasOpacity = false;
-            if (auto* rgba = dynamic_cast<cocos2d::CCRGBAProtocol*>(node)) {
-                opacity = rgba->getOpacity();
-                hasOpacity = true;
-            }
-            // Hold a reference so nothing that runs inside visit can free a
-            // node we still have to put back.
-            node->retain();
-            out.push_back({
-                node, node->getPosition(), node->getRotation(),
-                node->getScaleX(), node->getScaleY(), node->isVisible(),
-                hasOpacity, opacity
-            });
-            if (auto* children = node->getChildren()) {
-                for (auto* child : geode::cocos::CCArrayExt<cocos2d::CCNode*>(children))
-                    saveNodeTree(child, out);
-            }
-        }
-
-        void restoreNodes(std::vector<SavedNode>& saved) {
-            for (auto& s : saved) {
-                s.node->setPosition(s.position);
-                s.node->setRotation(s.rotation);
-                s.node->setScaleX(s.scaleX);
-                s.node->setScaleY(s.scaleY);
-                s.node->setVisible(s.visible);
-                if (s.hasOpacity) {
-                    if (auto* rgba = dynamic_cast<cocos2d::CCRGBAProtocol*>(s.node))
-                        rgba->setOpacity(s.opacity);
-                }
-                s.node->release();
-            }
-            saved.clear(); // keeps capacity, so no allocation next frame
-        }
-
-        struct GroundFields {
-            float offset = 0.f;
-            float unk = 0.f;
-            bool showGround = false;
-            bool showGround1 = false;
-            bool showGround2 = false;
-            bool cameraRotated = false;
-        };
-
-        GroundFields saveGround(GJGroundLayer* ground) {
-            GroundFields g;
-            if (!ground) return g;
-            g.offset = ground->m_ground1Offset;
-            g.unk = ground->m_unk1cc;
-            g.showGround = ground->m_showGround;
-            g.showGround1 = ground->m_showGround1;
-            g.showGround2 = ground->m_showGround2;
-            g.cameraRotated = ground->m_cameraRotated;
-            return g;
-        }
-
-        void restoreGround(GJGroundLayer* ground, GroundFields const& g) {
-            if (!ground) return;
-            ground->m_ground1Offset = g.offset;
-            ground->m_unk1cc = g.unk;
-            ground->m_showGround = g.showGround;
-            ground->m_showGround1 = g.showGround1;
-            ground->m_showGround2 = g.showGround2;
-            ground->m_cameraRotated = g.cameraRotated;
         }
     }
 
@@ -228,26 +117,98 @@ namespace reverb::hacks::Global {
         }
 
         struct Fields {
-            // Movement of each icon per physics tick, measured from real ticks.
-            cocos2d::CCPoint p1PerTick{};
-            cocos2d::CCPoint p2PerTick{};
+            std::vector<Tracked> nodes;
+            // Which layers the list above was built from. GD swaps the ground
+            // and background objects when a level changes their art.
+            std::array<cocos2d::CCNode*, 12> roots{};
             bool hasVelocity = false;
-
-            // Scratch space reused every frame.
-            std::array<std::byte, sizeof(GJGameState)> gameStateBytes{};
-            std::vector<SavedNode> savedNodes;
         };
+
+        std::array<cocos2d::CCNode*, 12> currentRoots() {
+            return {
+                m_player1, m_player2,
+                m_objectParent, m_inShaderParent, m_aboveShaderParent,
+                m_objectLayer, m_inShaderObjectLayer, m_aboveShaderObjectLayer,
+                m_background, m_groundLayer, m_groundLayer2, m_middleground
+            };
+        }
+
+        void track(cocos2d::CCNode* node, bool tiled, bool withChildren) {
+            if (!node) return;
+            auto& nodes = m_fields->nodes;
+            for (auto const& known : nodes) {
+                if (known.node.data() == node) return;
+            }
+            Tracked entry;
+            entry.node = node;
+            entry.tiled = tiled;
+            nodes.push_back(std::move(entry));
+            if (!withChildren) return;
+            if (auto* children = node->getChildren()) {
+                for (auto* child : geode::cocos::CCArrayExt<cocos2d::CCNode*>(children))
+                    track(child, tiled, true);
+            }
+        }
+
+        void refreshNodeList() {
+            auto* fields = m_fields.self();
+            auto const roots = currentRoots();
+            if (roots == fields->roots && !fields->nodes.empty()) return;
+
+            fields->roots = roots;
+            fields->nodes.clear();
+            fields->hasVelocity = false;
+            // Players stay first: the code below gives them special treatment.
+            for (size_t i = 0; i < roots.size(); ++i) {
+                bool const isPlayer = i < 2;
+                bool const isScrollingArt = i >= 8;
+                track(roots[i], isScrollingArt, !isPlayer && isScrollingArt);
+            }
+        }
 
         void forgetVelocity() {
             auto* fields = m_fields.self();
             fields->hasVelocity = false;
-            fields->p1PerTick = cocos2d::CCPoint{0.f, 0.f};
-            fields->p2PerTick = cocos2d::CCPoint{0.f, 0.f};
+            for (auto& entry : fields->nodes) entry.moving = false;
         }
 
         bool isActivePlayLayer() {
             auto* pl = utils::get<PlayLayer>();
             return pl && static_cast<GJBaseGameLayer*>(pl) == this;
+        }
+
+        void measure(Tracked& entry, float inv, double timestep) {
+            auto const now = readPose(entry.node.data());
+            auto const& old = entry.before;
+            Pose const step{
+                {(now.position.x - old.position.x) * inv, (now.position.y - old.position.y) * inv},
+                (now.rotation - old.rotation) * inv,
+                (now.scaleX - old.scaleX) * inv,
+                (now.scaleY - old.scaleY) * inv
+            };
+
+            auto const maxMove = static_cast<float>(MAX_SPEED * timestep);
+            auto const within = [](float value, float limit) {
+                return std::isfinite(value) && std::abs(value) <= limit;
+            };
+            if (!within(step.position.x, maxMove) || !within(step.position.y, maxMove)) {
+                // A tile that wrapped is still scrolling at its old speed.
+                // Everything else really did jump, so draw it where it is.
+                if (!entry.tiled) entry.moving = false;
+                return;
+            }
+
+            entry.perTick = step;
+            // Rotation wraps at 360 and icons snap when they land; skip those.
+            if (!within(step.rotation, static_cast<float>(MAX_SPIN * timestep))) entry.perTick.rotation = 0.f;
+            // Mirrored scale flips sign in one tick, which is not a zoom.
+            auto const maxZoom = static_cast<float>(MAX_ZOOM * timestep);
+            if (!within(step.scaleX, maxZoom)) entry.perTick.scaleX = 0.f;
+            if (!within(step.scaleY, maxZoom)) entry.perTick.scaleY = 0.f;
+
+            auto const& v = entry.perTick;
+            entry.moving = v.position.x != 0.f || v.position.y != 0.f || v.rotation != 0.f ||
+                v.scaleX != 0.f || v.scaleY != 0.f;
         }
 
         void update(float dt) override {
@@ -258,13 +219,14 @@ namespace reverb::hacks::Global {
                 return;
             }
 
-            auto const p1Before = m_player1 ? m_player1->getPosition() : cocos2d::CCPoint{};
-            auto const p2Before = m_player2 ? m_player2->getPosition() : cocos2d::CCPoint{};
+            refreshNodeList();
+            auto* fields = m_fields.self();
+            for (auto& entry : fields->nodes) entry.before = readPose(entry.node.data());
             double const pendingBefore = getPendingPhysicsTime(this);
 
             GJBaseGameLayer::update(dt);
 
-            if (!m_player1 || m_player1->m_isDead || m_playerDied) {
+            if (!m_player1 || m_player1->m_isDead || m_playerDied || currentRoots() != fields->roots) {
                 forgetVelocity();
                 return;
             }
@@ -281,25 +243,8 @@ namespace reverb::hacks::Global {
             // No tick this frame (FPS above TPS): keep the last measurement.
             if (ticks < 1.0) return;
 
-            auto* fields = m_fields.self();
             auto const inv = static_cast<float>(1.0 / ticks);
-            auto const p1Now = m_player1->getPosition();
-            cocos2d::CCPoint const p1Step{(p1Now.x - p1Before.x) * inv, (p1Now.y - p1Before.y) * inv};
-            if (!std::isfinite(p1Step.x) || !std::isfinite(p1Step.y) ||
-                std::abs(p1Step.x) > kMaxUnitsPerTick || std::abs(p1Step.y) > kMaxUnitsPerTick) {
-                forgetVelocity();
-                return;
-            }
-            fields->p1PerTick = p1Step;
-
-            fields->p2PerTick = cocos2d::CCPoint{0.f, 0.f};
-            if (m_player2 && m_gameState.m_isDualMode && !m_player2->m_isDead) {
-                auto const p2Now = m_player2->getPosition();
-                cocos2d::CCPoint const p2Step{(p2Now.x - p2Before.x) * inv, (p2Now.y - p2Before.y) * inv};
-                if (std::isfinite(p2Step.x) && std::isfinite(p2Step.y) &&
-                    std::abs(p2Step.x) <= kMaxUnitsPerTick && std::abs(p2Step.y) <= kMaxUnitsPerTick)
-                    fields->p2PerTick = p2Step;
-            }
+            for (auto& entry : fields->nodes) measure(entry, inv, timestep);
             fields->hasVelocity = true;
         }
 
@@ -313,123 +258,66 @@ namespace reverb::hacks::Global {
             if (!m_started || m_playerDied || m_resumeTimer > 0) return false;
             if (!m_player1 || m_player1->m_isDead) return false;
             // The level-flip animation drives the camera itself.
-            if (m_gameState.m_isFlipping) return false;
-            return m_objectLayer != nullptr;
+            return !m_gameState.m_isFlipping;
+        }
+
+        // The wave trail is a mesh whose last point is the icon. Rebuild it with
+        // the predicted point, or the line ends short of the icon it follows.
+        static void drawWaveHeadAt(PlayerObject* player, cocos2d::CCPoint const& point) {
+            auto const saved = player->m_waveTrail->m_currentPoint;
+            player->m_waveTrail->m_currentPoint = point;
+            player->m_waveTrail->updateStroke(0.f);
+            player->m_waveTrail->m_currentPoint = saved;
         }
 
         void visit() override {
-            if (!shouldExtrapolateFrame()) {
-                GJBaseGameLayer::visit();
-                return;
-            }
-
             double const timestep = getPhysicsTimestep(this);
-            double const pending = getPendingPhysicsTime(this);
-            // Rounded stepping leaves the simulation up to half a tick ahead
-            // of or behind real time. Adding half a tick keeps the prediction
-            // between 0 and 1 tick ahead and, importantly, steady from frame
-            // to frame, which is what makes the motion look smooth.
-            double const aheadSeconds = pending + 0.5 * timestep;
-            if (!std::isfinite(aheadSeconds) || timestep <= 0.0) {
-                GJBaseGameLayer::visit();
-                return;
-            }
-            float const ticksAhead = static_cast<float>(std::clamp(aheadSeconds / timestep, 0.0, 1.5));
-            if (ticksAhead <= 0.001f) {
+            auto const ahead = static_cast<float>(getPendingPhysicsTime(this) / timestep);
+            if (!shouldExtrapolateFrame() || !std::isfinite(ahead) || std::abs(ahead) < 0.001f || std::abs(ahead) > 1.f) {
                 GJBaseGameLayer::visit();
                 return;
             }
 
-            auto* fields = m_fields.self();
+            auto& nodes = m_fields->nodes;
+            for (auto& entry : nodes) {
+                entry.applied = entry.moving;
+                if (!entry.applied) continue;
+                auto* node = entry.node.data();
+                entry.drawn = readPose(node);
 
-            // 1. Players: node position and the physics copy updateCamera reads.
-            auto const p1Node = m_player1->getPosition();
-            auto const p1Physics = m_player1->m_position;
-            cocos2d::CCPoint const p1Offset{fields->p1PerTick.x * ticksAhead, fields->p1PerTick.y * ticksAhead};
-            m_player1->CCNode::setPosition(p1Node + p1Offset);
-            m_player1->m_position = p1Physics + p1Offset;
+                auto move = entry.perTick;
+                // Landing tick: the icon is already resting on the block, so
+                // carrying its fall speed forward would sink it into the floor.
+                if (ahead > 0.f && (node == m_player1 || node == m_player2)) {
+                    auto* player = static_cast<PlayerObject*>(node);
+                    if (player->m_isOnGround && !player->m_isOnSlope) move.position.y = 0.f;
+                }
 
-            bool const moveP2 = m_player2 && m_gameState.m_isDualMode && !m_player2->m_isDead;
-            cocos2d::CCPoint p2Node{}, p2Physics{};
-            if (moveP2) {
-                p2Node = m_player2->getPosition();
-                p2Physics = m_player2->m_position;
-                cocos2d::CCPoint const p2Offset{fields->p2PerTick.x * ticksAhead, fields->p2PerTick.y * ticksAhead};
-                m_player2->CCNode::setPosition(p2Node + p2Offset);
-                m_player2->m_position = p2Physics + p2Offset;
+                if (move.position.x != 0.f || move.position.y != 0.f) {
+                    auto const offset = move.position * ahead;
+                    node->CCNode::setPosition(entry.drawn.position + offset);
+                    if (node == m_player1 || node == m_player2) {
+                        auto* player = static_cast<PlayerObject*>(node);
+                        if (player->m_isDart && player->m_waveTrail && player->m_waveTrail->m_drawStreak)
+                            drawWaveHeadAt(player, player->m_waveTrail->m_currentPoint + offset);
+                    }
+                }
+                if (move.rotation != 0.f) node->CCNode::setRotation(entry.drawn.rotation + move.rotation * ahead);
+                if (move.scaleX != 0.f) node->CCNode::setScaleX(entry.drawn.scaleX + move.scaleX * ahead);
+                if (move.scaleY != 0.f) node->CCNode::setScaleY(entry.drawn.scaleY + move.scaleY * ahead);
             }
 
-            // 2. Everything the camera pass moves or writes.
-            std::memcpy(fields->gameStateBytes.data(), &m_gameState, sizeof(GJGameState));
-            float const cameraFlip = m_cameraFlip;
-            float const cameraWidthOffset = m_cameraWidthOffset;
-            float const cameraHeightOffset = m_cameraHeightOffset;
-            float const cameraUnzoomedHeightOffset = m_cameraUnzoomedHeightOffset;
-            float const targetCameraHeightOffset = m_targetCameraHeightOffset;
-            bool const calculateTargetHeightOffset = m_calculateTargetHeightOffset;
-            bool const staticCameraShake = m_staticCameraShake;
-            bool const skipCameraShake = m_skipCameraShake;
-            float const cameraWidth = m_cameraWidth;
-            float const cameraHeight = m_cameraHeight;
-            float const cameraUnzoomedX = m_cameraUnzoomedX;
-            float const halfCameraWidth = m_halfCameraWidth;
-            float const unk31f8 = m_unk31f8;
-            bool const unk322a = m_unk322a;
-            auto const ground1 = saveGround(m_groundLayer);
-            auto const ground2 = saveGround(m_groundLayer2);
-
-            fields->savedNodes.clear();
-            // Layers are saved shallowly except the ground and middleground,
-            // whose individual tiles are what the camera scrolls.
-            auto saveShallow = [&](cocos2d::CCNode* node) {
-                if (!node) return;
-                node->retain();
-                fields->savedNodes.push_back({
-                    node, node->getPosition(), node->getRotation(),
-                    node->getScaleX(), node->getScaleY(), node->isVisible(), false, 255
-                });
-            };
-            saveShallow(m_objectLayer);
-            saveShallow(m_inShaderObjectLayer);
-            saveShallow(m_aboveShaderObjectLayer);
-            saveShallow(m_background);
-            saveNodeTree(m_groundLayer, fields->savedNodes);
-            saveNodeTree(m_groundLayer2, fields->savedNodes);
-            saveNodeTree(m_middleground, fields->savedNodes);
-
-            // 3. Let the game place the camera for the predicted moment, draw.
-            this->updateCamera(static_cast<float>(aheadSeconds));
             GJBaseGameLayer::visit();
 
-            // 4. Put every value back so the next physics tick is untouched.
-            restoreNodes(fields->savedNodes);
-            restoreGround(m_groundLayer, ground1);
-            restoreGround(m_groundLayer2, ground2);
-            m_cameraFlip = cameraFlip;
-            m_cameraWidthOffset = cameraWidthOffset;
-            m_cameraHeightOffset = cameraHeightOffset;
-            m_cameraUnzoomedHeightOffset = cameraUnzoomedHeightOffset;
-            m_targetCameraHeightOffset = targetCameraHeightOffset;
-            m_calculateTargetHeightOffset = calculateTargetHeightOffset;
-            m_staticCameraShake = staticCameraShake;
-            m_skipCameraShake = skipCameraShake;
-            m_cameraWidth = cameraWidth;
-            m_cameraHeight = cameraHeight;
-            m_cameraUnzoomedX = cameraUnzoomedX;
-            m_halfCameraWidth = halfCameraWidth;
-            m_unk31f8 = unk31f8;
-            m_unk322a = unk322a;
-
-            auto* live = reinterpret_cast<std::byte*>(&m_gameState);
-            for (auto const& range : plainGameStateRanges(m_gameState)) {
-                std::memcpy(live + range.begin, fields->gameStateBytes.data() + range.begin, range.end - range.begin);
-            }
-
-            m_player1->CCNode::setPosition(p1Node);
-            m_player1->m_position = p1Physics;
-            if (moveP2) {
-                m_player2->CCNode::setPosition(p2Node);
-                m_player2->m_position = p2Physics;
+            for (auto& entry : nodes) {
+                if (!entry.applied) continue;
+                auto* node = entry.node.data();
+                node->CCNode::setPosition(entry.drawn.position);
+                // setRotation writes both axes, so only undo it if we set it:
+                // a skewed node must keep its separate X/Y rotation.
+                if (entry.perTick.rotation != 0.f) node->CCNode::setRotation(entry.drawn.rotation);
+                if (entry.perTick.scaleX != 0.f) node->CCNode::setScaleX(entry.drawn.scaleX);
+                if (entry.perTick.scaleY != 0.f) node->CCNode::setScaleY(entry.drawn.scaleY);
             }
         }
     };
@@ -440,10 +328,7 @@ namespace reverb::hacks::Global {
         void resetLevel() override {
             // A respawn is a jump in position; never carry the old velocity
             // into the first frames of the new attempt.
-            auto* fields = reinterpret_cast<FrameExtrapolationGJBGLHook*>(this)->m_fields.self();
-            fields->hasVelocity = false;
-            fields->p1PerTick = cocos2d::CCPoint{0.f, 0.f};
-            fields->p2PerTick = cocos2d::CCPoint{0.f, 0.f};
+            reinterpret_cast<FrameExtrapolationGJBGLHook*>(this)->forgetVelocity();
             PlayLayer::resetLevel();
         }
     };

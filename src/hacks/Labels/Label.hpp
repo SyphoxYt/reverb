@@ -1,5 +1,6 @@
 #pragma once
 #include <Geode/Geode.hpp>
+#include <optional>
 #include <modules/gui/color.hpp>
 #include <modules/gui/cocos/nodes/FallbackBMFont.hpp>
 #include <rift.hpp>
@@ -48,6 +49,15 @@ namespace reverb::hacks::Labels {
         /// @brief Shrink the box to the visible glyphs (cheat indicator).
         void tightenToGlyphs();
 
+        /// @brief Find where the visible glyphs start and end inside the label.
+        /// @return Lowest and highest point, unscaled, or nullopt without any.
+        [[nodiscard]] std::optional<std::pair<float, float>> getGlyphRange() const;
+
+        /// @brief Measure the empty space of the next label on the side that
+        /// faces this one.
+        /// @return True if it changed.
+        bool measureNeighbour();
+
     public:
 
     private:
@@ -64,6 +74,13 @@ namespace reverb::hacks::Labels {
         // the label's own unscaled height, m_tightenedHeight what we set.
         float m_naturalHeight = 0.f;
         float m_tightenedHeight = -1.f;
+        float m_tightenedScale = 0.f;
+        // The label next to the cheat indicator. m_neighbourMargin is the
+        // empty space at its edge, the smallest seen so far, so the layout
+        // stays still while its text changes.
+        SmartLabel* m_neighbour = nullptr;
+        float m_neighbourScale = 0.f;
+        float m_neighbourMargin = 0.f;
         bool m_wasVisible = false;
         LabelsContainer* m_parentContainer = nullptr;
         cocos2d::CCNode* m_imageNode = nullptr;

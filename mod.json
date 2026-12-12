@@ -6,7 +6,7 @@
     "android": "2.2081",
     "ios": "2.2081"
   },
-  "version": "v1.1.4",
+  "version": "v1.1.5",
   "id": "reverb.mod",
   "name": "Reverb",
   "links": {
@@ -28,7 +28,7 @@
   "developers": [
     "Trampis"
   ],
-  "description": "Reverb v1.1.4 - labels and gameplay tools",
+  "description": "Reverb v1.1.5 - labels and gameplay tools",
   "issues": {
     "info": "For bug reports, message @tramp1s on Discord.",
     "url": "https://github.com/SyphoxYt/reverb/issues"
@@ -71,6 +71,10 @@
     },
     "square3ang.cbfextrapolate": {
       "version": ">=v2.4.0",
+      "required": false
+    },
+    "hiimjustin000.more_icons": {
+      "version": ">=v2.1.0",
       "required": false
     }
   },

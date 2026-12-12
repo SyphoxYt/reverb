@@ -9,6 +9,8 @@
 #include <modules/gui/components/button.hpp>
 #include <modules/hack/hack.hpp>
 
+#include "IconKit/Kit.hpp"
+
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/HardStreak.hpp>
 #include <Geode/modify/PlayerObject.hpp>
@@ -238,7 +240,11 @@ namespace reverb::hacks::Player {
             bool const isPlayerTwo = this == s_currentStreak2;
             bool const separateDualColor = isPlayerTwo &&
                 config::get<"player.customwavetrail.dual-color", bool>(false);
-            if (separateDualColor && config::get<"player.customwavetrail.p2.rainbow", bool>(false)) {
+            if (auto const color = iconkit::waveTrailColor(this)) {
+                // Picked in the pause-screen icon kit, which is the more
+                // specific choice. Size and pulse below still apply.
+                this->setColor(*color);
+            } else if (separateDualColor && config::get<"player.customwavetrail.p2.rainbow", bool>(false)) {
                 auto speed = config::get<"player.customwavetrail.p2.speed", double>(0.5f);
                 auto saturation = config::get<"player.customwavetrail.p2.saturation", double>(100.f);
                 auto value = config::get<"player.customwavetrail.p2.value", double>(100.f);

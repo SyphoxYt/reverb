@@ -66,7 +66,7 @@ namespace reverb::ui::imgui {
     }
 
     bool TabbedLayout::wantStayVisible() const {
-        return !m_actions.empty() || m_preloadStep < 3;
+        return !m_actions.empty() || m_preloadStep < 3 || m_transition > 0.f;
     }
 
     void TabbedLayout::draw() {
@@ -156,26 +156,18 @@ namespace reverb::ui::imgui {
                 m_preloadStep = 2;
                 return;
             case 2:
-                // Move windows outside the screen to prepare for animation
+                // One more hidden pass at the final positions, then the normal
+                // open animation starts from nothing.
+                ImGui::GetStyle().Alpha = 0.f;
+                ImGui::GetStyle().WindowShadowSize = 0.f;
                 for (auto& window : m_windows) {
+                    window.setDrawPosition(window.getPosition());
                     window.draw(true);
-                    window.setDrawPosition(randomWindowPosition(window));
                 }
                 ImGui::GetStyle().Alpha = 1.f;
                 m_preloadStep = 3;
-
-                // If the menu was already toggled open during preload, start the
-                // open animation cleanly from the off-screen positions.
                 m_actions.clear();
-                if (Engine::get().isToggled() && config::get<bool>("menu.animateWindows", true)) {
-                    double duration = config::get("menu.animationDuration", 0.3);
-                    auto easingType = config::get("menu.animationEasingType", animation::Easing::Quadratic);
-                    auto easingMode = config::get("menu.animationEasingMode", animation::EasingMode::EaseInOut);
-                    auto easing = animation::getEasingFunction(easingType, easingMode);
-                    for (auto& window : m_windows) {
-                        m_actions.push_back(window.animateTo(window.getPosition(), duration, easing));
-                    }
-                }
+                m_transition = 0.f;
                 m_lastDisplaySize = ImGui::GetIO().DisplaySize;
                 m_lastGlobalScale = ThemeManager::get()->getGlobalScale();
                 m_hasLayoutMetrics = m_lastDisplaySize.x > 0.f && m_lastDisplaySize.y > 0.f;
@@ -217,11 +209,7 @@ namespace reverb::ui::imgui {
 
         if (!shouldRender()) return;
 
-        // Render windows
-        for (auto& window : m_windows) {
-            window.draw(hadActions);
-        }
-
+        drawWindows(hadActions);
         drawWatermark();
 
         // Arrange panels once for a fresh layout. Re-stacking every frame makes
@@ -293,6 +281,58 @@ namespace reverb::ui::imgui {
         }
     }
 
+    // Every window comes from outside a random side of the screen.
+    void TabbedLayout::chooseFlights() {
+        auto const screen = ImGui::GetIO().DisplaySize;
+        m_flights.clear();
+        for (auto const& window : m_windows) {
+            auto const at = window.getPosition();
+            auto const size = window.getSize();
+            // Along the edge it enters from, it starts somewhere else too.
+            auto const acrossX = utils::random(std::max(1.f, screen.x - size.x)) - at.x;
+            auto const acrossY = utils::random(std::max(1.f, screen.y - size.y)) - at.y;
+            switch (utils::random(4)) {
+                case 0: m_flights.emplace_back(acrossX, -size.y - at.y); break;
+                case 1: m_flights.emplace_back(acrossX, screen.y - at.y); break;
+                case 2: m_flights.emplace_back(-size.x - at.x, acrossY); break;
+                default: m_flights.emplace_back(screen.x - at.x, acrossY); break;
+            }
+        }
+    }
+
+    // Windows fly in and slow down as they reach their place. Closing sends
+    // them off again, and toggling halfway turns them around in mid-air.
+    void TabbedLayout::drawWindows(bool moving) {
+        auto const& io = ImGui::GetIO();
+        bool const open = Engine::get().isToggled();
+        if (open && m_transition >= 1.f) {
+            for (auto& window : m_windows) window.draw(moving);
+            return;
+        }
+
+        float const duration = config::get<bool>("menu.animateWindows", true)
+            ? static_cast<float>(std::clamp(config::get("menu.animationDuration", 0.25), 0.0, 10.0))
+            : 0.f;
+        // The first frame after opening can be a slow one. It must not eat
+        // the animation.
+        float const step = duration > 0.f ? (open ? std::min(io.DeltaTime, 1.f / 30.f) : io.DeltaTime) / duration : 1.f;
+        m_transition = std::clamp(m_transition + (open ? step : -step), 0.f, 1.f);
+        if (m_transition < 0.001f) {
+            m_transition = 0.f;
+            return;
+        }
+
+        if (m_flights.size() != m_windows.size()) chooseFlights();
+        auto const easing = animation::getEasingFunction(
+            config::get("menu.animationEasingType", animation::Easing::Cubic),
+            config::get("menu.animationEasingMode", animation::EasingMode::EaseOut));
+        float const left = 1.f - static_cast<float>(easing(m_transition));
+        for (size_t i = 0; i < m_windows.size(); ++i) {
+            m_windows[i].draw(true, !moving);
+            m_windows[i].shift({m_flights[i].x * left, m_flights[i].y * left});
+        }
+    }
+
     // Bottom-right version stamp. It slides in from the right edge and fades
     // up when the menu opens, an accent underline draws itself in after the
     // text, and the whole thing plays backwards when the menu closes. It uses
@@ -302,7 +342,7 @@ namespace reverb::ui::imgui {
         bool const open = Engine::get().isToggled();
         bool const animate = config::get<bool>("menu.animateWindows", true);
         float const duration = animate
-            ? static_cast<float>(std::clamp(config::get("menu.animationDuration", 0.3), 0.05, 10.0)) * 1.15f
+            ? static_cast<float>(std::clamp(config::get("menu.animationDuration", 0.25), 0.05, 10.0)) * 1.15f
             : 0.f;
         float const step = duration > 0.f ? std::clamp(io.DeltaTime, 0.f, 0.05f) / duration : 1.f;
         m_watermarkProgress = std::clamp(m_watermarkProgress + (open ? step : -step), 0.f, 1.f);
@@ -375,53 +415,20 @@ namespace reverb::ui::imgui {
         // leave competing MoveActions mutating m_drawPosition simultaneously.
         m_actions.clear();
 
-        if (config::get<bool>("menu.animateWindows", true)) {
-            double duration = config::get("menu.animationDuration", 0.3);
-            auto easingType = config::get("menu.animationEasingType", animation::Easing::Quadratic);
-            auto easingMode = config::get("menu.animationEasingMode", animation::EasingMode::EaseInOut);
-            auto easing = animation::getEasingFunction(easingType, easingMode);
-
-            for (auto& window : m_windows) {
-                auto target = state ? window.getPosition() : randomWindowPosition(window);
-                m_actions.push_back(window.animateTo(target, duration, easing));
-            }
-        } else {
-            for (auto& window : m_windows) {
-                window.setDrawPosition(window.getPosition());
-                window.restorePositionOnNextDraw();
-            }
+        for (auto& window : m_windows) {
+            window.setDrawPosition(window.getPosition());
+            window.restorePositionOnNextDraw();
         }
+        // New directions each time, but not in the middle of a flight.
+        if (m_transition <= 0.f || m_transition >= 1.f) chooseFlights();
+        // Without an animation there is no closing frame to run it down.
+        if (!state && (!config::get<bool>("menu.animateWindows", true) ||
+                       config::get("menu.animationDuration", 0.25) <= 0.0)) m_transition = 0.f;
     }
 
     void TabbedLayout::restoreWindowPositions() {
         for (auto& window : m_windows)
             window.restorePositionOnNextDraw();
-    }
-
-    /// @brief Calculate a random window position outside the screen.
-    ImVec2 TabbedLayout::randomWindowPosition(Window const& window) {
-        // Calculate target position randomly to be outside the screen
-        auto screenSize = ImGui::GetIO().DisplaySize;
-        auto windowSize = window.getSize();
-        ImVec2 target;
-
-        // Pick a random side of the screen
-        switch (utils::random(3)) {
-            case 0:
-                target = ImVec2(utils::random(screenSize.x - windowSize.x), -windowSize.y);
-                break;
-            case 1:
-                target = ImVec2(utils::random(screenSize.x - windowSize.x), screenSize.y);
-                break;
-            case 2:
-                target = ImVec2(-windowSize.x, utils::random(screenSize.y - windowSize.y));
-                break;
-            default:
-                target = ImVec2(screenSize.x, utils::random(screenSize.y - windowSize.y));
-                break;
-        }
-
-        return target;
     }
 
     /// @brief Auto-stacks windows on screen.
@@ -565,9 +572,9 @@ namespace reverb::ui::imgui {
     }
 
     void TabbedLayout::stackWindows() {
-        double duration = config::get<"menu.animationDuration", double>(0.3);
-        auto easingType = config::get<"menu.animationEasingType", animation::Easing>(animation::Easing::Quadratic);
-        auto easingMode = config::get<"menu.animationEasingMode", animation::EasingMode>(animation::EasingMode::EaseInOut);
+        double duration = config::get<"menu.animationDuration", double>(0.25);
+        auto easingType = config::get<"menu.animationEasingType", animation::Easing>(animation::Easing::Cubic);
+        auto easingMode = config::get<"menu.animationEasingMode", animation::EasingMode>(animation::EasingMode::EaseOut);
         auto easing = animation::getEasingFunction(easingType, easingMode);
 
         for (auto& [window, target] : getStackedPositions()) {

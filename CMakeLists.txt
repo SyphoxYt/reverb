@@ -12,7 +12,7 @@ else()
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(Reverb VERSION 1.1.4 LANGUAGES CXX)
+project(Reverb VERSION 1.1.5 LANGUAGES CXX)
 
 # Sources
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
@@ -53,6 +53,10 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE GIT_HASH="${GIT_HASH}")
 if (WIN32)
   # Disable annoying warnings
   target_compile_definitions(${PROJECT_NAME} PRIVATE _CRT_SECURE_NO_WARNINGS)
+
+  # CMake's RelWithDebInfo only inlines functions marked inline. Use the same
+  # inlining as Release, since this is the build that gets shipped.
+  target_compile_options(${PROJECT_NAME} PRIVATE $<$<CONFIG:RelWithDebInfo>:/Ob2>)
 
   # Export all symbols for better debugging
   # UPD: this bloats the binary size, so it's disabled for now
@@ -108,5 +112,5 @@ add_custom_command(TARGET ${PROJECT_NAME} PRE_LINK
 target_link_libraries(${PROJECT_NAME} third_party)
 
 # Setup Geode
-setup_geode_mod(${PROJECT_NAME} EXTERNALS reverb.ffmpeg-api:1.2.0 dankmeme.globed2:2.2.2 square3ang.cbfextrapolate:2.4.0)
+setup_geode_mod(${PROJECT_NAME} EXTERNALS reverb.ffmpeg-api:1.2.0 dankmeme.globed2:2.2.2 square3ang.cbfextrapolate:2.4.0 hiimjustin000.more_icons:2.1.3)
 

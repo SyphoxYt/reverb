@@ -8,6 +8,8 @@
 #include "../animation/easing.hpp"
 #include "../animation/move-action.hpp"
 
+struct ImGuiWindow;
+
 namespace reverb::ui::imgui {
 
     /// @brief A window that can contain components, has its own title and position.
@@ -28,7 +30,14 @@ namespace reverb::ui::imgui {
         Window(std::string title, Function<void()>&& onDraw);
 
         /// @brief Draw the window
-        void draw(bool isAnimating = false);
+        /// @param isAnimating The window's position is driven from outside
+        /// @param inPlace It animates without leaving its resting position
+        void draw(bool isAnimating = false, bool inPlace = false);
+
+        /// @brief Move what was just drawn, children included. Works on the
+        /// finished vertices, so the window itself stays at its place and
+        /// nothing has to be laid out again.
+        void shift(ImVec2 const& offset) const;
 
         /// @brief Check whether the window is opened
         /// @return True if the window is opened
@@ -80,6 +89,7 @@ namespace reverb::ui::imgui {
         bool m_isOpen;       // Whether the window is collapsed or not
         bool m_restorePosition = false;
         bool m_wasAnimating = false;
+        ImGuiWindow* m_handle = nullptr; // Only valid right after draw()
     };
 }
 

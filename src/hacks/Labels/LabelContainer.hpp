@@ -34,6 +34,11 @@ namespace reverb::hacks::Labels {
         /// @param label The label to remove.
         void removeLabel(SmartLabel* label);
 
+        /// @brief Get the label that is shown right after the given one.
+        /// @param label A label of this container.
+        /// @return The next label with something to see, or nullptr.
+        [[nodiscard]] SmartLabel* labelAfter(SmartLabel const* label) const;
+
         /// @brief Update all labels in the container.
         void update();
 

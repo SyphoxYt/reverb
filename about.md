@@ -1,4 +1,4 @@
-# Reverb v1.1.4
+# Reverb v1.1.5
 
 Reverb is a Geometry Dash mod by Trampis that brings practice tools, level utilities, player effects, replays, live labels, interface customization, and the Reverb Life dashboard into one menu. It supports Geometry Dash 2.2081 with Geode 5.11.2.
 

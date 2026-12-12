@@ -79,7 +79,8 @@ namespace reverb::hacks::Level {
 
     class $modify(ShowHitboxesGJBGLHook, GJBaseGameLayer) {
         struct Fields {
-            cocos2d::CCDrawNode* m_drawNode;
+            cocos2d::CCDrawNode* m_drawNode = nullptr;
+            bool m_drawn = false;
         };
 
         static ShowHitboxesGJBGLHook* get() {
@@ -121,10 +122,16 @@ namespace reverb::hacks::Level {
             // particular, don't traverse all active level sections every frame.
             if (noclipFlash && s_noclipFlashRendered) return;
 
-            drawNode->clear();
+            // Clearing makes the node upload its buffer again, so only do it
+            // when there is something to clear.
+            if (m_fields->m_drawn) {
+                drawNode->clear();
+                m_fields->m_drawn = false;
+            }
 
             if (!shouldShowHitboxes() || (m_isEditor && !config::get<"level.showhitboxes.editor", bool>(true)))
                 return;
+            m_fields->m_drawn = true;
 
             auto solidColor = config::get<"level.showhitboxes.solid_color", reverb::ui::Color>(reverb::ui::Color(0, 0.247, 1));
             auto dangerColor = config::get<"level.showhitboxes.danger_color", reverb::ui::Color>(reverb::ui::Color(1, 0, 0));

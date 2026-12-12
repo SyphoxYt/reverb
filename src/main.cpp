@@ -780,7 +780,21 @@ $on_mod(Loaded) {
     // Load the configuration file.
     config::load();
     config::setIfEmpty("menu.animateWindows", true);
-    config::setIfEmpty("menu.animationDuration", 0.42);
+    config::setIfEmpty("menu.animationDuration", 0.25);
+    // Setups that still have the old defaults get the new ones; values the
+    // user picked stay.
+    if (!config::get<bool>("menu.animation-style-v115", false)) {
+        using namespace reverb::ui::animation;
+        auto const duration = config::get<double>("menu.animationDuration", 0.25);
+        for (double old : {0.16, 0.3, 0.42})
+            if (std::abs(duration - old) < 0.001) config::set("menu.animationDuration", 0.25);
+        if (config::get("menu.animationEasingType", Easing::Quadratic) == Easing::Quadratic &&
+            config::get("menu.animationEasingMode", EasingMode::EaseInOut) == EasingMode::EaseInOut) {
+            config::set("menu.animationEasingType", Easing::Cubic);
+            config::set("menu.animationEasingMode", EasingMode::EaseOut);
+        }
+        config::set("menu.animation-style-v115", true);
+    }
 
     // Load language files
     i18n::init();
@@ -1276,9 +1290,8 @@ $on_mod(Loaded) {
         blurToggle->setFlags(ComponentFlags::DisableCocos);
 
         config::setIfEmpty<bool>("menu.animateWindows", true);
-        config::setIfEmpty("menu.animationDuration", 0.3);
-        config::setIfEmpty("menu.animationEasingType", animation::Easing::Quadratic);
-        config::setIfEmpty("menu.animationEasingMode", animation::EasingMode::EaseInOut);
+        config::setIfEmpty("menu.animationEasingType", animation::Easing::Cubic);
+        config::setIfEmpty("menu.animationEasingMode", animation::EasingMode::EaseOut);
         auto animateToggle = tab->addToggle("menu.animateWindows")->setDescription();
         animateToggle->addOptions([](auto opt) {
             opt->addInputFloat("menu.animationDuration", 0.f, 10.f, "%.3f s");
@@ -1294,12 +1307,12 @@ $on_mod(Loaded) {
                 i18n::get_("menu.animationEasingType.8"),
                 i18n::get_("menu.animationEasingType.9"),
                 i18n::get_("menu.animationEasingType.10"),
-            }, 2);
+            }, 3);
             opt->addCombo("menu.animationEasingMode", {
                 i18n::get_("menu.animationEasingMode.0"),
                 i18n::get_("menu.animationEasingMode.1"),
                 i18n::get_("menu.animationEasingMode.2"),
-            }, 2);
+            }, 1);
         });
         animateToggle->setFlags(ComponentFlags::OnlyTabbed);
 

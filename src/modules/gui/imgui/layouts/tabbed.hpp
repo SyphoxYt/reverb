@@ -18,7 +18,6 @@ namespace reverb::ui::imgui {
 
     public:
         bool shouldRender() const;
-        static ImVec2 randomWindowPosition(Window const& window);
         std::vector<std::pair<Window*, ImVec2>> getStackedPositions();
         void stackWindows();
         bool resetWindowPositions();
@@ -37,7 +36,13 @@ namespace reverb::ui::imgui {
         // 0 = hidden, 1 = fully shown. Drives the version watermark's
         // open/close animation alongside the windows.
         float m_watermarkProgress = 0.f;
+        // The same for the windows, see drawWindows().
+        float m_transition = 0.f;
+        // How far off screen each window flies in from.
+        std::vector<ImVec2> m_flights;
 
+        void drawWindows(bool moving);
+        void chooseFlights();
         void drawWatermark();
     };
 }

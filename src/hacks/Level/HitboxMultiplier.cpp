@@ -121,6 +121,9 @@ namespace reverb::hacks::Level {
     };
 
     class $modify(HitboxMultiplierOBB2DHook, OBB2D) {
+        // Runs for every rotated object that moves; only hooked when needed.
+        ADD_HOOKS_DELEGATE("level.hitbox_multiplier")
+
         void calculateWithCenter(cocos2d::CCPoint center, float width, float heigth, float rotation) {
             if (!s_rotatedGameObject || !utils::get<GJBaseGameLayer>() || !config::get<bool>("level.hitbox_multiplier", false)) {
                 s_rotatedGameObject = nullptr;

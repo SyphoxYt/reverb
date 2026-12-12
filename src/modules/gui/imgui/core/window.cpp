@@ -5,6 +5,7 @@
 #include <modules/config/config.hpp>
 #include <modules/gui/imgui/imgui.hpp>
 #include <modules/gui/theming/manager.hpp>
+#include <imgui_internal.h>
 
 namespace reverb::ui::imgui {
 
@@ -27,7 +28,8 @@ namespace reverb::ui::imgui {
         m_isOpen = true;
     }
 
-    void Window::draw(bool isAnimating) {
+    void Window::draw(bool isAnimating, bool inPlace) {
+        m_handle = nullptr;
         auto screenSize = ImGui::GetIO().DisplaySize;
 
         // Self-heal if a window's saved resting position ended up off-screen
@@ -59,7 +61,7 @@ namespace reverb::ui::imgui {
         // screen; the auto-stack then uses stale heights and places panels on
         // top of each other after they are clamped back on-screen.
         auto bottomMargin = tm->getWindowMargin();
-        auto safeTop = isAnimating ? 0.f :
+        auto safeTop = isAnimating && !inPlace ? 0.f :
             std::clamp(m_position.y, 0.f, std::max(0.f, screenSize.y - bottomMargin));
         auto availableHeight = std::max(MIN_SIZE.y * scale, screenSize.y - safeTop - bottomMargin);
         auto maxSizeH = std::min(MAX_SIZE.y * scale, availableHeight);
@@ -79,6 +81,7 @@ namespace reverb::ui::imgui {
 
 
         auto visible = ImGuiRenderer::get()->beginWindow(m_title);
+        if (auto* current = ImGui::GetCurrentWindowRead()) m_handle = current->RootWindow;
         m_restorePosition = false;
         if (visible) {
             m_drawCallback();
@@ -106,6 +109,25 @@ namespace reverb::ui::imgui {
         if (m_isOpen) m_size = ImGui::GetWindowSize();
 
         ImGuiRenderer::get()->endWindow();
+    }
+
+    void Window::shift(ImVec2 const& offset) const {
+        if (!m_handle) return;
+        auto const apply = [&](auto const& self, ImGuiWindow* window) -> void {
+            for (auto& vertex : window->DrawList->VtxBuffer) {
+                vertex.pos.x += offset.x;
+                vertex.pos.y += offset.y;
+            }
+            for (auto& command : window->DrawList->CmdBuffer) {
+                command.ClipRect.x += offset.x;
+                command.ClipRect.y += offset.y;
+                command.ClipRect.z += offset.x;
+                command.ClipRect.w += offset.y;
+            }
+            for (auto* child : window->DC.ChildWindows)
+                if (child->Active) self(self, child);
+        };
+        apply(apply, m_handle);
     }
 
     bool Window::isOpen() const { return m_isOpen; }
